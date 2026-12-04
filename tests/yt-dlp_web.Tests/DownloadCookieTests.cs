@@ -13,10 +13,19 @@ public sealed class DownloadCookieTests : IDisposable
     private const string Video = "https://www.youtube.com/watch?v=abcdefghijk";
     private const string ErrorPrefix = "ERROR: [youtube] abcdefghijk: ";
     private const string BotCheck = "Sign in to confirm you're not a bot";
+    private const string LoginHint = "Use --cookies-from-browser or --cookies for the authentication";
+    private const string PleaseSignInError = "ERROR: [youtube] VjEddZh-z0g: Please sign in. This helps protect our community. " +
+        LoginHint + ". See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp " +
+        "for how to manually pass cookies";
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
 
     [UnixProcessTheory]
     [InlineData(ErrorPrefix + BotCheck + ". Use --cookies-from-browser or --cookies.", true)]
+    [InlineData(PleaseSignInError, true)]
+    [InlineData(ErrorPrefix + "Please sign in.", true)]
+    [InlineData(ErrorPrefix + "Authentication is required. " + LoginHint + ".", true)]
+    [InlineData("[download] Destination: Please sign in.mp4", false)]
+    [InlineData(ErrorPrefix + "Unable to download title: Please sign in", false)]
     [InlineData(ErrorPrefix + "Sign in to confirm your age", true)]
     [InlineData(ErrorPrefix + "Join this channel to get access to members-only content.", true)]
     [InlineData(ErrorPrefix + "This video is available to this channel's members on level: Supporter.", true)]
@@ -32,6 +41,7 @@ public sealed class DownloadCookieTests : IDisposable
         var result = await downloads.DownloadAsync(new() { Url = Video }, browserId: "empty-browser");
         Assert.False(result.Success);
         Assert.Equal(signIn, result.IsSignInError);
+        Assert.False(result.SavedCookiesRejected);
         Assert.StartsWith("anonymous|", Assert.Single(Invocations()));
     }
 
@@ -40,7 +50,7 @@ public sealed class DownloadCookieTests : IDisposable
     [InlineData("failure")]
     [InlineData("cancel")]
     [InlineData("inherited-pipes")]
-    public async Task RetriesOnceWithFreshJobAndAlwaysDeletesPrivateFile(string mode)
+    public async Task OptInUsesCookiesOnTheFirstAttemptAndAlwaysDeletesPrivateFile(string mode)
     {
         var (downloads, cookies, log) = Setup(ErrorPrefix + BotCheck, mode);
         Assert.Null((await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed)).Error);
@@ -59,21 +69,16 @@ public sealed class DownloadCookieTests : IDisposable
         var result = await download.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(mode is "success" or "inherited-pipes", result.Success);
         Assert.Equal(mode == "failure", result.IsSignInError);
+        Assert.Equal(mode == "failure", result.SavedCookiesRejected);
         if (mode == "cancel")
             Assert.Equal("Download cancelled", result.ErrorMessage);
 
-        var calls = Invocations();
-        Assert.Equal(2, calls.Length);
-        var first = calls[0].Split('|');
-        var second = calls[1].Split('|');
-        Assert.Equal("anonymous", first[0]);
-        Assert.Equal("cookies", second[0]);
-        Assert.NotEqual(first[1], second[1]);
-        Assert.False(File.Exists(first[1] + ".part"));
-        Assert.False(File.Exists(second[1] + ".part"));
-        Assert.False(File.Exists(second[2]));
-        Assert.False(Directory.Exists(Path.GetDirectoryName(second[2])));
-        Assert.Contains(progress, update => update.StatusMessage == "Retrying with your cookies");
+        var call = Assert.Single(Invocations()).Split('|');
+        Assert.Equal("cookies", call[0]);
+        Assert.False(File.Exists(call[1] + ".part"));
+        Assert.False(File.Exists(call[2]));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(call[2])));
+        Assert.Contains(progress, update => update.StatusMessage == "Using your cookies");
         if (mode != "cancel")
         {
             var numeric = Assert.Single(progress, update => update.Percent == 25);
@@ -82,7 +87,6 @@ public sealed class DownloadCookieTests : IDisposable
             Assert.Null(numeric.TotalSize);
         }
         var entries = log.GetDownloadLogs();
-        Assert.Single(entries, entry => entry.Message == "Retrying with your cookies" && entry.RelatedType == "Download");
         Assert.DoesNotContain(entries, entry => entry.Message.Contains("synthetic-secret"));
         Assert.DoesNotContain("synthetic-secret", result.ErrorMessage ?? "");
 
@@ -100,7 +104,7 @@ public sealed class DownloadCookieTests : IDisposable
         while (!File.Exists(Root("ready")) && !download.IsCompleted)
             await Task.Delay(10, cts.Token);
         Assert.True(File.Exists(Root("ready")));
-        var tempPath = Invocations()[1].Split('|')[2];
+        var tempPath = Assert.Single(Invocations()).Split('|')[2];
         var pid = int.Parse(File.ReadAllText(Root("pid")).Trim());
         Assert.True(await cookies.DeleteAsync("browser").WaitAsync(cts.Token));
         Assert.False(File.Exists(tempPath));
@@ -120,7 +124,7 @@ public sealed class DownloadCookieTests : IDisposable
         while (!File.Exists(Root("ready")) && !download.IsCompleted)
             await Task.Delay(10, cts.Token);
         Assert.True(File.Exists(Root("ready")));
-        var jar = Invocations()[1].Split('|')[2];
+        var jar = Assert.Single(Invocations()).Split('|')[2];
         using var child = Process.GetProcessById(int.Parse(File.ReadAllText(Root("pid")).Trim()));
         try
         {
@@ -143,24 +147,25 @@ public sealed class DownloadCookieTests : IDisposable
     }
 
     [UnixProcessFact]
-    public async Task CompleteLookingErrorOnStdoutDoesNotTriggerRetry()
+    public async Task CompleteLookingErrorOnStdoutIsNotASignInError()
     {
         var (downloads, cookies, _) = Setup(ErrorPrefix + BotCheck, "stdout");
         await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed);
-        var result = await downloads.DownloadAsync(new() { Url = Video }, browserId: "browser");
+        var result = await downloads.DownloadAsync(new() { Url = Video });
         Assert.False(result.IsSignInError);
         Assert.StartsWith("anonymous|", Assert.Single(Invocations()));
     }
 
     [UnixProcessTheory]
-    [InlineData("https://youtube.com.example.net/", ErrorPrefix + BotCheck)]
-    [InlineData(Video, "Network connection failed")]
-    public async Task StoredCookiesAloneDoNotTriggerRetry(string url, string error)
+    [InlineData("https://youtube.com.example.net/", "browser")]
+    [InlineData(Video, null)]
+    public async Task CookiesAreUnusedWithoutAnOptedInYouTubeDownload(string url, string? browserId)
     {
-        var (downloads, cookies, _) = Setup(error, "success");
+        var (downloads, cookies, _) = Setup(PleaseSignInError, "success");
         await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed);
-        var result = await downloads.DownloadAsync(new() { Url = url }, browserId: "browser");
+        var result = await downloads.DownloadAsync(new() { Url = url }, browserId: browserId);
         Assert.False(result.Success);
+        Assert.False(result.SavedCookiesRejected);
         Assert.StartsWith("anonymous|", Assert.Single(Invocations()));
     }
 

@@ -41,6 +41,7 @@ public class DownloadResult
     public bool Success { get; set; }
     public string? ErrorMessage { get; set; }
     public bool IsSignInError { get; set; }
+    public bool SavedCookiesRejected { get; set; }
     public string? Url { get; set; }
     public string? File { get; set; }
     public string? ThumbnailUrl { get; set; }
@@ -124,31 +125,28 @@ public class DownloadService : IDownloadService
             });
 
             var jobToken = YtDlpArguments.NewJobToken();
-            var result = await RunAttemptAsync(uri, jobToken, null, linkedCts.Token).ConfigureAwait(false);
-            if (!result.IsSignInError || browserId == null || !IsYouTube(uri))
-                return result;
+            using var checkout = browserId != null && IsYouTube(uri)
+                ? await _cookies.CheckoutAsync(browserId, linkedCts.Token).ConfigureAwait(false)
+                : null;
+            using var attemptCts = checkout == null
+                ? null
+                : CancellationTokenSource.CreateLinkedTokenSource(linkedCts.Token, checkout.Revoked);
 
-            // Keep the original timeout and limiter slot across both attempts.
-            linkedCts.Token.ThrowIfCancellationRequested();
-            using var checkout = await _cookies.CheckoutAsync(browserId, linkedCts.Token).ConfigureAwait(false);
-            if (checkout == null)
-                return result;
+            if (checkout != null)
+            {
+                onProgress?.Invoke(new DownloadProgressUpdate { StatusMessage = "Using your cookies" });
+                if (uri.Scheme == "http")
+                    uri = new UriBuilder(uri) { Scheme = "https", Port = -1 }.Uri;
+            }
 
-            DeleteJobFiles(jobToken);
-            jobToken = YtDlpArguments.NewJobToken();
-            const string retry = "Retrying with your cookies";
-            _logger.LogError(retry, clientIp, "Download");
-            onProgress?.Invoke(new DownloadProgressUpdate { StatusMessage = retry });
-            var retryUri = uri.Scheme == "https" ? uri : new UriBuilder(uri) { Scheme = "https", Port = -1 }.Uri;
-            using var retryCts = CancellationTokenSource.CreateLinkedTokenSource(linkedCts.Token, checkout.Revoked);
             try
             {
-                result = await RunAttemptAsync(retryUri, jobToken, checkout, retryCts.Token).ConfigureAwait(false);
-                if (!result.Success)
+                var result = await RunAttemptAsync(uri, jobToken, checkout, attemptCts?.Token ?? linkedCts.Token).ConfigureAwait(false);
+                if (checkout != null && !result.Success)
                     DeleteJobFiles(jobToken);
                 return result;
             }
-            catch (OperationCanceledException) when (checkout.Revoked.IsCancellationRequested)
+            catch (OperationCanceledException) when (checkout?.Revoked.IsCancellationRequested == true)
             {
                 return new DownloadResult { ErrorMessage = "Download cancelled because your cookies were deleted." };
             }
@@ -338,7 +336,12 @@ public class DownloadService : IDownloadService
                         ? "YouTube still requires sign-in after trying your cookies."
                         : "yt-dlp failed while using your cookies.";
                     _logger.LogError(cookiesPath == null ? $"yt-dlp failed: {stdErr}" : error, clientIp, "Download");
-                    return new DownloadResult { ErrorMessage = error, IsSignInError = signIn };
+                    return new DownloadResult
+                    {
+                        ErrorMessage = error,
+                        IsSignInError = signIn,
+                        SavedCookiesRejected = signIn && cookiesPath != null
+                    };
                 }
 
                 // Find downloaded files by matching the embedded job token
@@ -493,7 +496,8 @@ public class DownloadService : IDownloadService
     [
         "Sign in to confirm your age",
         "Sign in to confirm you're not a bot",
-        "Sign in to confirm you’re not a bot",
+        "Sign in to confirm youâ€™re not a bot",
+        "Please sign in",
         "Members-only content",
         "This video is members-only",
         "This video is available to this channel's members",
@@ -509,7 +513,8 @@ public class DownloadService : IDownloadService
             return false;
 
         var reason = match.Groups["reason"].Value;
-        return SignInReasons.Any(known => reason.StartsWith(known, StringComparison.OrdinalIgnoreCase) &&
+        return reason.Contains("Use --cookies-from-browser or --cookies for the authentication", StringComparison.OrdinalIgnoreCase) ||
+            SignInReasons.Any(known => reason.StartsWith(known, StringComparison.OrdinalIgnoreCase) &&
             (reason.Length == known.Length || !char.IsLetterOrDigit(reason[known.Length])));
     }
 }

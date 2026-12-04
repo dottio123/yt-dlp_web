@@ -12,11 +12,13 @@ For Chrome or Edge, use **Get cookies.txt LOCALLY**. For Firefox, use **cookies.
 2. Sign in to YouTube.
 3. Export cookies for youtube.com as a Netscape cookies.txt file.
 4. Close the private window.
-5. Open the Cookies page and upload the .txt file (maximum 1 MB).
+5. Upload the .txt file (maximum 1 MB) on the Cookies page or under **Download Options → Use cookies**.
 
 **Warning:** Do not use the old "Get cookies.txt" extension without "LOCALLY"; it was removed for stealing data.
 
-Cookies are only used when YouTube asks for sign-in, are stored encrypted, and are never used by the API. The upload keeps YouTube and Google cookies and drops other domains. You can delete your cookies on the Cookies page.
+**Use cookies** starts on when this browser has saved cookies. When on, YouTube downloads use them on the first attempt. Turn it off for an anonymous download. If YouTube asks you to sign in, Download Options opens with an uploader and a **Try again** button.
+
+Uploads are encrypted. The upload keeps YouTube and Google cookies and drops other domains. You can delete your cookies on the Cookies page. API downloads run without cookies.
 
 Cookie-assisted downloads appear in shared History. Anyone who can reach the app can see and download those files.
 

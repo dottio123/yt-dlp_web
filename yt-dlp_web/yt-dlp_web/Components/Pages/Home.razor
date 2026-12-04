@@ -8,6 +8,7 @@
 @inject IClientInfoService ClientInfo
 @inject CircuitConnectionTracker ConnectionTracker
 @inject BrowserCookieSession BrowserSession
+@inject ICookieStore CookieStore
 
 <PageTitle>YT-DLP Web | Download</PageTitle>
 
@@ -48,7 +49,7 @@
     <!-- Actions & Options Toggle -->
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div class="d-flex align-items-center gap-2">
-            <button class="btn btn-youtube" @onclick="StartDownload" disabled="@(isBusy || isUpdating || string.IsNullOrWhiteSpace(videoUrl))">
+            <button class="btn btn-youtube" @onclick="StartDownload" disabled="@(!CanStartDownload)">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="7 10 12 15 17 10"></polyline>
@@ -57,7 +58,7 @@
                 <span>Download</span>
             </button>
 
-            <button class="btn btn-secondary" @onclick="ManualUpdate" disabled="@(isBusy || isUpdating)">
+            <button class="btn btn-secondary" @onclick="ManualUpdate" disabled="@(isBusy || isUpdating || uploadingCookies)">
                 @if (isUpdating)
                 {
                     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -75,7 +76,7 @@
             </button>
         </div>
 
-        <button class="btn btn-ghost d-flex align-items-center gap-2" @onclick="toggleOptions" type="button">
+        <button class="btn btn-ghost d-flex align-items-center gap-2" @onclick="toggleOptions" disabled="@uploadingCookies" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transform: rotate(@(showOptions ? "90deg" : "0deg")); transition: transform 0.2s ease;">
                 <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
@@ -135,6 +136,41 @@
                         <label class="form-check-label" for="includeThumbnail">
                             Download Thumbnail Image
                         </label>
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="useCookies" @bind="useCookies" @bind:after="CookiesToggled"
+                               aria-describedby="use-cookies-description" disabled="@(BrowserSession.BrowserId is null || isBusy || isUpdating || uploadingCookies)" />
+                        <label class="form-check-label" for="useCookies">Use cookies</label>
+                    </div>
+                    <div class="ms-4">
+                        <p id="use-cookies-description" class="small text-secondary mt-1 mb-2">
+                            @(BrowserSession.BrowserId is null ? "Cookie upload needs HTTPS." : "Use this browser’s saved cookies for YouTube downloads.")
+                        </p>
+                        @if (useCookies && BrowserSession.BrowserId is not null)
+                        {
+                            @if (cookieStatus is not null)
+                            {
+                                <p class="small text-secondary mb-2">Saved cookies: @(cookieStatus.Count). Uploaded @(cookieStatus.UploadedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture)).</p>
+                            }
+                            @if (cookieRetryRequest is not null)
+                            {
+                                <p class="mb-2" role="status">@(savedCookiesRejected ? "Your saved cookies didn't work (expired or signed out). Upload fresh ones." : "YouTube needs you to be signed in for this video")</p>
+                            }
+                            @if (cookieStatus is null || cookieRetryRequest is not null)
+                            {
+                                <a class="d-inline-block mb-2" href="cookies#export">How to export cookies</a>
+                                <CookieUpload InputId="download-cookies-file" SubmitLabel="@(cookieRetryRequest is null ? null : "Try again")"
+                                              AllowExisting="@(cookieStatus is not null)" Disabled="@(isBusy || isUpdating)"
+                                              UploadingChanged="@(value => uploadingCookies = value)" Submitted="CookiesSubmitted" />
+                            }
+                        }
+                        @if (cookieUploadSummary is not null)
+                        {
+                            <p class="small text-secondary mt-2 mb-0" role="status">@cookieUploadSummary</p>
+                        }
                     </div>
                 </div>
             </div>
@@ -266,11 +302,7 @@
                 <h5 class="fw-bold mb-1" style="color: var(--accent-red);">Download Failed</h5>
                 <p class="text-secondary small mb-3" style="white-space: pre-wrap; font-family: ui-monospace, monospace;">@error</p>
                 <div class="d-flex align-items-center gap-2">
-                    @if (isSignInError)
-                    {
-                        <a href="/cookies">Add YouTube cookies</a>
-                    }
-                    <button class="btn btn-sm btn-youtube" @onclick="StartDownload">
+                    <button class="btn btn-sm btn-youtube" @onclick="StartDownload" disabled="@(!CanStartDownload)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <polyline points="23 4 23 10 17 10"></polyline>
                             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
@@ -418,7 +450,12 @@
     private bool isUpdating;
     private bool showOptions;
     private string? error;
-    private bool isSignInError;
+    private bool useCookies;
+    private bool uploadingCookies;
+    private bool savedCookiesRejected;
+    private CookieStatus? cookieStatus;
+    private DownloadRequest? cookieRetryRequest;
+    private string? cookieUploadSummary;
     private string? updateMessage;
     private string? updateError;
     private string? fileName;
@@ -437,6 +474,32 @@
     private DownloadProgressUpdate currentProgress = new();
     private CancellationTokenSource? downloadCts;
 
+    private bool CanStartDownload => !isBusy && !isUpdating && !uploadingCookies &&
+        !string.IsNullOrWhiteSpace(videoUrl) && (!useCookies || cookieStatus is not null);
+
+    protected override void OnInitialized()
+    {
+        RefreshCookieStatus();
+        useCookies = cookieStatus is not null;
+    }
+
+    private void RefreshCookieStatus() =>
+        cookieStatus = BrowserSession.BrowserId is { } id ? CookieStore.GetStatus(id) : null;
+
+    private void CookiesToggled()
+    {
+        RefreshCookieStatus();
+        if (!useCookies)
+            cookieRetryRequest = null;
+    }
+
+    private Task CookiesSubmitted(string? summary)
+    {
+        RefreshCookieStatus();
+        cookieUploadSummary = summary;
+        return cookieRetryRequest is { } request ? RunDownload(request) : Task.CompletedTask;
+    }
+
     private bool IsCurrentResultAudio =>
         string.IsNullOrEmpty(fileName) ? extractAudio : MediaFileTypes.IsAudio(fileName);
 
@@ -452,7 +515,8 @@
         downloadCts = null;
         videoUrl = string.Empty;
         error = null;
-        isSignInError = false;
+        cookieRetryRequest = null;
+        cookieUploadSummary = null;
         fileName = null;
         resultUrl = null;
         resultFullUrl = null;
@@ -475,10 +539,28 @@
         downloadCts = null;
     }
 
-    private async Task StartDownload()
+    private Task StartDownload()
+    {
+        if (!CanStartDownload)
+            return Task.CompletedTask;
+
+        cookieUploadSummary = null;
+        return RunDownload(new DownloadRequest
+        {
+            Url = videoUrl,
+            ClientIp = ClientInfo.GetClientIp(),
+            ExtractAudio = extractAudio,
+            AudioFormat = audioFormat,
+            DownloadSubs = downloadSubs,
+            SubLangs = subLangs,
+            IncludeThumbnail = includeThumbnail
+        });
+    }
+
+    private async Task RunDownload(DownloadRequest req)
     {
         error = null;
-        isSignInError = false;
+        cookieRetryRequest = null;
         fileName = null;
         resultUrl = null;
         resultFullUrl = null;
@@ -488,12 +570,6 @@
         resultSubtitles.Clear();
         updateMessage = null;
         updateError = null;
-
-        if (string.IsNullOrWhiteSpace(videoUrl))
-        {
-            error = "Please enter a video or media URL.";
-            return;
-        }
 
         isBusy = true;
         downloadCts = CancellationTokenSource.CreateLinkedTokenSource(ConnectionTracker.DisconnectedToken);
@@ -506,17 +582,6 @@
 
         try
         {
-            var req = new DownloadRequest
-            {
-                Url = videoUrl,
-                ClientIp = ClientInfo.GetClientIp(),
-                ExtractAudio = extractAudio,
-                AudioFormat = audioFormat,
-                DownloadSubs = downloadSubs,
-                SubLangs = subLangs,
-                IncludeThumbnail = includeThumbnail
-            };
-
             var result = await DownloadService.DownloadAsync(req, progress =>
             {
                 _ = InvokeAsync(() =>
@@ -524,12 +589,22 @@
                     currentProgress = progress;
                     StateHasChanged();
                 });
-            }, downloadCts.Token, browserId: BrowserSession.BrowserId);
+            }, downloadCts.Token, browserId: useCookies ? BrowserSession.BrowserId : null);
 
             if (!result.Success)
             {
                 error = result.ErrorMessage ?? "Unexpected server error.";
-                isSignInError = result.IsSignInError;
+                if (result.IsSignInError)
+                {
+                    showOptions = true;
+                    if (BrowserSession.BrowserId is not null)
+                    {
+                        RefreshCookieStatus();
+                        useCookies = true;
+                        cookieRetryRequest = req;
+                        savedCookiesRejected = result.SavedCookiesRejected;
+                    }
+                }
                 return;
             }
 
