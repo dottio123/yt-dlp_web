@@ -10,7 +10,7 @@ Updated: 2026-12-04
 - Tracker: this file (no Todoist project configured for yt-dlp_web yet).
 
 ## Open work
-- W1 YouTube cookies: design approved (Q12). Plan designs/youtube-cookies-plan.md. T1+T2 backend dispatched (tasks/cookies-1.md) on feat/youtube-cookies.
+- W1 YouTube cookies: backend done (573f5d8, 93 tests). T3 UI+docs (tasks/cookies-3.md) and T4 review of backend (tasks/cookies-4.md) running in parallel.
 
 ## Threads
 - None.

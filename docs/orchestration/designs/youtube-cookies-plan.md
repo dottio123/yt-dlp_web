@@ -2,7 +2,7 @@
 
 Branch: `feat/youtube-cookies` (from master). Tasks run in order; T3 starts after T1+T2 land.
 
-## T1+T2 — Backend: cookie store, browser id, retry (Claude Sonnet, medium) — task: tasks/cookies-1.md
+## T1+T2 — Backend: cookie store, browser id, retry (Codex gpt-6.2-sol, medium; Claude 5h at 82% so moved off Sonnet) — task: tasks/cookies-1.md
 Files: Services/CookieStore.cs (+ICookieStore), Services/CookieSweepService.cs, Services/YtDlpOptions.cs,
 Services/YtDlpArguments.cs, Services/DownloadService.cs, Program.cs, App.razor (id hand-off),
 docker-entrypoint.sh (config/cookies dir), tests/yt-dlp_web.Tests/*.
