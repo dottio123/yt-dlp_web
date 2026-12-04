@@ -52,6 +52,7 @@ builder.Services.AddScoped<IDownloadService, DownloadService>();
 // Register circuit connection tracker for browser tab disconnect handling
 builder.Services.AddScoped<CircuitConnectionTracker>();
 builder.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<CircuitConnectionTracker>());
+builder.Services.AddScoped<CircuitHandler, BrowserCookieActivityHandler>();
 
 // Register update service as both hosted service and injectable interface
 builder.Services.AddSingleton<IUpdateService, UpdateService>(sp =>

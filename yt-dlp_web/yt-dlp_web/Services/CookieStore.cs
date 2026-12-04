@@ -19,21 +19,46 @@ public interface ICookieStore
     bool Delete(string browserId);
     void Touch(string browserId);
     IDisposable? BeginDownload(string browserId);
-    CookieCheckout? Checkout(string browserId);
+    Task<CookieCheckout?> CheckoutAsync(string browserId, CancellationToken cancellationToken = default);
 }
 
 public sealed class CookieCheckout : IDisposable
 {
     private Action? _checkIn;
+    private readonly CancellationTokenSource _revoked = new();
+    private readonly TaskCompletionSource _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Task? _revocation;
     public string Path { get; }
+    public CancellationToken Revoked { get; }
+    internal Task Drained => _drained.Task;
+    internal Task RevokeAsync() => _revocation = _revoked.CancelAsync();
 
     internal CookieCheckout(string path, Action checkIn)
     {
         Path = path;
+        Revoked = _revoked.Token;
         _checkIn = checkIn;
     }
 
-    public void Dispose() => Interlocked.Exchange(ref _checkIn, null)?.Invoke();
+    public void Dispose()
+    {
+        var checkIn = Interlocked.Exchange(ref _checkIn, null);
+        if (checkIn == null)
+            return;
+        try
+        {
+            checkIn();
+        }
+        finally
+        {
+            _drained.SetResult();
+            if (_revocation is { IsCompleted: false } cancellation)
+                _ = cancellation.ContinueWith(_ => _revoked.Dispose(), CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            else
+                _revoked.Dispose();
+        }
+    }
 }
 
 public sealed class CookieStore : ICookieStore
@@ -43,7 +68,10 @@ public sealed class CookieStore : ICookieStore
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
     private readonly object _gate = new();
     private readonly Dictionary<string, int> _active = new();
+    private readonly Dictionary<string, CookieCheckout> _checkouts = new();
+    private readonly Dictionary<string, TaskCompletionSource<bool>> _deleting = new();
     private readonly string _root;
+    private readonly DirectoryInfo _tempRoot;
     private readonly IDataProtector _protector;
     private readonly TimeProvider _clock;
     private readonly TimeSpan _idle;
@@ -51,12 +79,13 @@ public sealed class CookieStore : ICookieStore
 
     public CookieStore(string root, IDataProtectionProvider protection, IOptions<YtDlpOptions> options, TimeProvider clock)
     {
-        _root = root;
+        _root = Path.GetFullPath(root);
         _protector = protection.CreateProtector("yt-dlp_web.Cookies.v1");
         _clock = clock;
         _idle = TimeSpan.FromHours(Math.Max(1, options.Value.CookieIdleHours));
         _capacity = Math.Max(1, options.Value.MaxCookieBrowsers);
         Directory.CreateDirectory(_root);
+        _tempRoot = CreatePrivateDirectory(Path.Combine(Path.GetTempPath(), "ytdlp-cookie-jars-" + Hash(_root)));
     }
 
     public async Task<CookieUploadResult> SaveAsync(string browserId, Stream upload, CancellationToken cancellationToken = default)
@@ -81,9 +110,11 @@ public sealed class CookieStore : ICookieStore
         lock (_gate)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (_deleting.ContainsKey(path))
+                return new(0, dropped, null, "Cookie deletion is still in progress.");
             try
             {
-                Sweep();
+                SweepEntries();
                 var entries = Entries();
                 bool needsSpace = !File.Exists(path) && entries.Length >= _capacity;
                 var oldest = needsSpace ? entries.FirstOrDefault(entry => !_active.ContainsKey(entry.FullName)) : null;
@@ -122,19 +153,63 @@ public sealed class CookieStore : ICookieStore
         }
     }
 
-    public bool Delete(string browserId)
+    // The Razor caller is synchronous. Retry cleanup must stay off the circuit context.
+    public bool Delete(string browserId) => DeleteAsync(EntryPath(browserId)).GetAwaiter().GetResult();
+
+    private async Task<bool> DeleteAsync(string path)
     {
-        var path = EntryPath(browserId);
+        TaskCompletionSource<bool> deletion;
+        CookieCheckout? active = null;
+        Task? revocation = null;
         lock (_gate)
+        {
+            if (_deleting.TryGetValue(path, out var pending))
+            {
+                deletion = pending;
+            }
+            else
+            {
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (Exception ex) when (IsStorageError(ex))
+                {
+                    return false;
+                }
+
+                if (!_checkouts.TryGetValue(path, out active))
+                    return RemoveJarDirectory(JarDirectory(path));
+
+                deletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                _deleting.Add(path, deletion);
+                revocation = active.RevokeAsync();
+            }
+        }
+
+        if (active == null)
+            return await deletion.Task.ConfigureAwait(false);
+
+        bool removed = false;
+        try
         {
             try
             {
-                File.Delete(path);
-                return true;
+                await revocation!.ConfigureAwait(false);
             }
-            catch (Exception ex) when (IsStorageError(ex))
+            finally
             {
-                return false;
+                await active.Drained.ConfigureAwait(false);
+            }
+            removed = RemoveJarDirectory(JarDirectory(path));
+            return removed;
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _deleting.Remove(path);
+                deletion.SetResult(removed);
             }
         }
     }
@@ -160,40 +235,62 @@ public sealed class CookieStore : ICookieStore
         }
     }
 
-    public CookieCheckout? Checkout(string browserId)
+    public async Task<CookieCheckout?> CheckoutAsync(string browserId, CancellationToken cancellationToken = default)
     {
         var path = EntryPath(browserId);
-        lock (_gate)
+        while (true)
         {
-            if (ReadEntry(path) is not { } entry)
-                return null;
-
-            DirectoryInfo? directory = null;
-            try
+            CookieCheckout active;
+            lock (_gate)
             {
-                directory = CreatePrivateDirectory();
-                var temp = Path.Combine(directory.FullName, "cookies.txt");
-                var fileOptions = new FileStreamOptions
-                {
-                    Mode = FileMode.CreateNew,
-                    Access = FileAccess.Write
-                };
-                if (!OperatingSystem.IsWindows())
-                    fileOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                using (var stream = new FileStream(temp, fileOptions))
-                using (var writer = new StreamWriter(stream, Utf8))
-                {
-                    writer.Write(entry.Data.Text);
-                }
+                cancellationToken.ThrowIfCancellationRequested();
+                if (_deleting.ContainsKey(path))
+                    return null;
 
-                Pin(path);
-                return new CookieCheckout(temp, () => CheckIn(path, entry, temp, directory));
+                if (!_checkouts.TryGetValue(path, out active!))
+                    return OpenJar(path);
             }
-            catch (Exception ex) when (IsStorageError(ex))
-            {
-                directory?.Delete(recursive: true);
+
+            await active.Drained.WaitAsync(cancellationToken).ConfigureAwait(false);
+            if (active.Revoked.IsCancellationRequested)
                 return null;
+        }
+    }
+
+    private CookieCheckout? OpenJar(string path)
+    {
+        if (ReadEntry(path) is not { } entry)
+            return null;
+
+        var directory = JarDirectory(path);
+        if (!RemoveJarDirectory(directory))
+            return null;
+        try
+        {
+            CreatePrivateDirectory(directory.FullName);
+            var temp = Path.Combine(directory.FullName, "cookies.txt");
+            var fileOptions = new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write
+            };
+            if (!OperatingSystem.IsWindows())
+                fileOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var stream = new FileStream(temp, fileOptions))
+            using (var writer = new StreamWriter(stream, Utf8))
+            {
+                writer.Write(entry.Data.Text);
             }
+
+            var checkout = new CookieCheckout(temp, () => CheckIn(path, entry, temp, directory));
+            _checkouts.Add(path, checkout);
+            Pin(path);
+            return checkout;
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            RemoveJarDirectory(directory);
+            return null;
         }
     }
 
@@ -201,17 +298,27 @@ public sealed class CookieStore : ICookieStore
     {
         lock (_gate)
         {
-            var entries = Entries();
-            int remaining = entries.Length;
-            foreach (var entry in entries)
-            {
-                if (_active.ContainsKey(entry.FullName))
-                    continue;
-                if (entry.LastWriteTimeUtc + _idle >= _clock.GetUtcNow() && remaining <= _capacity)
-                    break;
-                entry.Delete();
-                remaining--;
-            }
+            foreach (var directory in _tempRoot.EnumerateDirectories())
+                if (directory.Name.Length == 64 && directory.Name.All(Uri.IsHexDigit) &&
+                    !_checkouts.ContainsKey(Path.Combine(_root, directory.Name + ".bin")))
+                    RemoveJarDirectory(directory);
+
+            SweepEntries();
+        }
+    }
+
+    private void SweepEntries()
+    {
+        var entries = Entries();
+        int remaining = entries.Length;
+        foreach (var entry in entries)
+        {
+            if (_active.ContainsKey(entry.FullName))
+                continue;
+            if (entry.LastWriteTimeUtc + _idle >= _clock.GetUtcNow() && remaining <= _capacity)
+                break;
+            entry.Delete();
+            remaining--;
         }
     }
 
@@ -226,8 +333,8 @@ public sealed class CookieStore : ICookieStore
 
             lock (_gate)
             {
-                // A replacement upload, deletion, or newer check-in wins over this run.
-                if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(original.Ciphertext))
+                // A replacement upload or deletion wins over this run.
+                if (_deleting.ContainsKey(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(original.Ciphertext))
                     return;
 
                 if (data.Count == 0)
@@ -242,30 +349,61 @@ public sealed class CookieStore : ICookieStore
         }
         finally
         {
-            try
+            lock (_gate)
             {
-                directory.Delete(recursive: true);
-            }
-            finally
-            {
+                RemoveJarDirectory(directory);
                 EndDownload(path);
+                _checkouts.Remove(path);
             }
         }
     }
 
-    private static DirectoryInfo CreatePrivateDirectory()
+    private static readonly UnixFileMode OwnerDirectory = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
+    private static DirectoryInfo CreatePrivateDirectory(string path)
     {
+        var directory = new DirectoryInfo(path);
+        if (directory.LinkTarget != null)
+            throw new IOException("Cookie temp directory cannot be a link.");
+
         if (!OperatingSystem.IsWindows())
-            return Directory.CreateTempSubdirectory("ytdlp-cookies-");
+        {
+            directory = Directory.CreateDirectory(path, OwnerDirectory);
+            if (directory.LinkTarget != null || File.GetUnixFileMode(path) != OwnerDirectory)
+                throw new IOException("Cookie temp directory must be owner-only.");
+            return directory;
+        }
 
         using var identity = WindowsIdentity.GetCurrent();
         var security = new DirectorySecurity();
         security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
         security.AddAccessRule(new FileSystemAccessRule(identity.User!, FileSystemRights.FullControl,
             InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
-        var directory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), $"ytdlp-cookies-{Guid.NewGuid():N}"));
-        directory.Create(security);
+        if (directory.Exists)
+            directory.SetAccessControl(security);
+        else
+            directory.Create(security);
         return directory;
+    }
+
+    private DirectoryInfo JarDirectory(string path) => new(Path.Combine(_tempRoot.FullName, Path.GetFileNameWithoutExtension(path)));
+
+    private static bool RemoveJarDirectory(DirectoryInfo directory)
+    {
+        try
+        {
+            directory.Delete(recursive: true);
+            return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            // Keep it in the dedicated root so the next sweep can retry.
+            return false;
+        }
     }
 
     private bool TouchEntry(string path)
@@ -301,7 +439,9 @@ public sealed class CookieStore : ICookieStore
     }
 
     private string EntryPath(string browserId) =>
-        Path.Combine(_root, Convert.ToHexString(SHA256.HashData(Utf8.GetBytes(browserId))).ToLowerInvariant() + ".bin");
+        Path.Combine(_root, Hash(browserId) + ".bin");
+
+    private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Utf8.GetBytes(value))).ToLowerInvariant();
 
     private FileInfo[] Entries() => new DirectoryInfo(_root).GetFiles("*.bin")
         .OrderBy(file => file.LastWriteTimeUtc).ThenBy(file => file.Name, StringComparer.Ordinal).ToArray();

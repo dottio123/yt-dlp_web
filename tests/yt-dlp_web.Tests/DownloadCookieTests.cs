@@ -10,15 +10,22 @@ namespace yt_dlp_web.Tests;
 
 public sealed class DownloadCookieTests : IDisposable
 {
-    private const string Video = "https://www.youtube.com/watch?v=fixture";
+    private const string Video = "https://www.youtube.com/watch?v=abcdefghijk";
+    private const string ErrorPrefix = "ERROR: [youtube] abcdefghijk: ";
+    private const string BotCheck = "Sign in to confirm you're not a bot";
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
 
     [UnixProcessTheory]
-    [InlineData("Sign in to confirm you're not a bot", true)]
-    [InlineData("Please confirm your age", true)]
-    [InlineData("Members-only content", true)]
-    [InlineData("Use --cookies for authentication", true)]
-    [InlineData("Network connection failed", false)]
+    [InlineData(ErrorPrefix + BotCheck + ". Use --cookies-from-browser or --cookies.", true)]
+    [InlineData(ErrorPrefix + "Sign in to confirm your age", true)]
+    [InlineData(ErrorPrefix + "Join this channel to get access to members-only content.", true)]
+    [InlineData(ErrorPrefix + "This video is available to this channel's members on level: Supporter.", true)]
+    [InlineData(ErrorPrefix + "Unsupported format: " + BotCheck, false)]
+    [InlineData(ErrorPrefix + "Use --cookies for authentication", false)]
+    [InlineData("ERROR: [generic] abcdefghijk: " + BotCheck, false)]
+    [InlineData("[download] Destination: " + ErrorPrefix + BotCheck, false)]
+    [InlineData("WARNING: [youtube] abcdefghijk: " + BotCheck, false)]
+    [InlineData("ERROR: [youtube] invalid: " + BotCheck, false)]
     public async Task ReportsSignInErrorsWithoutRetryingWhenCookiesAreMissing(string error, bool signIn)
     {
         var (downloads, _, _) = Setup(error, "success");
@@ -32,13 +39,14 @@ public sealed class DownloadCookieTests : IDisposable
     [InlineData("success")]
     [InlineData("failure")]
     [InlineData("cancel")]
+    [InlineData("inherited-pipes")]
     public async Task RetriesOnceWithFreshJobAndAlwaysDeletesPrivateFile(string mode)
     {
-        var (downloads, cookies, log) = Setup("Sign in to confirm you're not a bot", mode);
+        var (downloads, cookies, log) = Setup(ErrorPrefix + BotCheck, mode);
         Assert.Null((await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed)).Error);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        var progress = new ConcurrentQueue<string>();
-        var download = downloads.DownloadAsync(new() { Url = Video }, update => progress.Enqueue(update.StatusMessage),
+        var progress = new ConcurrentQueue<DownloadProgressUpdate>();
+        var download = downloads.DownloadAsync(new() { Url = Video }, progress.Enqueue,
             cts.Token, browserId: "browser");
         if (mode == "cancel")
         {
@@ -48,8 +56,8 @@ public sealed class DownloadCookieTests : IDisposable
             cts.Cancel();
         }
 
-        var result = await download;
-        Assert.Equal(mode == "success", result.Success);
+        var result = await download.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(mode is "success" or "inherited-pipes", result.Success);
         Assert.Equal(mode == "failure", result.IsSignInError);
         if (mode == "cancel")
             Assert.Equal("Download cancelled", result.ErrorMessage);
@@ -65,18 +73,54 @@ public sealed class DownloadCookieTests : IDisposable
         Assert.False(File.Exists(second[1] + ".part"));
         Assert.False(File.Exists(second[2]));
         Assert.False(Directory.Exists(Path.GetDirectoryName(second[2])));
-        Assert.Contains("Retrying with your cookies", progress);
+        Assert.Contains(progress, update => update.StatusMessage == "Retrying with your cookies");
+        if (mode != "cancel")
+        {
+            var numeric = Assert.Single(progress, update => update.Percent == 25);
+            Assert.Null(numeric.Speed);
+            Assert.Null(numeric.Eta);
+            Assert.Null(numeric.TotalSize);
+        }
         var entries = log.GetDownloadLogs();
         Assert.Single(entries, entry => entry.Message == "Retrying with your cookies" && entry.RelatedType == "Download");
         Assert.DoesNotContain(entries, entry => entry.Message.Contains("synthetic-secret"));
         Assert.DoesNotContain("synthetic-secret", result.ErrorMessage ?? "");
 
-        using var refreshed = Assert.IsType<CookieCheckout>(cookies.Checkout("browser"));
+        using var refreshed = Assert.IsType<CookieCheckout>(await cookies.CheckoutAsync("browser"));
         Assert.Contains("new-cookie-value", File.ReadAllText(refreshed.Path));
     }
 
+    [UnixProcessFact]
+    public async Task DeletingCookiesStopsTheRunningProcessBeforeReturning()
+    {
+        var (downloads, cookies, _) = Setup(ErrorPrefix + BotCheck, "cancel");
+        await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var download = downloads.DownloadAsync(new() { Url = Video }, cancellationToken: cts.Token, browserId: "browser");
+        while (!File.Exists(Root("ready")) && !download.IsCompleted)
+            await Task.Delay(10, cts.Token);
+        Assert.True(File.Exists(Root("ready")));
+        var tempPath = Invocations()[1].Split('|')[2];
+        var pid = int.Parse(File.ReadAllText(Root("pid")).Trim());
+        Assert.True(await Task.Run(() => cookies.Delete("browser")).WaitAsync(cts.Token));
+        Assert.False(File.Exists(tempPath));
+        Assert.Null(await cookies.CheckoutAsync("browser"));
+        Assert.Throws<ArgumentException>(() => Process.GetProcessById(pid));
+        Assert.Equal("Download cancelled because your cookies were deleted.", (await download).ErrorMessage);
+    }
+
+    [UnixProcessFact]
+    public async Task CompleteLookingErrorOnStdoutDoesNotTriggerRetry()
+    {
+        var (downloads, cookies, _) = Setup(ErrorPrefix + BotCheck, "stdout");
+        await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed);
+        var result = await downloads.DownloadAsync(new() { Url = Video }, browserId: "browser");
+        Assert.False(result.IsSignInError);
+        Assert.StartsWith("anonymous|", Assert.Single(Invocations()));
+    }
+
     [UnixProcessTheory]
-    [InlineData("https://youtube.com.example.net/", "Sign in to confirm")]
+    [InlineData("https://youtube.com.example.net/", ErrorPrefix + BotCheck)]
     [InlineData(Video, "Network connection failed")]
     public async Task StoredCookiesAloneDoNotTriggerRetry(string url, string error)
     {
@@ -90,7 +134,7 @@ public sealed class DownloadCookieTests : IDisposable
     [UnixProcessFact]
     public async Task ApiIgnoresBrowserCookiesAndBodyIdWhilePageIssuesProtectedIdentity()
     {
-        var (_, _, _) = Setup("Sign in to confirm", "success");
+        var (_, _, _) = Setup(ErrorPrefix + BotCheck, "success");
         using var app = StartApp();
         try
         {
@@ -124,6 +168,30 @@ public sealed class DownloadCookieTests : IDisposable
             revisit.EnsureSuccessStatusCode();
             Assert.Contains(revisit.Headers.GetValues("Set-Cookie"), value => value.StartsWith(browserCookie + ";"));
             Assert.True(File.GetLastWriteTimeUtc(storedFile) > oldActivity);
+            File.SetLastWriteTimeUtc(storedFile, oldActivity);
+            using var crossOrigin = new HttpRequestMessage(HttpMethod.Post, "/_browser/activity");
+            crossOrigin.Headers.Add("Sec-Fetch-Site", "same-site");
+            using var rejected = await client.SendAsync(crossOrigin, timeout.Token);
+            Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
+            Assert.False(rejected.Headers.Contains("Set-Cookie"));
+            Assert.True(File.GetLastWriteTimeUtc(storedFile) <= oldActivity);
+
+            using var activity = new HttpRequestMessage(HttpMethod.Post, "/_browser/activity");
+            activity.Headers.Add("Sec-Fetch-Site", "same-origin");
+            using var renewed = await client.SendAsync(activity, timeout.Token);
+            Assert.Equal(HttpStatusCode.NoContent, renewed.StatusCode);
+            Assert.Contains(renewed.Headers.GetValues("Set-Cookie"), value =>
+                value.StartsWith(browserCookie + ";") && value.Contains("max-age=86400"));
+            Assert.True(File.GetLastWriteTimeUtc(storedFile) > oldActivity);
+
+            client.DefaultRequestHeaders.Remove("X-Forwarded-Proto");
+            File.SetLastWriteTimeUtc(storedFile, oldActivity);
+            using var lanActivity = new HttpRequestMessage(HttpMethod.Post, "/_browser/activity");
+            lanActivity.Headers.Add("Origin", client.BaseAddress!.GetLeftPart(UriPartial.Authority));
+            using var lanRenewed = await client.SendAsync(lanActivity, timeout.Token);
+            Assert.Equal(HttpStatusCode.NoContent, lanRenewed.StatusCode);
+            Assert.Contains(lanRenewed.Headers.GetValues("Set-Cookie"), value => value.StartsWith(browserCookie + ";"));
+            Assert.True(File.GetLastWriteTimeUtc(storedFile) > oldActivity);
             using var response = await client.PostAsJsonAsync("/api/download", new { url = Video, browserId }, timeout.Token);
             Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
             Assert.StartsWith("anonymous|", Assert.Single(Invocations()));
@@ -148,29 +216,38 @@ public sealed class DownloadCookieTests : IDisposable
             set -eu
             root="$(dirname "$0")"
             cookies=""
+            ignore_config=""
             while [ "$#" -gt 0 ]; do
               case "$1" in
+                --ignore-config) ignore_config="yes" ;;
                 --cookies) cookies="$2"; shift ;;
                 -o) template="$2"; shift ;;
                 --) break ;;
               esac
               shift
             done
+            test "$ignore_config" = "yes"
             out="$(printf '%s' "$template" | sed 's/%(title).150B/fixture/g; s/%(ext)s/mp4/g')"
             if [ -z "$cookies" ]; then
               printf 'anonymous|%s\n' "$out" >> "$root/trace"
               touch "$out.part"
-              cat "$root/error" >&2
+              if [ "$(cat "$root/mode")" = "stdout" ]; then
+                cat "$root/error"
+              else
+                cat "$root/error" >&2
+              fi
               exit 1
             fi
             printf 'cookies|%s|%s\n' "$out" "$cookies" >> "$root/trace"
             sed 's/synthetic-secret/new-cookie-value/' "$cookies" > "$cookies.new"
             cat "$cookies.new" > "$cookies"
             rm "$cookies.new"
+            printf '%s\n' 'download-progress:25%|10MiB synthetic-secret|N/A|1MiB/s synthetic-secret|00:05 synthetic-secret'
             case "$(cat "$root/mode")" in
               success) touch "$out" ;;
-              failure) touch "$out.part"; printf 'Sign in to confirm synthetic-secret\n' >&2; exit 1 ;;
-              cancel) touch "$out.part" "$root/ready"; exec sleep 30 ;;
+              failure) touch "$out.part"; printf "%s\n" "ERROR: [youtube] abcdefghijk: Sign in to confirm you're not a bot. synthetic-secret" >&2; exit 1 ;;
+              cancel) echo "$$" > "$root/pid"; touch "$out.part" "$root/ready"; exec sleep 30 ;;
+              inherited-pipes) touch "$out"; sleep 10 & echo "$!" > "$root/descendant" ;;
             esac
             """.ReplaceLineEndings("\n") + "\n");
         if (!OperatingSystem.IsWindows())
@@ -211,7 +288,21 @@ public sealed class DownloadCookieTests : IDisposable
 
     private string Root(params string[] parts) => Path.Combine([_root.FullName, .. parts]);
     private string[] Invocations() => File.ReadAllLines(Root("trace"));
-    public void Dispose() => _root.Delete(recursive: true);
+    public void Dispose()
+    {
+        if (File.Exists(Root("descendant")))
+        {
+            try
+            {
+                using var child = Process.GetProcessById(int.Parse(File.ReadAllText(Root("descendant")).Trim()));
+                child.Kill();
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+            }
+        }
+        _root.Delete(recursive: true);
+    }
 }
 
 public sealed class UnixProcessFactAttribute : FactAttribute

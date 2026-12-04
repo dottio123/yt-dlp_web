@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\yt-dlp_web.Client\yt-dlp_web.Client.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="8.0.25" />
+    <InternalsVisibleTo Include="yt-dlp_web.Tests" />
   </ItemGroup>
 
   <ItemGroup>

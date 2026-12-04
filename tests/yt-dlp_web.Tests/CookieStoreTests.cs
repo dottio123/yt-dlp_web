@@ -35,7 +35,7 @@ public sealed class CookieStoreTests : IDisposable
             ".youtube.com.example.com\tTRUE\t/\tTRUE\t1\tE\tv\n");
 
         Assert.Equal(new CookieUploadResult(4, 2, DateTimeOffset.FromUnixTimeSeconds(1900000000).AddMilliseconds(500)), result);
-        using var checkout = Assert.IsType<CookieCheckout>(store.Checkout("one"));
+        using var checkout = Assert.IsType<CookieCheckout>(await store.CheckoutAsync("one"));
         var text = File.ReadAllText(checkout.Path);
         Assert.Contains("#HttpOnly_.accounts.google.com", text);
         Assert.DoesNotContain("notyoutube", text);
@@ -75,15 +75,15 @@ public sealed class CookieStoreTests : IDisposable
         var file = Assert.Single(_root.GetFiles("*.bin"));
         Assert.Matches("^[a-f0-9]{64}\\.bin$", file.Name);
         Assert.DoesNotContain("synthetic-secret", Encoding.UTF8.GetString(File.ReadAllBytes(file.FullName)));
-        Assert.Null(store.Checkout("two"));
+        Assert.Null(await store.CheckoutAsync("two"));
         var newKeys = new CookieStore(_root.FullName, new EphemeralDataProtectionProvider(),
             Options.Create(new YtDlpOptions()), _clock);
         Assert.Null(newKeys.GetStatus("one"));
-        Assert.Null(newKeys.Checkout("one"));
+        Assert.Null(await newKeys.CheckoutAsync("one"));
 
         var restarted = Store();
         var status = Assert.IsType<CookieStatus>(restarted.GetStatus("one"));
-        var checkout = Assert.IsType<CookieCheckout>(restarted.Checkout("one"));
+        var checkout = Assert.IsType<CookieCheckout>(await restarted.CheckoutAsync("one"));
         Assert.Contains("synthetic-secret", File.ReadAllText(checkout.Path));
         if (!OperatingSystem.IsWindows())
         {
@@ -98,7 +98,7 @@ public sealed class CookieStoreTests : IDisposable
         Assert.False(File.Exists(checkout.Path));
         Assert.False(Directory.Exists(Path.GetDirectoryName(checkout.Path)));
         Assert.Equal(status.UploadedAt, restarted.GetStatus("one")?.UploadedAt);
-        using var refreshed = Assert.IsType<CookieCheckout>(restarted.Checkout("one"));
+        using var refreshed = Assert.IsType<CookieCheckout>(await restarted.CheckoutAsync("one"));
         Assert.Equal(Header + Allowed.Replace("synthetic-secret", "refreshed-value"), File.ReadAllText(refreshed.Path));
     }
 
@@ -107,18 +107,104 @@ public sealed class CookieStoreTests : IDisposable
     {
         var store = Store();
         await Upload(store, "one", Header + Allowed);
-        var checkout = Assert.IsType<CookieCheckout>(store.Checkout("one"));
+        var checkout = Assert.IsType<CookieCheckout>(await store.CheckoutAsync("one"));
         File.WriteAllText(checkout.Path, Header + Allowed.Replace("synthetic-secret", "stale"));
         await Upload(store, "one", Header + Allowed.Replace("synthetic-secret", "replacement"));
         checkout.Dispose();
-        using var replaced = Assert.IsType<CookieCheckout>(store.Checkout("one"));
+        using var replaced = Assert.IsType<CookieCheckout>(await store.CheckoutAsync("one"));
         Assert.Contains("replacement", File.ReadAllText(replaced.Path));
         File.WriteAllText(replaced.Path, Header + Allowed);
-        Assert.True(store.Delete("one"));
+        var deleted = Task.Run(() => store.Delete("one"));
+        await WaitForRevocation(replaced);
+        Assert.False(deleted.IsCompleted);
         replaced.Dispose();
+        Assert.True(await deleted.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.Null(store.GetStatus("one"));
         Assert.False(File.Exists(replaced.Path));
     }
+
+    [Fact]
+    public async Task SerializesOneBrowserAndReloadsThePreviousRunsChanges()
+    {
+        var store = Store();
+        await Upload(store, "one", Header + Allowed);
+        await Upload(store, "two", Header + Allowed);
+        using var first = Assert.IsType<CookieCheckout>(await store.CheckoutAsync("one"));
+        using var otherBrowser = Assert.IsType<CookieCheckout>(await store.CheckoutAsync("two"));
+        using var cancelled = new CancellationTokenSource();
+        var waiting = store.CheckoutAsync("one", cancelled.Token);
+        Assert.False(waiting.IsCompleted);
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+
+        var secondTask = store.CheckoutAsync("one");
+        Assert.False(secondTask.IsCompleted);
+        File.WriteAllText(first.Path, Header + Allowed.Replace("synthetic-secret", "first-refresh"));
+        first.Dispose();
+        using var second = Assert.IsType<CookieCheckout>(await secondTask.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Contains("first-refresh", File.ReadAllText(second.Path));
+    }
+
+    [Fact]
+    public async Task StartupAndSweepReclaimOrphansAndKeepActiveJars()
+    {
+        var store = Store();
+        await Upload(store, "one", Header + Allowed);
+        using var checkout = Assert.IsType<CookieCheckout>(await store.CheckoutAsync("one"));
+        var tempRoot = Directory.GetParent(Path.GetDirectoryName(checkout.Path)!)!;
+        if (!OperatingSystem.IsWindows())
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
+                File.GetUnixFileMode(tempRoot.FullName));
+        var orphan = tempRoot.CreateSubdirectory(new string('a', 64));
+        var orphanFile = Path.Combine(orphan.FullName, "cookies.txt");
+        File.WriteAllText(orphanFile, Header + Allowed);
+
+        using var service = new CookieSweepService(store, NullLogger<CookieSweepService>.Instance);
+        await service.StartAsync(CancellationToken.None);
+        Assert.False(File.Exists(orphanFile));
+        Assert.True(File.Exists(checkout.Path));
+        await service.StopAsync(CancellationToken.None);
+
+        var jarDirectory = Path.GetDirectoryName(checkout.Path)!;
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(jarDirectory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            try
+            {
+                checkout.Dispose();
+                if (File.Exists(checkout.Path))
+                {
+                    store.Sweep();
+                    Assert.True(File.Exists(checkout.Path));
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(jarDirectory))
+                    File.SetUnixFileMode(jarDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+        else
+        {
+            using var locked = File.Open(checkout.Path, FileMode.Open, FileAccess.Read, FileShare.None);
+            checkout.Dispose();
+            store.Sweep();
+            Assert.True(File.Exists(checkout.Path));
+        }
+
+        // Root can delete mode-0500 jars. Simulate the leftover when no OS denial occurred.
+        if (!File.Exists(checkout.Path))
+        {
+            Directory.CreateDirectory(jarDirectory);
+            File.WriteAllText(checkout.Path, Header + Allowed);
+        }
+        store.Sweep();
+        Assert.False(File.Exists(checkout.Path));
+    }
+
+    private static Task WaitForRevocation(CookieCheckout checkout) =>
+        Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => Task.Delay(Timeout.Infinite, checkout.Revoked).WaitAsync(TimeSpan.FromSeconds(5)));
 
     [Fact]
     public async Task SweepUsesIdleTimeAndProtectsActiveDownload()

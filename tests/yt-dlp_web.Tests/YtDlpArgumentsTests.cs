@@ -10,7 +10,10 @@ public class YtDlpArgumentsTests
         var uri = new Uri("https://www.youtube.com/watch?v=test");
         var arguments = YtDlpArguments.Build(new DownloadRequest(), uri, "out", null, "/tmp/private path/cookies.txt");
         Assert.Equal(new[] { "--cookies", "/tmp/private path/cookies.txt", "--", uri.AbsoluteUri }, arguments.TakeLast(4));
-        Assert.DoesNotContain("--cookies", YtDlpArguments.Build(new DownloadRequest(), uri, "out", null));
+        Assert.Single(arguments, arg => arg == "--ignore-config");
+        var anonymous = YtDlpArguments.Build(new DownloadRequest(), uri, "out", null);
+        Assert.DoesNotContain("--cookies", anonymous);
+        Assert.Single(anonymous, arg => arg == "--ignore-config");
     }
 
     [Fact]

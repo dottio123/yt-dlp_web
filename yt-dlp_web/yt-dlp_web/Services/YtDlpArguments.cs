@@ -61,6 +61,7 @@ public static partial class YtDlpArguments
     {
         var args = new List<string>
         {
+            "--ignore-config",
             "--no-playlist",
             "--progress",
             "--newline",
