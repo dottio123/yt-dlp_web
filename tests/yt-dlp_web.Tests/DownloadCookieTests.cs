@@ -19,6 +19,10 @@ public sealed class DownloadCookieTests : IDisposable
         "for how to manually pass cookies";
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
 
+    [Fact]
+    public void RecognizesBotCheckWithCurlyApostrophe() =>
+        Assert.True(DownloadService.IsSignInDiagnostic(ErrorPrefix + "Sign in to confirm you’re not a bot."));
+
     [UnixProcessTheory]
     [InlineData(ErrorPrefix + BotCheck + ". Use --cookies-from-browser or --cookies.", true)]
     [InlineData(PleaseSignInError, true)]

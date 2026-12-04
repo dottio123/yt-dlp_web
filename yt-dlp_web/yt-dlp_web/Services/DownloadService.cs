@@ -496,7 +496,7 @@ public class DownloadService : IDownloadService
     [
         "Sign in to confirm your age",
         "Sign in to confirm you're not a bot",
-        "Sign in to confirm youâ€™re not a bot",
+        "Sign in to confirm you’re not a bot",
         "Please sign in",
         "Members-only content",
         "This video is members-only",
@@ -506,7 +506,7 @@ public class DownloadService : IDownloadService
         "This video is private. Sign in if you"
     ];
 
-    private static bool IsSignInDiagnostic(string line)
+    internal static bool IsSignInDiagnostic(string line)
     {
         var match = YouTubeError.Match(line);
         if (!match.Success)
