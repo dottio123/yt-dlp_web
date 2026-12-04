@@ -10,10 +10,10 @@ Updated: 2026-12-04
 - Tracker: this file (no Todoist project configured for yt-dlp_web yet).
 
 ## Open work
-- W1 YouTube cookies: backend done (573f5d8, 93 tests). T3 UI+docs (tasks/cookies-3.md) and T4 review of backend (tasks/cookies-4.md) running in parallel.
+- W1 YouTube cookies: backend done (573f5d8). Review done (reports/cookies-4.md: 4 BLOCKER, 7 SHOULD-FIX). Fixes cookies-5 (8 items) running in backend thread; 3 items wait on user (Q14 key wrapping, Q15 HTTPS/__Host-, Q16 private downloads). T3 UI (Codex Terra) running. Test server: http://localhost:7023 from worktree D:/Git/yt-dlp_web-testserver (detached @8bbfbde), data D:/Git/yt-dlp_web-test-config, compose docs/orchestration/test-server/.
 
 ## Threads
-- None.
+- G1evk Codex Terra: cookies-3 UI. G0gih Codex Sol: cookies-5 fixes.
 
 ## Decisions / notes
 - 2026-12-04: Orchestration set up (ORCHESTRATION.md, STATE.md).
