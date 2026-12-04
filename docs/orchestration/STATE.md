@@ -10,10 +10,10 @@ Updated: 2026-12-04
 - Tracker: this file (no Todoist project configured for yt-dlp_web yet).
 
 ## Open work
-- W1 YouTube cookies: backend + UI + review fixes (f1705df) + HTTPS-only (18b37e3) done, 116 tests pass. Re-review cookies-7 done (2 BLOCKER, 8 SHOULD-FIX, 1 NIT); fixes cookies-8 done (3e58a41, 9474086), 127 tests pass. User test (Q18): cookies never used — 'Please sign in' not matched; plus prompt-to-upload-and-retry on Home. cookies-9/9b done (48a27aa, pushed): matcher + 'Use cookies' checkbox in Options + shared uploader, 132 tests. cookies-9c (mojibake in 2 strings) running; then rebuild test server and user retest (VjEddZh-z0g). Test server: http://localhost:7023 from worktree D:/Git/yt-dlp_web-testserver (detached @ latest origin/feat/youtube-cookies), data D:/Git/yt-dlp_web-test-config, compose docs/orchestration/test-server/.
+- W1 YouTube cookies: backend + UI + review fixes (f1705df) + HTTPS-only (18b37e3) done, 116 tests pass. Re-review cookies-7 done (2 BLOCKER, 8 SHOULD-FIX, 1 NIT); fixes cookies-8 done (3e58a41, 9474086), 127 tests pass. User test (Q18): cookies never used — 'Please sign in' not matched; plus prompt-to-upload-and-retry on Home. cookies-9/9b done (48a27aa, pushed): matcher + 'Use cookies' checkbox in Options + shared uploader, 132 tests. cookies-9c done (a31a5d6, 133 tests). Test server rebuilt @ a31a5d6. Q19: user retest VjEddZh-z0g, then PR + merge. Test server: http://localhost:7023 from worktree D:/Git/yt-dlp_web-testserver (detached @ latest origin/feat/youtube-cookies), data D:/Git/yt-dlp_web-test-config, compose docs/orchestration/test-server/.
 
 ## Threads
-- G0gih Codex Sol: cookies-9c (encoding fix).
+- (none running)
 
 ## Decisions / notes
 - 2026-12-04: Lead: browser id cookie SameSite=Lax (Strict lost the id on external-link visits); revoke historical key 767ccfc1 at startup.
