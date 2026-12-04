@@ -22,7 +22,7 @@ docker-compose.yml                      single service, host 7022 -> container 8
 caddy/Caddyfile                         optional reverse proxy
 docs/docker-setup.md                    Docker and reverse proxy deployment documentation
 Package/                                MSDeploy/IIS package artifacts (v1.2 zips, deploy.cmd)
-config/                                 runtime data mounted into the container (keys/, logs/, downloads/)
+config/                                 runtime data mounted into the container (keys/, cookies/, logs/, downloads/)
 tests/yt-dlp_web.Tests/                 xUnit test project (arguments, store, locator, parser, limiter, etc.)
 yt-dlp_web/yt-dlp_web/                  server project (the app)
   Program.cs                            DI, middleware, and all minimal API endpoints
@@ -30,6 +30,8 @@ yt-dlp_web/yt-dlp_web/                  server project (the app)
   Services/DownloadStore.cs             IDownloadStore: safe path traversal validation, file listing, deletion
   Services/DownloadOutputLocator.cs     locates finished download files by unique per-job token (`yyyyMMdd_HHmmss_` plus 8 hex characters)
   Services/DownloadLimiter.cs           concurrency limiter with queuing and saturation detection
+  Services/BrowserCookieSession.cs     secure browser identity and same-origin cookie renewal
+  Services/CookieStore.cs              encrypted per-browser YouTube cookies
   Services/CircuitConnectionTracker.cs  tracks browser disconnects to abort active downloads after grace period
   Services/ProgressParser.cs            parses yt-dlp stdout/stderr progress templates and lifecycle stages
   Services/MediaFileTypes.cs            centralized file extension checks (audio, video, image, subtitles)
@@ -39,6 +41,7 @@ yt-dlp_web/yt-dlp_web/                  server project (the app)
   Services/LoggingService.cs            append-only JSONL log with 5 MB rotation (logs.jsonl -> logs.1.jsonl)
   Services/ClientInfoService.cs         client IP from X-Forwarded-For / X-Real-IP / CF-Connecting-IP
   Components/Pages/Home.razor           download form, live progress, result player
+  Components/Pages/Cookies.razor        browser cookie upload, status, and instructions
   Components/Pages/History.razor        list/play/delete files in config/downloads
   Components/Pages/Logs.razor           log viewer with filters
   Components/MediaPlayerModal.razor     <video>/<audio> preview modal
@@ -61,6 +64,7 @@ yt-dlp_web/yt-dlp_web/                  server project (the app)
 | POST | `/api/update` | run `yt-dlp -U` |
 | GET | `/download/{fileName}` | file with `Content-Disposition: attachment`, range enabled |
 | GET | `/downloads/*` | static file serving of `config/downloads` (inline playback) |
+| POST | `/_browser/activity` | same-origin renewal of the existing secure browser ID |
 
 Pages inject services directly; the `/api/*` endpoints are for external callers.
 
@@ -88,9 +92,12 @@ docker compose up --build -d        # http://localhost:7022
 - `MaxConcurrentDownloads` (`YtDlp__MaxConcurrentDownloads`): default `4`. Extra requests wait in queue. Set to `0` for unlimited.
 - `TimeoutMinutes` (`YtDlp__TimeoutMinutes`): default `180`. Kills active process tree if exceeded. Set to `0` for unlimited.
 - `DisconnectGraceSeconds` (`YtDlp__DisconnectGraceSeconds`): default `30`. Cancels active download if browser tab disconnects for longer than this duration.
+- `CookieIdleHours` (`YtDlp__CookieIdleHours`): default `24`. Cookies are deleted after this many hours idle (minimum `1`).
+- `MaxCookieBrowsers` (`YtDlp__MaxCookieBrowsers`): default `50`. Maximum browsers with stored cookies (minimum `1`); oldest idle entries are evicted.
 - `ExecutablePath` (`YtDlp__ExecutablePath`): full path to yt-dlp executable. Defaults to `/usr/local/bin/yt-dlp` in container and `tools/yt-dlp.exe` on Windows.
 - `DenoPath` (`YtDlp__DenoPath`): full path to the `deno` executable (optional). Its directory is prepended to PATH for yt-dlp. When empty, yt-dlp is given `--js-runtimes node` (the container ships Node.js for YouTube extraction).
 - Kestrel listens on `http://0.0.0.0:8080` (appsettings + `ASPNETCORE_URLS`). HTTPS/HSTS are expected to be terminated by a reverse proxy.
+- YouTube cookie features require HTTPS or a loopback browser host (`localhost`, `127.0.0.1`, or `[::1]`). The browser ID uses `__Host-ytdlp_browser` with Secure, HttpOnly, SameSite=Lax, and Path=/.
 
 ## Conventions
 
@@ -101,7 +108,7 @@ docker compose up --build -d        # http://localhost:7022
 - Pages declare `@rendermode InteractiveServer` individually; `App.razor`/`Routes.razor` are static.
 - Styling uses CSS variables in `wwwroot/app.css` (`--accent-red`, `--bg-card-secondary`, ...) and
   Bootstrap utilities; icons are inline SVG. Keep both dark and light themes working.
-- All persistent data lives under `config/` (`keys/`, `logs/`, `downloads/`). Do not write to `wwwroot`.
+- All persistent data lives under `config/` (`keys/`, `cookies/`, `logs/`, `downloads/`). Protect the directory and its backups as secrets because `keys/` can decrypt `cookies/`. Do not write to `wwwroot`.
 - Log user-visible events through `ILoggingService` (`LogDownload`, `LogUpdate`, `LogError` with a
   `relatedType` of `"Download"` or `"Update"` so the Logs page filters work).
 

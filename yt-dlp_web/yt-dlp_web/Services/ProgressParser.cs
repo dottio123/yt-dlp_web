@@ -9,7 +9,12 @@ public sealed class ProgressParser
         "download-progress:%(progress._percent_str)s|%(progress._total_bytes_str)s|%(progress._total_bytes_estimate_str)s|%(progress._speed_str)s|%(progress._eta_str)s";
 
     private static readonly Regex AnsiRegex = new(@"\x1B\[[^@-~]*[@-~]", RegexOptions.Compiled);
-    private static readonly Regex SizeRegex = new(@"^([\d\.]+)\s*(\w+)", RegexOptions.Compiled);
+    private const string Number = @"[0-9]{1,16}(?:\.[0-9]{1,8})?";
+    private const string Size = "(" + Number + @") *(B|[KMGTPEZY]iB)";
+    private static readonly Regex PercentRegex = new(@"\A(" + Number + @")%\z");
+    private static readonly Regex SizeRegex = new(@"\A" + Size + @"\z");
+    private static readonly Regex SpeedRegex = new(@"\A" + Size + @"/s\z");
+    private static readonly Regex EtaRegex = new(@"\A(?:[0-9]{2,6}:)?[0-5][0-9]:[0-5][0-9]\z");
 
     private DateTime _lastStatsTime = DateTime.MinValue;
     private string? _stableSpeed;
@@ -27,17 +32,19 @@ public sealed class ProgressParser
         if (clean.StartsWith("download-progress:", StringComparison.OrdinalIgnoreCase))
         {
             var rawParts = clean.Substring("download-progress:".Length).Split('|');
-            if (rawParts.Length >= 5)
+            if (rawParts.Length == 5)
             {
-                var percentStr = rawParts[0].Trim().TrimEnd('%');
-                if (double.TryParse(percentStr, NumberStyles.Any, CultureInfo.InvariantCulture, out var percent))
+                var percentMatch = PercentRegex.Match(rawParts[0].Trim());
+                if (percentMatch.Success &&
+                    double.TryParse(percentMatch.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var percent) &&
+                    percent is >= 0 and <= 100)
                 {
-                    var total = CleanValue(rawParts[1]);
-                    var estimate = CleanValue(rawParts[2]);
+                    var total = CleanValue(rawParts[1], SizeRegex);
+                    var estimate = CleanValue(rawParts[2], SizeRegex);
                     var effectiveTotal = total ?? estimate;
 
-                    var speed = CleanValue(rawParts[3]);
-                    var eta = CleanValue(rawParts[4]);
+                    var speed = CleanValue(rawParts[3], SpeedRegex);
+                    var eta = CleanValue(rawParts[4], EtaRegex);
 
                     // Smooth speed and ETA updates to ~1.2 second intervals to eliminate rapid fluttering
                     if (percent >= 100.0)
@@ -88,6 +95,7 @@ public sealed class ProgressParser
                     return null;
                 }
             }
+            return null;
         }
 
         // Stage transitions
@@ -174,16 +182,9 @@ public sealed class ProgressParser
         return null;
     }
 
-    private static string? CleanValue(string? raw)
+    private static string? CleanValue(string raw, Regex pattern)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return null;
         var trimmed = raw.Trim();
-        if (string.Equals(trimmed, "N/A", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(trimmed, "NA", StringComparison.OrdinalIgnoreCase) ||
-            trimmed.StartsWith("Unknown", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-        return trimmed;
+        return pattern.IsMatch(trimmed) ? trimmed : null;
     }
 }

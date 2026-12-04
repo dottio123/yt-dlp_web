@@ -38,13 +38,16 @@ The container is configured via environment variables in `docker-compose.yml` or
 
 All persistent application data lives in the host directory `./config`, which is mounted into `/app/config` inside the container:
 
-- **`config/keys/`**: Stores ASP.NET Core Data Protection keys used for antiforgery token encryption and cookie protection. **Must never be committed to source control.** To rotate keys, delete the files in this directory.
+- **`config/keys/`**: Stores ASP.NET Core Data Protection keys used for antiforgery and for decrypting stored YouTube cookies. **Must never be committed to source control.**
+- **`config/cookies/`**: Stores encrypted YouTube cookies. Anyone who can read the config folder or a backup containing both `config/keys/` and `config/cookies/` can decrypt them. Restrict access and protect the folder and its backups like a secret.
 - **`config/logs/`**: Contains `logs.jsonl`. When `logs.jsonl` reaches 5 MB, it automatically rotates to `logs.1.jsonl`, keeping the previous log file.
 - **`config/downloads/`**: Storage location for all downloaded media files, converted audio, extracted subtitles, and thumbnails.
 
 ---
 
 ## Reverse Proxy Setup
+
+YouTube cookie features require HTTPS. Terminate TLS at a trusted reverse proxy, have it set `X-Forwarded-Proto`, and restrict direct access to the app. The server uses the reported scheme and host to decide whether to show cookie controls. The browser's Secure flag protects the browser ID in transit. Direct HTTP also works for these features when the browser uses `localhost`, `127.0.0.1`, or `[::1]` on the server itself. Other HTTP addresses support ordinary downloads only.
 
 > [!WARNING]
 > **No Authentication**: `yt-dlp_web` has no built-in authentication or access control. Anyone who can reach the web interface can trigger downloads and read existing files. Protect the application using reverse proxy authentication (e.g., HTTP Basic Auth) or keep it restricted to a private network / VPN.
@@ -61,7 +64,7 @@ location / {
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_read_timeout 1h;

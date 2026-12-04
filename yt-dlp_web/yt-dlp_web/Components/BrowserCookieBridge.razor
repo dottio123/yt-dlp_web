@@ -1,0 +1,16 @@
+@inject BrowserCookieSession Session
+@inject NavigationManager Navigation
+
+@code {
+    [Parameter]
+    public string? BrowserId { get; set; }
+
+    // Interactive Server protects the root component parameters in the initial HTML.
+    protected override void OnParametersSet() => Session.BrowserId = BrowserId;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender && Session.BrowserId != null)
+            Session.ActivityUri = Navigation.ToAbsoluteUri(BrowserCookieMiddleware.ActivityPath.TrimStart('/'));
+    }
+}

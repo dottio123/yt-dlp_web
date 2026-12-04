@@ -36,3 +36,10 @@ storage (Q5), keep every domain (Q6), API cookies by request body or session id 
 - Blazor Server can't read HttpOnly cookies after the circuit starts; the id is captured from the
   initial HTTP request and handed to the circuit.
 - No auth: anyone with access to that browser profile can use its cookies (accepted).
+
+
+## Change 2026-12-04 (user, after testing)
+- Cookies are no longer a hidden retry. A "Use cookies" checkbox in Download Options decides; default on when this browser has saved cookies.
+- On a sign-in failure the Options list opens, the checkbox ticks itself and an inline uploader with "Try again" appears.
+- Sign-in detection also matches yt-dlp's own login hint ("Use --cookies-from-browser or --cookies for the authentication"), e.g. "Please sign in. This helps protect our community."
+- Browser id cookie is SameSite=Lax (Strict lost the id after external-link visits).

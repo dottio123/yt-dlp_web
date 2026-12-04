@@ -86,6 +86,27 @@ public class ProgressParserTests
         Assert.Equal(92.0, updateExtract.Percent);
     }
 
+    [Theory]
+    [InlineData("NaN%|10MiB|N/A|1MiB/s|00:05")]
+    [InlineData("101%|10MiB|N/A|1MiB/s|00:05")]
+    [InlineData("25%%|10MiB|N/A|1MiB/s|00:05")]
+    [InlineData("25%|10MiB|N/A|1MiB/s|00:05|extra")]
+    public void Parse_RejectsMalformedProgressRecord(string fields) =>
+        Assert.Null(new ProgressParser().Parse("download-progress:" + fields, _t0));
+
+    [Fact]
+    public void Parse_NeverReturnsUnvalidatedText()
+    {
+        var update = Assert.IsType<DownloadProgressUpdate>(new ProgressParser().Parse(
+            "download-progress:25%|10MiB cookie-value|N/A|1MiB/s cookie-value|00:05 cookie-value", _t0));
+
+        Assert.Null(update.TotalSize);
+        Assert.Null(update.DownloadedSize);
+        Assert.Null(update.Speed);
+        Assert.Null(update.Eta);
+        Assert.Equal("Downloading media...", update.StatusMessage);
+    }
+
     [Fact]
     public void Parse_UsesInvariantCulture()
     {

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using yt_dlp_web.Client.Pages;
 using yt_dlp_web.Components;
 using yt_dlp_web.Services;
@@ -37,6 +38,11 @@ builder.Services.AddScoped<IClientInfoService, ClientInfoService>();
 
 // Configure YtDlp options
 builder.Services.Configure<YtDlpOptions>(builder.Configuration.GetSection(YtDlpOptions.SectionName));
+builder.Services.AddSingleton(sp => new CookieStore(Path.Combine(contentRoot, "config", "cookies"),
+    sp.GetRequiredService<IDataProtectionProvider>(), sp.GetRequiredService<IOptions<YtDlpOptions>>(), TimeProvider.System));
+builder.Services.AddSingleton<ICookieStore>(sp => sp.GetRequiredService<CookieStore>());
+builder.Services.AddHostedService<CookieSweepService>();
+builder.Services.AddScoped<BrowserCookieSession>();
 
 // Register download limiter
 builder.Services.AddSingleton<DownloadLimiter>();
@@ -47,6 +53,7 @@ builder.Services.AddScoped<IDownloadService, DownloadService>();
 // Register circuit connection tracker for browser tab disconnect handling
 builder.Services.AddScoped<CircuitConnectionTracker>();
 builder.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<CircuitConnectionTracker>());
+builder.Services.AddScoped<CircuitHandler, BrowserCookieActivityHandler>();
 
 // Register update service as both hosted service and injectable interface
 builder.Services.AddSingleton<IUpdateService, UpdateService>(sp =>
@@ -66,8 +73,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 var app = builder.Build();
+CookieStore.RevokeHistoricalKey(app.Services.GetRequiredService<IKeyManager>(), app.Logger);
 
 app.UseForwardedHeaders();
+app.UseRouting();
+app.UseMiddleware<BrowserCookieMiddleware>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

@@ -1,0 +1,99 @@
+@inject BrowserCookieSession BrowserSession
+@inject ICookieStore Store
+
+<p class="text-secondary">Choose a Netscape cookies.txt file, up to 1 MB.</p>
+<label for="@InputId" class="form-label">Cookies file (.txt)</label>
+<InputFile id="@InputId" class="form-control" accept=".txt,text/plain" OnChange="SelectFile" disabled="@InputDisabled" />
+@if (SubmitLabel is not null)
+{
+    <button class="btn btn-youtube mt-3" type="button" @onclick="Submit" disabled="@(InputDisabled || (selectedFile is null && (!AllowExisting || hasError)))">@SubmitLabel</button>
+}
+@if (message is not null)
+{
+    <p class="mt-3 mb-0 @(hasError ? "text-danger" : "text-main")" role="status">@message</p>
+}
+
+@code {
+    public const string HttpsRequiredMessage = "Cookie upload needs HTTPS. Open this site through your HTTPS reverse proxy, or on the server itself as localhost.";
+
+    [Parameter] public string InputId { get; set; } = "cookies-file";
+    [Parameter] public string? SubmitLabel { get; set; }
+    [Parameter] public bool AllowExisting { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<bool> UploadingChanged { get; set; }
+    [Parameter] public EventCallback<string?> Submitted { get; set; }
+
+    private IBrowserFile? selectedFile;
+    private string? message;
+    private bool hasError;
+    private bool uploading;
+    private bool InputDisabled => Disabled || uploading || BrowserSession.BrowserId is null;
+
+    private Task SelectFile(InputFileChangeEventArgs args)
+    {
+        if (InputDisabled)
+            return Task.CompletedTask;
+
+        message = null;
+        hasError = false;
+        selectedFile = null;
+        if (!args.File.Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) ||
+            args.File.Size > yt_dlp_web.Services.CookieStore.MaxUploadBytes)
+        {
+            hasError = true;
+            message = "Choose a .txt file of at most 1 MB.";
+            return Task.CompletedTask;
+        }
+
+        selectedFile = args.File;
+        return SubmitLabel is null ? Submit() : Task.CompletedTask;
+    }
+
+    private async Task Submit()
+    {
+        if (InputDisabled || BrowserSession.BrowserId is not { } id)
+            return;
+
+        if (selectedFile is not { } file)
+        {
+            if (AllowExisting && !hasError)
+                await Submitted.InvokeAsync(null);
+            return;
+        }
+
+        uploading = true;
+        message = null;
+        string? summary = null;
+        try
+        {
+            await UploadingChanged.InvokeAsync(true);
+            await using var stream = file.OpenReadStream(yt_dlp_web.Services.CookieStore.MaxUploadBytes);
+            var result = await Store.SaveAsync(id, stream);
+            hasError = result.Error is not null;
+            if (hasError)
+            {
+                message = result.Error;
+            }
+            else
+            {
+                summary = $"Kept {result.Kept} YouTube/Google cookies, dropped {result.Dropped} others";
+                if (SubmitLabel is null)
+                    message = summary;
+                selectedFile = null;
+            }
+        }
+        catch (IOException)
+        {
+            hasError = true;
+            message = "Could not read the cookies upload.";
+        }
+        finally
+        {
+            uploading = false;
+            await UploadingChanged.InvokeAsync(false);
+        }
+
+        if (summary is not null)
+            await Submitted.InvokeAsync(summary);
+    }
+}

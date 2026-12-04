@@ -1,0 +1,23 @@
+# Test server for feature branches: http://localhost:7023
+# Separate container, image tag and data folder from the normal deployment (7022, ./config).
+# Run from the repo root:
+#   docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build
+# Stop: Ctrl+C in its terminal, then
+#   docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml down
+services:
+  yt-dlp-web-test:
+    container_name: yt-dlp-web-test
+    build:
+      context: ../../..
+      dockerfile: yt-dlp_web/yt-dlp_web/Dockerfile
+    image: yt-dlp-web:test
+    environment:
+      - TZ=${TZ:-UTC}
+      - ASPNETCORE_ENVIRONMENT=Production
+      - UPDATE_YTDLP=1
+      - YTDLP_URL=https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp
+    ports:
+      - "7023:8080"
+    volumes:
+      # Test data lives outside the repo so it is never committed.
+      - D:/Git/yt-dlp_web-test-config:/app/config
