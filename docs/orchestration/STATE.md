@@ -21,3 +21,6 @@ Updated: 2026-12-04
 - 2026-12-04: Q16 cookie-assisted downloads stay in shared History (no per-browser privacy).
 - 2026-12-04: Q15 cookie features require HTTPS (trusted reverse proxy) or localhost; browser cookie becomes __Host- Secure.
 - 2026-12-04: Q14 Data Protection keys stay in config/keys; documented as a secret instead of cert wrapping.
+
+## Backlog
+- Linear project "yt-dlp_web: features & QoL" (P-DRH-4, team DRH): https://linear.app/dontrehudson/project/yt-dlp-web-features-and-qol-bb74620fb02b; DRH-217..233 (17 issues), created 2026-12-04, none started.
