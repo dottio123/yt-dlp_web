@@ -102,11 +102,44 @@ public sealed class DownloadCookieTests : IDisposable
         Assert.True(File.Exists(Root("ready")));
         var tempPath = Invocations()[1].Split('|')[2];
         var pid = int.Parse(File.ReadAllText(Root("pid")).Trim());
-        Assert.True(await Task.Run(() => cookies.Delete("browser")).WaitAsync(cts.Token));
+        Assert.True(await cookies.DeleteAsync("browser").WaitAsync(cts.Token));
         Assert.False(File.Exists(tempPath));
         Assert.Null(await cookies.CheckoutAsync("browser"));
         Assert.Throws<ArgumentException>(() => Process.GetProcessById(pid));
         Assert.Equal("Download cancelled because your cookies were deleted.", (await download).ErrorMessage);
+    }
+
+    [UnixProcessFact]
+    public async Task FailedKillBoundsCancellationAndDeletionButQuarantinesJarUntilExit()
+    {
+        var (downloads, cookies, _) = Setup(ErrorPrefix + BotCheck, "cancel",
+            _ => throw new System.ComponentModel.Win32Exception("Synthetic kill failure"));
+        await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var download = downloads.DownloadAsync(new() { Url = Video }, cancellationToken: cts.Token, browserId: "browser");
+        while (!File.Exists(Root("ready")) && !download.IsCompleted)
+            await Task.Delay(10, cts.Token);
+        Assert.True(File.Exists(Root("ready")));
+        var jar = Invocations()[1].Split('|')[2];
+        using var child = Process.GetProcessById(int.Parse(File.ReadAllText(Root("pid")).Trim()));
+        try
+        {
+            var deletion = cookies.DeleteAsync("browser");
+            Assert.Equal("Download cancelled because your cookies were deleted.",
+                (await download.WaitAsync(TimeSpan.FromSeconds(3))).ErrorMessage);
+            Assert.False(await deletion.WaitAsync(TimeSpan.FromSeconds(6)));
+            Assert.True(File.Exists(jar));
+            Assert.Null(await cookies.CheckoutAsync("browser"));
+
+            child.Kill();
+            Assert.True(await cookies.DeleteAsync("browser").WaitAsync(cts.Token));
+            Assert.False(File.Exists(jar));
+        }
+        finally
+        {
+            if (!child.HasExited)
+                child.Kill();
+        }
     }
 
     [UnixProcessFact]
@@ -149,7 +182,7 @@ public sealed class DownloadCookieTests : IDisposable
             var browserId = browserCookie["__Host-ytdlp_browser=".Length..];
             Assert.Matches("^[A-F0-9]{64}$", browserId);
             Assert.Contains("httponly", issued, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("samesite=strict", issued, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("samesite=lax", issued, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("; secure", issued, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("max-age=86400", issued, StringComparison.OrdinalIgnoreCase);
             Assert.True(page.Headers.CacheControl?.NoStore);
@@ -159,6 +192,7 @@ public sealed class DownloadCookieTests : IDisposable
 
             using var legacyActivity = new HttpRequestMessage(HttpMethod.Post, "/_browser/activity");
             legacyActivity.Headers.Add("Sec-Fetch-Site", "same-origin");
+            legacyActivity.Headers.Add("Origin", "https://server.example");
             legacyActivity.Headers.Add("Cookie", "ytdlp_browser=" + new string('A', 64));
             using var legacyRejected = await client.SendAsync(legacyActivity, timeout.Token);
             Assert.Equal(HttpStatusCode.Forbidden, legacyRejected.StatusCode);
@@ -188,6 +222,7 @@ public sealed class DownloadCookieTests : IDisposable
 
             using var activity = new HttpRequestMessage(HttpMethod.Post, "/_browser/activity");
             activity.Headers.Add("Sec-Fetch-Site", "same-origin");
+            activity.Headers.Add("Origin", "https://server.example");
             activity.Headers.Add("Cookie", browserCookie + "; ytdlp_browser=" + new string('A', 64));
             using var renewed = await client.SendAsync(activity, timeout.Token);
             Assert.Equal(HttpStatusCode.NoContent, renewed.StatusCode);
@@ -204,8 +239,8 @@ public sealed class DownloadCookieTests : IDisposable
             localhostActivity.Headers.Add("Origin", client.BaseAddress!.GetLeftPart(UriPartial.Authority));
             using var localhostRenewed = await client.SendAsync(localhostActivity, timeout.Token);
             Assert.Equal(HttpStatusCode.NoContent, localhostRenewed.StatusCode);
-            Assert.Contains(localhostRenewed.Headers.GetValues("Set-Cookie"), value => value.StartsWith(browserCookie + ";"));
-            Assert.True(File.GetLastWriteTimeUtc(storedFile) > oldActivity);
+            Assert.False(localhostRenewed.Headers.Contains("Set-Cookie"));
+            Assert.True(File.GetLastWriteTimeUtc(storedFile) <= oldActivity);
 
             File.SetLastWriteTimeUtc(storedFile, oldActivity);
             using var lanActivity = new HttpRequestMessage(HttpMethod.Post, "/_browser/activity");
@@ -237,7 +272,8 @@ public sealed class DownloadCookieTests : IDisposable
         }
     }
 
-    private (DownloadService Downloads, CookieStore Cookies, LoggingService Log) Setup(string error, string mode)
+    private (DownloadService Downloads, CookieStore Cookies, LoggingService Log) Setup(string error, string mode,
+        Action<Process>? terminate = null)
     {
         File.WriteAllText(Root("error"), error);
         File.WriteAllText(Root("mode"), mode);
@@ -287,7 +323,8 @@ public sealed class DownloadCookieTests : IDisposable
         var options = Options.Create(new YtDlpOptions { ExecutablePath = executable });
         var cookieStore = new CookieStore(Root("cookies"), new EphemeralDataProtectionProvider(), options, TimeProvider.System);
         var log = new LoggingService(Root("logs"));
-        return (new DownloadService(log, new DownloadStore(Root("downloads")), options, new DownloadLimiter(options), cookieStore),
+        return (new DownloadService(log, new DownloadStore(Root("downloads")), options, new DownloadLimiter(options), cookieStore)
+            { TerminateProcessOverride = terminate },
             cookieStore, log);
     }
 

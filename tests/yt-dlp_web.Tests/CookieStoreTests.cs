@@ -114,7 +114,7 @@ public sealed class CookieStoreTests : IDisposable
         using var replaced = Assert.IsType<CookieCheckout>(await store.CheckoutAsync("one"));
         Assert.Contains("replacement", File.ReadAllText(replaced.Path));
         File.WriteAllText(replaced.Path, Header + Allowed);
-        var deleted = Task.Run(() => store.Delete("one"));
+        var deleted = store.DeleteAsync("one");
         await WaitForRevocation(replaced);
         Assert.False(deleted.IsCompleted);
         replaced.Dispose();
@@ -200,6 +200,25 @@ public sealed class CookieStoreTests : IDisposable
         }
         store.Sweep();
         Assert.False(File.Exists(checkout.Path));
+    }
+
+    [Fact]
+    public async Task StartupReclaimsLegacyJarDirectories()
+    {
+        var directory = Directory.CreateTempSubdirectory("unpublished-cookie-fixture-");
+        var legacy = Path.Combine(Path.GetTempPath(), "ytdlp-cookies-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            File.WriteAllText(Path.Combine(directory.FullName, "cookies.txt"), Header + Allowed);
+            directory.MoveTo(legacy);
+            await Sweep(Store());
+            Assert.False(Directory.Exists(legacy));
+        }
+        finally
+        {
+            if (Directory.Exists(directory.FullName))
+                Directory.Delete(directory.FullName, recursive: true);
+        }
     }
 
     private static Task WaitForRevocation(CookieCheckout checkout) =>

@@ -51,22 +51,28 @@ public sealed class BrowserCookieMiddleware(RequestDelegate next, IOptions<YtDlp
     internal const string CookieName = "__Host-ytdlp_browser";
     internal const string LegacyCookieName = "ytdlp_browser";
     internal const string ActivityPath = "/_browser/activity";
+    private const long RenewalIntervalMs = 60_000;
+    private const int MaxRecentRenewals = 4096;
+    private readonly Dictionary<string, long> _renewedAt = new(StringComparer.Ordinal);
+    private long _nextPrune;
 
     public Task InvokeAsync(HttpContext context, BrowserCookieSession session, ICookieStore store)
     {
+        bool activity = context.Request.Path == ActivityPath;
+        bool pageLoad = HttpMethods.IsGet(context.Request.Method) &&
+            context.GetEndpoint()?.Metadata.GetMetadata<ComponentTypeMetadata>() != null;
+        if (!activity && !pageLoad)
+            return next(context);
+
+        context.Response.Headers.CacheControl = "no-store";
         if (context.Request.Cookies.ContainsKey(LegacyCookieName))
             context.Response.Cookies.Delete(LegacyCookieName, new CookieOptions { Path = "/" });
-
-        bool pageLoad = context.GetEndpoint()?.Metadata.GetMetadata<ComponentTypeMetadata>() != null;
-        if (pageLoad)
-            context.Response.Headers.CacheControl = "no-store";
 
         bool secure = IsSecureContext(context.Request);
         var id = context.Request.Cookies[CookieName];
         bool issue = id is not { Length: 64 } || !id.All(Uri.IsHexDigit);
-        if (context.Request.Path == ActivityPath)
+        if (activity)
         {
-            context.Response.Headers.CacheControl = "no-store";
             if (!secure || !HttpMethods.IsPost(context.Request.Method) ||
                 !IsSameOrigin(context.Request) || issue)
             {
@@ -74,8 +80,11 @@ public sealed class BrowserCookieMiddleware(RequestDelegate next, IOptions<YtDlp
                 return Task.CompletedTask;
             }
 
-            store.Touch(id!);
-            Renew(context, id!);
+            if (ShouldRenew(id!))
+            {
+                store.Touch(id!);
+                Renew(context, id!);
+            }
             context.Response.StatusCode = StatusCodes.Status204NoContent;
             return Task.CompletedTask;
         }
@@ -87,10 +96,8 @@ public sealed class BrowserCookieMiddleware(RequestDelegate next, IOptions<YtDlp
             id = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
         session.BrowserId = id;
-        if (pageLoad)
-            store.Touch(id!);
-        if (issue || pageLoad)
-            Renew(context, id!);
+        store.Touch(id!);
+        Renew(context, id!);
 
         return next(context);
     }
@@ -102,20 +109,42 @@ public sealed class BrowserCookieMiddleware(RequestDelegate next, IOptions<YtDlp
 
     private static bool IsSameOrigin(HttpRequest request)
     {
-        if (request.Headers.TryGetValue("Sec-Fetch-Site", out var site))
-            return site == "same-origin";
+        if (request.Headers.TryGetValue("Sec-Fetch-Site", out var site) && site != "same-origin")
+            return false;
 
-        // When Fetch Metadata is absent, validate the POST's Origin directly.
         return Uri.TryCreate($"{request.Scheme}://{request.Host}", UriKind.Absolute, out var origin) &&
             request.Headers.Origin.Count == 1 &&
             string.Equals(request.Headers.Origin[0], origin.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool ShouldRenew(string id)
+    {
+        lock (_renewedAt)
+        {
+            var now = Environment.TickCount64;
+            if (_renewedAt.TryGetValue(id, out var previous) && now - previous < RenewalIntervalMs)
+                return false;
+
+            if (now >= _nextPrune)
+            {
+                foreach (var elapsed in _renewedAt.Where(entry => now - entry.Value >= RenewalIntervalMs).Select(entry => entry.Key).ToArray())
+                    _renewedAt.Remove(elapsed);
+                _nextPrune = now + RenewalIntervalMs;
+            }
+
+            if (_renewedAt.Count >= MaxRecentRenewals && !_renewedAt.ContainsKey(id))
+                return false;
+
+            _renewedAt[id] = now;
+            return true;
+        }
     }
 
     private void Renew(HttpContext context, string id) =>
         context.Response.Cookies.Append(CookieName, id, new CookieOptions
         {
             HttpOnly = true,
-            SameSite = SameSiteMode.Strict,
+            SameSite = SameSiteMode.Lax,
             Secure = true,
             Path = "/",
             MaxAge = TimeSpan.FromHours(Math.Max(1, options.Value.CookieIdleHours))

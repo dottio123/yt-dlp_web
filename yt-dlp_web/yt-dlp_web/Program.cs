@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using yt_dlp_web.Client.Pages;
 using yt_dlp_web.Components;
 using yt_dlp_web.Services;
@@ -72,6 +73,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 var app = builder.Build();
+CookieStore.RevokeHistoricalKey(app.Services.GetRequiredService<IKeyManager>(), app.Logger);
 
 app.UseForwardedHeaders();
 app.UseRouting();

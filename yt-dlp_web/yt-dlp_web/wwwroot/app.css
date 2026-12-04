@@ -180,6 +180,17 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--text-muted);
 }
 
+.form-control[type="file"]:disabled {
+    background-color: var(--bg-card-secondary);
+    color: var(--text-secondary);
+}
+
+.form-control[type="file"]:disabled::file-selector-button {
+    background-color: var(--bg-input);
+    color: var(--text-secondary);
+    border-color: var(--border-color);
+}
+
 .form-check-input {
     background-color: var(--bg-input);
     border: 1px solid var(--border-color-hover);

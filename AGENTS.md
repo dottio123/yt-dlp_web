@@ -97,7 +97,7 @@ docker compose up --build -d        # http://localhost:7022
 - `ExecutablePath` (`YtDlp__ExecutablePath`): full path to yt-dlp executable. Defaults to `/usr/local/bin/yt-dlp` in container and `tools/yt-dlp.exe` on Windows.
 - `DenoPath` (`YtDlp__DenoPath`): full path to the `deno` executable (optional). Its directory is prepended to PATH for yt-dlp. When empty, yt-dlp is given `--js-runtimes node` (the container ships Node.js for YouTube extraction).
 - Kestrel listens on `http://0.0.0.0:8080` (appsettings + `ASPNETCORE_URLS`). HTTPS/HSTS are expected to be terminated by a reverse proxy.
-- YouTube cookie features require HTTPS or a loopback browser host (`localhost`, `127.0.0.1`, or `[::1]`). The browser ID uses `__Host-ytdlp_browser` with Secure, HttpOnly, SameSite=Strict, and Path=/.
+- YouTube cookie features require HTTPS or a loopback browser host (`localhost`, `127.0.0.1`, or `[::1]`). The browser ID uses `__Host-ytdlp_browser` with Secure, HttpOnly, SameSite=Lax, and Path=/.
 
 ## Conventions
 

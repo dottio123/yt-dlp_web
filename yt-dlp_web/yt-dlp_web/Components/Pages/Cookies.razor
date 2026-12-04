@@ -30,9 +30,9 @@
         <p class="text-secondary mb-1">Earliest cookie expiry: @(status.EarliestExpiry is { } expiry ? FormatTime(expiry) : "Session cookies only")</p>
         <p class="text-secondary">Idle expiry: @FormatTime(status.IdleExpiresAt)</p>
     }
-    @if (status is not null || !CookieActionsAvailable)
+    @if (status is not null || !CookieActionsAvailable || deleting)
     {
-        <button class="btn btn-secondary mb-3" @onclick="DeleteCookies" disabled="@(!CookieActionsAvailable || uploading)">Delete my cookies now</button>
+        <button class="btn btn-secondary mb-3" @onclick="DeleteCookies" disabled="@(!CookieActionsAvailable || uploading || deleting)">@(deleting ? "Deleting cookies…" : "Delete my cookies now")</button>
     }
     <p class="text-secondary small mb-0">Cookies are deleted after @Math.Max(1, Options.Value.CookieIdleHours) h idle.</p>
 </div>
@@ -41,7 +41,7 @@
     <h2 class="h5 fw-bold">Upload cookies</h2>
     <p class="text-secondary">Choose a Netscape cookies.txt file, up to 1 MB.</p>
     <label for="cookies-file" class="form-label">Cookies file (.txt)</label>
-    <InputFile id="cookies-file" class="form-control" accept=".txt,text/plain" OnChange="UploadCookies" disabled="@(!CookieActionsAvailable || uploading)" />
+    <InputFile id="cookies-file" class="form-control" accept=".txt,text/plain" OnChange="UploadCookies" disabled="@(!CookieActionsAvailable || uploading || deleting)" />
     @if (message is not null)
     {
         <p class="mt-3 mb-0 @(hasError ? "text-danger" : "text-main")" role="status">@message</p>
@@ -67,6 +67,7 @@
     private string? message;
     private bool hasError;
     private bool uploading;
+    private bool deleting;
     private bool CookieActionsAvailable => BrowserSession.BrowserId is not null;
 
     protected override void OnInitialized() => RefreshStatus();
@@ -75,6 +76,9 @@
 
     private async Task UploadCookies(InputFileChangeEventArgs args)
     {
+        if (uploading || deleting)
+            return;
+
         message = null;
         hasError = true;
         if (BrowserSession.BrowserId is not { } id)
@@ -106,12 +110,25 @@
         }
     }
 
-    private void DeleteCookies()
+    private async Task DeleteCookies()
     {
-        hasError = BrowserSession.BrowserId is not { } id || !CookieStore.Delete(id);
-        message = hasError ? "Could not delete cookies." : "Cookies deleted.";
-        RefreshStatus();
+        if (deleting || uploading || BrowserSession.BrowserId is not { } id)
+            return;
+
+        deleting = true;
+        message = null;
+        try
+        {
+            hasError = !await CookieStore.DeleteAsync(id);
+            message = hasError ? "Cookie deletion is pending or could not be completed." : "Cookies deleted.";
+            RefreshStatus();
+        }
+        finally
+        {
+            deleting = false;
+        }
     }
 
-    private static string FormatTime(DateTimeOffset time) => time.ToLocalTime().ToString("yyyy-MM-dd HH:mm zzz");
+    private static string FormatTime(DateTimeOffset time) =>
+        time.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
 }

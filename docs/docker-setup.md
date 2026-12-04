@@ -47,7 +47,7 @@ All persistent application data lives in the host directory `./config`, which is
 
 ## Reverse Proxy Setup
 
-YouTube cookie features require HTTPS. Terminate TLS at your reverse proxy and forward the HTTPS scheme with `X-Forwarded-Proto`. Direct HTTP also works for these features when the browser uses `localhost`, `127.0.0.1`, or `[::1]` on the server itself. Other HTTP addresses support ordinary downloads only.
+YouTube cookie features require HTTPS. Terminate TLS at a trusted reverse proxy, have it set `X-Forwarded-Proto`, and restrict direct access to the app. The server uses the reported scheme and host to decide whether to show cookie controls. The browser's Secure flag protects the browser ID in transit. Direct HTTP also works for these features when the browser uses `localhost`, `127.0.0.1`, or `[::1]` on the server itself. Other HTTP addresses support ordinary downloads only.
 
 > [!WARNING]
 > **No Authentication**: `yt-dlp_web` has no built-in authentication or access control. Anyone who can reach the web interface can trigger downloads and read existing files. Protect the application using reverse proxy authentication (e.g., HTTP Basic Auth) or keep it restricted to a private network / VPN.
@@ -64,7 +64,7 @@ location / {
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_read_timeout 1h;

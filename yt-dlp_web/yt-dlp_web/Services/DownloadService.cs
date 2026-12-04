@@ -55,6 +55,7 @@ public interface IDownloadService
 
 public class DownloadService : IDownloadService
 {
+    internal Action<Process>? TerminateProcessOverride { get; init; }
     private readonly ILoggingService _logger;
     private readonly string _downloadsPath;
     private readonly string? _denoPath;
@@ -142,7 +143,7 @@ public class DownloadService : IDownloadService
             using var retryCts = CancellationTokenSource.CreateLinkedTokenSource(linkedCts.Token, checkout.Revoked);
             try
             {
-                result = await RunAttemptAsync(retryUri, jobToken, checkout.Path, retryCts.Token).ConfigureAwait(false);
+                result = await RunAttemptAsync(retryUri, jobToken, checkout, retryCts.Token).ConfigureAwait(false);
                 if (!result.Success)
                     DeleteJobFiles(jobToken);
                 return result;
@@ -161,9 +162,10 @@ public class DownloadService : IDownloadService
             _limiter.Release();
         }
 
-        async Task<DownloadResult> RunAttemptAsync(Uri uri, string jobToken, string? cookiesPath, CancellationToken attemptToken)
+        async Task<DownloadResult> RunAttemptAsync(Uri uri, string jobToken, CookieCheckout? checkout, CancellationToken attemptToken)
         {
             attemptToken.ThrowIfCancellationRequested();
+            var cookiesPath = checkout?.Path;
             var outTemplate = YtDlpArguments.OutputTemplate(_downloadsPath, jobToken);
 
             var denoPath = !string.IsNullOrWhiteSpace(_denoPath) && File.Exists(_denoPath) ? _denoPath : null;
@@ -214,7 +216,8 @@ public class DownloadService : IDownloadService
                 return new DownloadResult { Success = false, ErrorMessage = msg };
             }
 
-            using (proc)
+            bool monitorOwnsProcess = false;
+            try
             {
                 using var stopReading = new CancellationTokenSource();
                 using var stdout = proc.StandardOutput;
@@ -246,28 +249,30 @@ public class DownloadService : IDownloadService
                 }
                 catch (OperationCanceledException)
                 {
-                    try
-                    {
-                        proc.Kill(entireProcessTree: true);
-                    }
-                    catch (InvalidOperationException)
-                    {
-                        // The process already exited.
-                    }
-                    catch (Exception ex) when (ex is Win32Exception or AggregateException)
+                    var termination = Task.Run(async () =>
                     {
                         try
                         {
-                            proc.Kill();
+                            (TerminateProcessOverride ?? KillProcess)(proc);
                         }
-                        catch (Exception killError) when (killError is Win32Exception or InvalidOperationException)
+                        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or AggregateException)
                         {
-                            // Wait for the root before releasing its cookie checkout.
+                            // Even if killing failed, an eventual exit still releases the quarantine.
                         }
+                        await proc.WaitForExitAsync().ConfigureAwait(false);
+                        DeleteJobFiles(jobToken);
+                    });
+                    try
+                    {
+                        await termination.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
                     }
-
-                    await proc.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
-                    DeleteJobFiles(jobToken);
+                    catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or Win32Exception)
+                    {
+                        checkout?.QuarantineUntil(termination);
+                        monitorOwnsProcess = true;
+                        _ = DisposeAfterTerminationAsync(proc, termination);
+                        _logger.LogError("Could not confirm yt-dlp termination within the cancellation window.", clientIp, "Download");
+                    }
                     throw;
                 }
                 finally
@@ -410,6 +415,39 @@ public class DownloadService : IDownloadService
                     Subtitles = subtitlesList
                 };
             }
+            finally
+            {
+                if (!monitorOwnsProcess)
+                    proc.Dispose();
+            }
+        }
+    }
+
+    private static void KillProcess(Process proc)
+    {
+        try
+        {
+            proc.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is Win32Exception or AggregateException)
+        {
+            proc.Kill();
+        }
+    }
+
+    private static async Task DisposeAfterTerminationAsync(Process proc, Task termination)
+    {
+        try
+        {
+            await termination.ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        {
+            // The checkout remains quarantined when exit cannot be confirmed.
+        }
+        finally
+        {
+            proc.Dispose();
         }
     }
 

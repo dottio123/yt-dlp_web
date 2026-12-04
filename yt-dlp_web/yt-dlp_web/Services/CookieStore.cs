@@ -5,6 +5,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.Options;
 
 namespace yt_dlp_web.Services;
@@ -16,7 +17,7 @@ public interface ICookieStore
 {
     Task<CookieUploadResult> SaveAsync(string browserId, Stream upload, CancellationToken cancellationToken = default);
     CookieStatus? GetStatus(string browserId);
-    bool Delete(string browserId);
+    Task<bool> DeleteAsync(string browserId);
     void Touch(string browserId);
     IDisposable? BeginDownload(string browserId);
     Task<CookieCheckout?> CheckoutAsync(string browserId, CancellationToken cancellationToken = default);
@@ -28,10 +29,12 @@ public sealed class CookieCheckout : IDisposable
     private readonly CancellationTokenSource _revoked = new();
     private readonly TaskCompletionSource _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task? _revocation;
+    private Task? _exitConfirmation;
     public string Path { get; }
     public CancellationToken Revoked { get; }
     internal Task Drained => _drained.Task;
     internal Task RevokeAsync() => _revocation = _revoked.CancelAsync();
+    internal void QuarantineUntil(Task exitConfirmation) => _exitConfirmation = exitConfirmation;
 
     internal CookieCheckout(string path, Action checkIn)
     {
@@ -45,6 +48,30 @@ public sealed class CookieCheckout : IDisposable
         var checkIn = Interlocked.Exchange(ref _checkIn, null);
         if (checkIn == null)
             return;
+        if (_exitConfirmation is { } exit)
+        {
+            _ = CheckInAfterExitAsync(exit, checkIn);
+            return;
+        }
+        CompleteCheckIn(checkIn);
+    }
+
+    private async Task CheckInAfterExitAsync(Task exit, Action checkIn)
+    {
+        try
+        {
+            await exit.ConfigureAwait(false);
+        }
+        catch
+        {
+            // An unconfirmed exit must never make this checkout reusable.
+            return;
+        }
+        CompleteCheckIn(checkIn);
+    }
+
+    private void CompleteCheckIn(Action checkIn)
+    {
         try
         {
             checkIn();
@@ -63,6 +90,8 @@ public sealed class CookieCheckout : IDisposable
 
 public sealed class CookieStore : ICookieStore
 {
+    internal static readonly Guid HistoricalKeyId = new("767ccfc1-4ef2-457c-9f85-82fdaf85e914");
+    private static readonly TimeSpan DeleteWait = TimeSpan.FromSeconds(4);
     public const int MaxUploadBytes = 1024 * 1024;
     private const string Header = "# Netscape HTTP Cookie File";
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -153,56 +182,71 @@ public sealed class CookieStore : ICookieStore
         }
     }
 
-    // The Razor caller is synchronous. Retry cleanup must stay off the circuit context.
-    public bool Delete(string browserId) => DeleteAsync(EntryPath(browserId)).GetAwaiter().GetResult();
-
-    private async Task<bool> DeleteAsync(string path)
+    internal static void RevokeHistoricalKey(IKeyManager manager, ILogger logger)
     {
-        TaskCompletionSource<bool> deletion;
-        CookieCheckout? active = null;
-        Task? revocation = null;
+        if (!manager.GetAllKeys().Any(key => key.KeyId == HistoricalKeyId && !key.IsRevoked))
+            return;
+
+        manager.RevokeKey(HistoricalKeyId, "Previously committed to source control.");
+        logger.LogWarning("Revoked a previously exposed Data Protection key.");
+    }
+
+    public async Task<bool> DeleteAsync(string browserId)
+    {
+        try
+        {
+            return await StartDeletion(EntryPath(browserId)).WaitAsync(DeleteWait).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+    }
+
+    private Task<bool> StartDeletion(string path)
+    {
         lock (_gate)
         {
             if (_deleting.TryGetValue(path, out var pending))
-            {
-                deletion = pending;
-            }
-            else
-            {
-                try
-                {
-                    File.Delete(path);
-                }
-                catch (Exception ex) when (IsStorageError(ex))
-                {
-                    return false;
-                }
+                return pending.Task;
 
-                if (!_checkouts.TryGetValue(path, out active))
-                    return RemoveJarDirectory(JarDirectory(path));
-
-                deletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                _deleting.Add(path, deletion);
-                revocation = active.RevokeAsync();
+            try
+            {
+                File.Delete(path);
             }
+            catch (Exception ex) when (IsStorageError(ex))
+            {
+                return Task.FromResult(false);
+            }
+
+            if (!_checkouts.TryGetValue(path, out var active))
+                return Task.FromResult(RemoveJarDirectory(JarDirectory(path)));
+
+            var deletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _deleting.Add(path, deletion);
+            _ = FinishDeletionAsync(path, deletion, active, active.RevokeAsync());
+            return deletion.Task;
         }
+    }
 
-        if (active == null)
-            return await deletion.Task.ConfigureAwait(false);
-
+    private async Task FinishDeletionAsync(string path, TaskCompletionSource<bool> deletion, CookieCheckout active, Task revocation)
+    {
         bool removed = false;
         try
         {
             try
             {
-                await revocation!.ConfigureAwait(false);
+                await revocation.ConfigureAwait(false);
+            }
+            catch (AggregateException)
+            {
+                // Still wait for check-in if a cancellation callback fails.
             }
             finally
             {
                 await active.Drained.ConfigureAwait(false);
             }
             removed = RemoveJarDirectory(JarDirectory(path));
-            return removed;
         }
         finally
         {
@@ -294,17 +338,48 @@ public sealed class CookieStore : ICookieStore
         }
     }
 
-    internal void Sweep()
+    internal bool Sweep()
     {
         lock (_gate)
         {
+            bool complete = SweepLegacyJars();
             foreach (var directory in _tempRoot.EnumerateDirectories())
                 if (directory.Name.Length == 64 && directory.Name.All(Uri.IsHexDigit) &&
                     !_checkouts.ContainsKey(Path.Combine(_root, directory.Name + ".bin")))
-                    RemoveJarDirectory(directory);
+                    complete &= RemoveJarDirectory(directory);
 
             SweepEntries();
+            return complete;
         }
+    }
+
+    private static bool SweepLegacyJars()
+    {
+        bool complete = true;
+        foreach (var directory in new DirectoryInfo(Path.GetTempPath()).EnumerateDirectories("ytdlp-cookies-*"))
+        {
+            try
+            {
+                if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
+                    continue;
+                if (!OperatingSystem.IsWindows() && File.GetUnixFileMode(directory.FullName) != OwnerDirectory)
+                    continue;
+
+                var jar = new FileInfo(Path.Combine(directory.FullName, "cookies.txt"));
+                if (jar.Exists && (jar.Attributes & FileAttributes.ReparsePoint) == 0)
+                    jar.Delete();
+                if (!directory.EnumerateFileSystemInfos().Any())
+                    directory.Delete();
+            }
+            catch (DirectoryNotFoundException)
+            {
+            }
+            catch (Exception ex) when (IsStorageError(ex))
+            {
+                complete = false;
+            }
+        }
+        return complete;
     }
 
     private void SweepEntries()
