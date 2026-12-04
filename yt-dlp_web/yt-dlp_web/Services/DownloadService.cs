@@ -38,6 +38,7 @@ public class DownloadResult
 {
     public bool Success { get; set; }
     public string? ErrorMessage { get; set; }
+    public bool IsSignInError { get; set; }
     public string? Url { get; set; }
     public string? File { get; set; }
     public string? ThumbnailUrl { get; set; }
@@ -47,7 +48,7 @@ public class DownloadResult
 
 public interface IDownloadService
 {
-    Task<DownloadResult> DownloadAsync(DownloadRequest request, Action<DownloadProgressUpdate>? onProgress = null, CancellationToken cancellationToken = default);
+    Task<DownloadResult> DownloadAsync(DownloadRequest request, Action<DownloadProgressUpdate>? onProgress = null, CancellationToken cancellationToken = default, string? browserId = null);
 }
 
 public class DownloadService : IDownloadService
@@ -57,20 +58,23 @@ public class DownloadService : IDownloadService
     private readonly string? _denoPath;
     private readonly YtDlpOptions _options;
     private readonly DownloadLimiter _limiter;
+    private readonly ICookieStore _cookies;
 
-    public DownloadService(ILoggingService logger, IDownloadStore store, IOptions<YtDlpOptions> options, DownloadLimiter limiter)
+    public DownloadService(ILoggingService logger, IDownloadStore store, IOptions<YtDlpOptions> options, DownloadLimiter limiter, ICookieStore cookies)
     {
         _logger = logger;
         _downloadsPath = store.RootPath;
         _options = options.Value;
         _denoPath = _options.DenoPath;
         _limiter = limiter;
+        _cookies = cookies;
     }
 
     public async Task<DownloadResult> DownloadAsync(
         DownloadRequest req,
         Action<DownloadProgressUpdate>? onProgress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? browserId = null)
     {
         var clientIp = req.ClientIp ?? "Unknown";
 
@@ -81,6 +85,7 @@ public class DownloadService : IDownloadService
             return new DownloadResult { Success = false, ErrorMessage = validationError };
         }
 
+        using var activity = browserId == null ? null : _cookies.BeginDownload(browserId);
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (_options.TimeoutMinutes > 0)
         {
@@ -97,18 +102,13 @@ public class DownloadService : IDownloadService
             });
         }
 
-        bool acquired = false;
         try
         {
             await _limiter.WaitAsync(linkedCts.Token);
-            acquired = true;
         }
         catch (OperationCanceledException)
         {
-            bool isTimeout = !cancellationToken.IsCancellationRequested && linkedCts.IsCancellationRequested;
-            var cancelMsg = isTimeout ? $"Download timed out after {_options.TimeoutMinutes} minutes" : "Download cancelled";
-            _logger.LogError(cancelMsg, clientIp, "Download");
-            return new DownloadResult { Success = false, ErrorMessage = cancelMsg };
+            return Cancelled(clientIp, cancellationToken);
         }
 
         try
@@ -120,12 +120,44 @@ public class DownloadService : IDownloadService
                 IsIndeterminate = true
             });
 
-            // Create output template with video title and unique job token
             var jobToken = YtDlpArguments.NewJobToken();
+            var result = await RunAttemptAsync(uri, jobToken, null, linkedCts.Token);
+            if (!result.IsSignInError || browserId == null || !IsYouTube(uri))
+                return result;
+
+            // Keep the original timeout and limiter slot across both attempts.
+            linkedCts.Token.ThrowIfCancellationRequested();
+            using var checkout = _cookies.Checkout(browserId);
+            if (checkout == null)
+                return result;
+
+            DeleteJobFiles(jobToken);
+            jobToken = YtDlpArguments.NewJobToken();
+            const string retry = "Retrying with your cookies";
+            _logger.LogError(retry, clientIp, "Download");
+            onProgress?.Invoke(new DownloadProgressUpdate { StatusMessage = retry });
+            var retryUri = uri.Scheme == "https" ? uri : new UriBuilder(uri) { Scheme = "https", Port = -1 }.Uri;
+            result = await RunAttemptAsync(retryUri, jobToken, checkout.Path, linkedCts.Token);
+            if (!result.Success)
+                DeleteJobFiles(jobToken);
+            return result;
+        }
+        catch (OperationCanceledException) when (linkedCts.IsCancellationRequested)
+        {
+            return Cancelled(clientIp, cancellationToken);
+        }
+        finally
+        {
+            _limiter.Release();
+        }
+
+        async Task<DownloadResult> RunAttemptAsync(Uri uri, string jobToken, string? cookiesPath, CancellationToken attemptToken)
+        {
+            attemptToken.ThrowIfCancellationRequested();
             var outTemplate = YtDlpArguments.OutputTemplate(_downloadsPath, jobToken);
 
             var denoPath = !string.IsNullOrWhiteSpace(_denoPath) && File.Exists(_denoPath) ? _denoPath : null;
-            var args = YtDlpArguments.Build(req, uri, outTemplate, denoPath);
+            var args = YtDlpArguments.Build(req, uri, outTemplate, denoPath, cookiesPath);
 
             var ytDlpPath = _options.ResolveExecutablePath();
             var psi = new ProcessStartInfo
@@ -223,7 +255,7 @@ public class DownloadService : IDownloadService
 
                 try
                 {
-                    await proc.WaitForExitAsync(linkedCts.Token);
+                    await proc.WaitForExitAsync(attemptToken);
                     await Task.WhenAll(stdOutTask, stdErrTask);
                 }
                 catch (OperationCanceledException)
@@ -239,31 +271,8 @@ public class DownloadService : IDownloadService
                     await proc.WaitForExitAsync(CancellationToken.None);
                     await Task.WhenAll(stdOutTask, stdErrTask);
 
-                    // Delete only this job's token-matching files including partials
-                    var tokenPattern = $"_{jobToken}.";
-                    try
-                    {
-                        var filesToDelete = Directory.GetFiles(_downloadsPath)
-                            .Where(f => Path.GetFileName(f).Contains(tokenPattern, StringComparison.Ordinal));
-                        foreach (var f in filesToDelete)
-                        {
-                            try
-                            {
-                                File.Delete(f);
-                            }
-                            catch
-                            {
-                            }
-                        }
-                    }
-                    catch
-                    {
-                    }
-
-                    bool isTimeout = !cancellationToken.IsCancellationRequested && linkedCts.IsCancellationRequested;
-                    var cancelMsg = isTimeout ? $"Download timed out after {_options.TimeoutMinutes} minutes" : "Download cancelled";
-                    _logger.LogError(cancelMsg, clientIp, "Download");
-                    return new DownloadResult { Success = false, ErrorMessage = cancelMsg };
+                    DeleteJobFiles(jobToken);
+                    throw;
                 }
 
                 var stdOut = stdOutBuilder.ToString();
@@ -278,9 +287,13 @@ public class DownloadService : IDownloadService
                         return new DownloadResult { Success = false, ErrorMessage = liveMsg };
                     }
 
-                    var msg = $"yt-dlp failed: {stdErr}";
-                    _logger.LogError(msg, clientIp, "Download");
-                    return new DownloadResult { Success = false, ErrorMessage = $"{stdErr}\n{stdOut}" };
+                    var signIn = IsSignInFailure(stdErr) || IsSignInFailure(stdOut);
+                    // yt-dlp can include cookie data in diagnostics, so keep retry output private.
+                    var error = cookiesPath == null ? $"{stdErr}\n{stdOut}" : signIn
+                        ? "YouTube still requires sign-in after trying your cookies."
+                        : "yt-dlp failed while using your cookies.";
+                    _logger.LogError(cookiesPath == null ? $"yt-dlp failed: {stdErr}" : error, clientIp, "Download");
+                    return new DownloadResult { ErrorMessage = error, IsSignInError = signIn };
                 }
 
                 // Find downloaded files by matching the embedded job token
@@ -358,13 +371,50 @@ public class DownloadService : IDownloadService
                 };
             }
         }
-        finally
+    }
+
+    private DownloadResult Cancelled(string clientIp, CancellationToken callerToken)
+    {
+        var message = callerToken.IsCancellationRequested
+            ? "Download cancelled"
+            : $"Download timed out after {_options.TimeoutMinutes} minutes";
+        _logger.LogError(message, clientIp, "Download");
+        return new DownloadResult { ErrorMessage = message };
+    }
+
+    private void DeleteJobFiles(string jobToken)
+    {
+        try
         {
-            if (acquired)
+            foreach (var file in Directory.EnumerateFiles(_downloadsPath, $"*_{jobToken}.*"))
             {
-                _limiter.Release();
+                try
+                {
+                    File.Delete(file);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
             }
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
     }
-}
 
+    private static bool IsYouTube(Uri uri)
+    {
+        var host = uri.IdnHost.TrimEnd('.');
+        return CookieStore.IsDomain(host, "youtube.com") || host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static readonly string[] SignInPhrases =
+    [
+        "sign in to confirm", "confirm your age", "members-only", "members only",
+        "this channel's members", "use --cookies", "login required", "sign in to view",
+        "sign in to watch", "sign in if you"
+    ];
+
+    private static bool IsSignInFailure(string output) =>
+        SignInPhrases.Any(phrase => output.Contains(phrase, StringComparison.OrdinalIgnoreCase));
+}

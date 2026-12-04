@@ -57,7 +57,7 @@ public static partial class YtDlpArguments
         return null;
     }
 
-    public static List<string> Build(DownloadRequest req, Uri uri, string outputTemplate, string? denoPath)
+    public static List<string> Build(DownloadRequest req, Uri uri, string outputTemplate, string? denoPath, string? cookiesPath = null)
     {
         var args = new List<string>
         {
@@ -103,6 +103,12 @@ public static partial class YtDlpArguments
 
         args.Add("--match-filter");
         args.Add("!is_live");
+
+        if (cookiesPath != null)
+        {
+            args.Add("--cookies");
+            args.Add(cookiesPath);
+        }
 
         args.Add("--");
         args.Add(uri.AbsoluteUri);

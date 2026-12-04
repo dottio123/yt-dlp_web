@@ -9,6 +9,8 @@ public sealed class YtDlpOptions
     public int TimeoutMinutes { get; set; } = 180;
     public int MaxConcurrentDownloads { get; set; } = 4;
     public int DisconnectGraceSeconds { get; set; } = 30;
+    public int CookieIdleHours { get; set; } = 24;
+    public int MaxCookieBrowsers { get; set; } = 50;
 
     public string ResolveExecutablePath()
     {

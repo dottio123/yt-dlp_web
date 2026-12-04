@@ -1,0 +1,22 @@
+@implements IDisposable
+@inject BrowserCookieSession Session
+@inject ICookieStore Cookies
+@inject NavigationManager Navigation
+
+@code {
+    [Parameter]
+    public string? BrowserId { get; set; }
+
+    // Interactive Server protects the root component parameters in the initial HTML.
+    protected override void OnParametersSet() => Session.BrowserId = BrowserId;
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        if (Session.BrowserId is { } id)
+            Cookies.Touch(id);
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

@@ -15,7 +15,7 @@ fi
 
 # Fix permissions on the volume-mounted config directory and its subdirectories.
 # This runs as root so it can chown even files created by the host or previous containers.
-mkdir -p /app/config/keys /app/config/logs /app/config/downloads
+mkdir -p /app/config/keys /app/config/logs /app/config/downloads /app/config/cookies
 chown -R appuser:appgroup /app/config
 
 # Drop privileges and start the application as appuser

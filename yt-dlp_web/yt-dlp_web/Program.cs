@@ -37,6 +37,11 @@ builder.Services.AddScoped<IClientInfoService, ClientInfoService>();
 
 // Configure YtDlp options
 builder.Services.Configure<YtDlpOptions>(builder.Configuration.GetSection(YtDlpOptions.SectionName));
+builder.Services.AddSingleton(sp => new CookieStore(Path.Combine(contentRoot, "config", "cookies"),
+    sp.GetRequiredService<IDataProtectionProvider>(), sp.GetRequiredService<IOptions<YtDlpOptions>>(), TimeProvider.System));
+builder.Services.AddSingleton<ICookieStore>(sp => sp.GetRequiredService<CookieStore>());
+builder.Services.AddHostedService<CookieSweepService>();
+builder.Services.AddScoped<BrowserCookieSession>();
 
 // Register download limiter
 builder.Services.AddSingleton<DownloadLimiter>();
@@ -68,6 +73,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseRouting();
+app.UseMiddleware<BrowserCookieMiddleware>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

@@ -1,4 +1,5 @@
 @inject NavigationManager navManager
+@inject BrowserCookieSession BrowserSession
 <!DOCTYPE html>
 <html lang="en">
 
@@ -29,6 +30,7 @@
 </head>
 
 <body>
+    <BrowserCookieBridge @rendermode="new InteractiveServerRenderMode(prerender: false)" BrowserId="@BrowserSession.BrowserId" />
     <Routes />
     <script src="_framework/blazor.web.js"></script>
 </body>

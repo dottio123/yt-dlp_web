@@ -5,6 +5,15 @@ using yt_dlp_web.Services;
 public class YtDlpArgumentsTests
 {
     [Fact]
+    public void CookiesPathIsOneArgumentBeforeUrlSeparator()
+    {
+        var uri = new Uri("https://www.youtube.com/watch?v=test");
+        var arguments = YtDlpArguments.Build(new DownloadRequest(), uri, "out", null, "/tmp/private path/cookies.txt");
+        Assert.Equal(new[] { "--cookies", "/tmp/private path/cookies.txt", "--", uri.AbsoluteUri }, arguments.TakeLast(4));
+        Assert.DoesNotContain("--cookies", YtDlpArguments.Build(new DownloadRequest(), uri, "out", null));
+    }
+
+    [Fact]
     public void Validate_MaliciousUrl_IsEscapedIntoASingleArgument()
     {
         var req = new DownloadRequest { Url = "https://youtu.be/x\" --exec \"before_dl:sh -c 'id'\"" };

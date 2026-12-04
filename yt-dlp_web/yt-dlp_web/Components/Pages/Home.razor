@@ -7,6 +7,7 @@
 @inject NavigationManager Nav
 @inject IClientInfoService ClientInfo
 @inject CircuitConnectionTracker ConnectionTracker
+@inject BrowserCookieSession BrowserSession
 
 <PageTitle>YT-DLP Web | Download</PageTitle>
 
@@ -516,7 +517,7 @@
                     currentProgress = progress;
                     StateHasChanged();
                 });
-            }, downloadCts.Token);
+            }, downloadCts.Token, browserId: BrowserSession.BrowserId);
 
             if (!result.Success)
             {
