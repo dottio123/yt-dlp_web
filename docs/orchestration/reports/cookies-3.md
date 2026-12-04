@@ -1,5 +1,5 @@
 ✅ **Done:**
-- Cookies page, sidebar, sign-in link and docs on `feat/youtube-cookies`; changes: 5 files, 148 insertions, excluding this report.
+- Cookies page, sidebar, sign-in link and docs on `feat/youtube-cookies`; changes: 5 files, 147 insertions, excluding this report.
 - Docker SDK 10 solution build passed; Docker SDK 8 tests passed: 93/93.
 - `docker compose up --build -d`; `/cookies` HTTP 200; container stopped.
 🧪 **Untested:**
