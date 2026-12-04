@@ -140,12 +140,13 @@ public sealed class DownloadCookieTests : IDisposable
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             using var client = new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = await ListenAddress(app, timeout.Token) };
+            client.DefaultRequestHeaders.Host = "server.example";
             client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
             using var page = await client.GetAsync("/", timeout.Token);
             page.EnsureSuccessStatusCode();
-            var issued = Assert.Single(page.Headers.GetValues("Set-Cookie"), value => value.StartsWith("ytdlp_browser="));
+            var issued = Assert.Single(page.Headers.GetValues("Set-Cookie"), value => value.StartsWith("__Host-ytdlp_browser="));
             var browserCookie = issued.Split(';')[0];
-            var browserId = browserCookie["ytdlp_browser=".Length..];
+            var browserId = browserCookie["__Host-ytdlp_browser=".Length..];
             Assert.Matches("^[A-F0-9]{64}$", browserId);
             Assert.Contains("httponly", issued, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("samesite=strict", issued, StringComparison.OrdinalIgnoreCase);
@@ -155,6 +156,15 @@ public sealed class DownloadCookieTests : IDisposable
             var html = await page.Content.ReadAsStringAsync(timeout.Token);
             Assert.DoesNotContain(browserId, html);
             Assert.Contains("<!--Blazor:", html);
+
+            using var legacyActivity = new HttpRequestMessage(HttpMethod.Post, "/_browser/activity");
+            legacyActivity.Headers.Add("Sec-Fetch-Site", "same-origin");
+            legacyActivity.Headers.Add("Cookie", "ytdlp_browser=" + new string('A', 64));
+            using var legacyRejected = await client.SendAsync(legacyActivity, timeout.Token);
+            Assert.Equal(HttpStatusCode.Forbidden, legacyRejected.StatusCode);
+            var legacyExpired = Assert.Single(legacyRejected.Headers.GetValues("Set-Cookie"));
+            Assert.StartsWith("ytdlp_browser=;", legacyExpired);
+            Assert.Contains("expires=", legacyExpired);
 
             var protection = DataProtectionProvider.Create(new DirectoryInfo(Root("config", "keys")),
                 builder => builder.SetApplicationName("ytdlp_web"));
@@ -178,20 +188,41 @@ public sealed class DownloadCookieTests : IDisposable
 
             using var activity = new HttpRequestMessage(HttpMethod.Post, "/_browser/activity");
             activity.Headers.Add("Sec-Fetch-Site", "same-origin");
+            activity.Headers.Add("Cookie", browserCookie + "; ytdlp_browser=" + new string('A', 64));
             using var renewed = await client.SendAsync(activity, timeout.Token);
             Assert.Equal(HttpStatusCode.NoContent, renewed.StatusCode);
             Assert.Contains(renewed.Headers.GetValues("Set-Cookie"), value =>
-                value.StartsWith(browserCookie + ";") && value.Contains("max-age=86400"));
+                value.StartsWith(browserCookie + ";") && value.Contains("max-age=86400") && value.Contains("; secure"));
+            Assert.Contains(renewed.Headers.GetValues("Set-Cookie"), value =>
+                value.StartsWith("ytdlp_browser=;") && value.Contains("expires="));
             Assert.True(File.GetLastWriteTimeUtc(storedFile) > oldActivity);
 
             client.DefaultRequestHeaders.Remove("X-Forwarded-Proto");
+            client.DefaultRequestHeaders.Host = null;
+            File.SetLastWriteTimeUtc(storedFile, oldActivity);
+            using var localhostActivity = new HttpRequestMessage(HttpMethod.Post, "/_browser/activity");
+            localhostActivity.Headers.Add("Origin", client.BaseAddress!.GetLeftPart(UriPartial.Authority));
+            using var localhostRenewed = await client.SendAsync(localhostActivity, timeout.Token);
+            Assert.Equal(HttpStatusCode.NoContent, localhostRenewed.StatusCode);
+            Assert.Contains(localhostRenewed.Headers.GetValues("Set-Cookie"), value => value.StartsWith(browserCookie + ";"));
+            Assert.True(File.GetLastWriteTimeUtc(storedFile) > oldActivity);
+
             File.SetLastWriteTimeUtc(storedFile, oldActivity);
             using var lanActivity = new HttpRequestMessage(HttpMethod.Post, "/_browser/activity");
-            lanActivity.Headers.Add("Origin", client.BaseAddress!.GetLeftPart(UriPartial.Authority));
+            lanActivity.Headers.Host = "server.lan";
+            lanActivity.Headers.Add("Origin", "http://server.lan");
             using var lanRenewed = await client.SendAsync(lanActivity, timeout.Token);
-            Assert.Equal(HttpStatusCode.NoContent, lanRenewed.StatusCode);
-            Assert.Contains(lanRenewed.Headers.GetValues("Set-Cookie"), value => value.StartsWith(browserCookie + ";"));
-            Assert.True(File.GetLastWriteTimeUtc(storedFile) > oldActivity);
+            Assert.Equal(HttpStatusCode.Forbidden, lanRenewed.StatusCode);
+            Assert.False(lanRenewed.Headers.Contains("Set-Cookie"));
+
+            using var lanPage = new HttpRequestMessage(HttpMethod.Get, "/cookies");
+            lanPage.Headers.Host = "server.lan";
+            using var lanCookies = await client.SendAsync(lanPage, timeout.Token);
+            Assert.Equal(HttpStatusCode.OK, lanCookies.StatusCode);
+            Assert.Contains("Cookie upload needs HTTPS.", await lanCookies.Content.ReadAsStringAsync(timeout.Token));
+            Assert.False(lanCookies.Headers.TryGetValues("Set-Cookie", out var lanSetCookies) &&
+                lanSetCookies.Any(value => value.StartsWith("__Host-ytdlp_browser=")));
+            Assert.True(File.GetLastWriteTimeUtc(storedFile) <= oldActivity);
             using var response = await client.PostAsJsonAsync("/api/download", new { url = Video, browserId }, timeout.Token);
             Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
             Assert.StartsWith("anonymous|", Assert.Single(Invocations()));

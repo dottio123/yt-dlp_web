@@ -48,17 +48,26 @@ public sealed class BrowserCookieActivityHandler(BrowserCookieSession session, I
 
 public sealed class BrowserCookieMiddleware(RequestDelegate next, IOptions<YtDlpOptions> options)
 {
-    private const string CookieName = "ytdlp_browser";
+    internal const string CookieName = "__Host-ytdlp_browser";
+    internal const string LegacyCookieName = "ytdlp_browser";
     internal const string ActivityPath = "/_browser/activity";
 
     public Task InvokeAsync(HttpContext context, BrowserCookieSession session, ICookieStore store)
     {
+        if (context.Request.Cookies.ContainsKey(LegacyCookieName))
+            context.Response.Cookies.Delete(LegacyCookieName, new CookieOptions { Path = "/" });
+
+        bool pageLoad = context.GetEndpoint()?.Metadata.GetMetadata<ComponentTypeMetadata>() != null;
+        if (pageLoad)
+            context.Response.Headers.CacheControl = "no-store";
+
+        bool secure = IsSecureContext(context.Request);
         var id = context.Request.Cookies[CookieName];
         bool issue = id is not { Length: 64 } || !id.All(Uri.IsHexDigit);
         if (context.Request.Path == ActivityPath)
         {
             context.Response.Headers.CacheControl = "no-store";
-            if (!HttpMethods.IsPost(context.Request.Method) ||
+            if (!secure || !HttpMethods.IsPost(context.Request.Method) ||
                 !IsSameOrigin(context.Request) || issue)
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -71,28 +80,32 @@ public sealed class BrowserCookieMiddleware(RequestDelegate next, IOptions<YtDlp
             return Task.CompletedTask;
         }
 
+        if (!secure)
+            return next(context);
+
         if (issue)
             id = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
         session.BrowserId = id;
-        bool pageLoad = context.GetEndpoint()?.Metadata.GetMetadata<ComponentTypeMetadata>() != null;
         if (pageLoad)
-        {
             store.Touch(id!);
-            context.Response.Headers.CacheControl = "no-store";
-        }
         if (issue || pageLoad)
             Renew(context, id!);
 
         return next(context);
     }
 
+    internal static bool IsSecureContext(HttpRequest request) =>
+        request.IsHttps ||
+        request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+        request.Host.Host is "127.0.0.1" or "[::1]";
+
     private static bool IsSameOrigin(HttpRequest request)
     {
         if (request.Headers.TryGetValue("Sec-Fetch-Site", out var site))
             return site == "same-origin";
 
-        // Browsers can omit Fetch Metadata on plain HTTP, including private LAN deployments.
+        // When Fetch Metadata is absent, validate the POST's Origin directly.
         return Uri.TryCreate($"{request.Scheme}://{request.Host}", UriKind.Absolute, out var origin) &&
             request.Headers.Origin.Count == 1 &&
             string.Equals(request.Headers.Origin[0], origin.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
@@ -103,7 +116,7 @@ public sealed class BrowserCookieMiddleware(RequestDelegate next, IOptions<YtDlp
         {
             HttpOnly = true,
             SameSite = SameSiteMode.Strict,
-            Secure = context.Request.IsHttps,
+            Secure = true,
             Path = "/",
             MaxAge = TimeSpan.FromHours(Math.Max(1, options.Value.CookieIdleHours))
         });

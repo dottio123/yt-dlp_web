@@ -15,7 +15,11 @@
 
 <div class="modern-card p-4 mb-4">
     <h2 class="h5 fw-bold">Your cookies</h2>
-    @if (status is null)
+    @if (!CookieActionsAvailable)
+    {
+        <p class="text-secondary">Cookie upload needs HTTPS. Open this site through your HTTPS reverse proxy, or on the server itself as localhost.</p>
+    }
+    else if (status is null)
     {
         <p class="text-secondary">No cookies uploaded for this browser.</p>
     }
@@ -25,7 +29,10 @@
         <p class="text-secondary mb-1">Cookie count: @status.Count</p>
         <p class="text-secondary mb-1">Earliest cookie expiry: @(status.EarliestExpiry is { } expiry ? FormatTime(expiry) : "Session cookies only")</p>
         <p class="text-secondary">Idle expiry: @FormatTime(status.IdleExpiresAt)</p>
-        <button class="btn btn-secondary mb-3" @onclick="DeleteCookies">Delete my cookies now</button>
+    }
+    @if (status is not null || !CookieActionsAvailable)
+    {
+        <button class="btn btn-secondary mb-3" @onclick="DeleteCookies" disabled="@(!CookieActionsAvailable || uploading)">Delete my cookies now</button>
     }
     <p class="text-secondary small mb-0">Cookies are deleted after @Math.Max(1, Options.Value.CookieIdleHours) h idle.</p>
 </div>
@@ -34,7 +41,7 @@
     <h2 class="h5 fw-bold">Upload cookies</h2>
     <p class="text-secondary">Choose a Netscape cookies.txt file, up to 1 MB.</p>
     <label for="cookies-file" class="form-label">Cookies file (.txt)</label>
-    <InputFile id="cookies-file" class="form-control" accept=".txt,text/plain" OnChange="UploadCookies" disabled="@uploading" />
+    <InputFile id="cookies-file" class="form-control" accept=".txt,text/plain" OnChange="UploadCookies" disabled="@(!CookieActionsAvailable || uploading)" />
     @if (message is not null)
     {
         <p class="mt-3 mb-0 @(hasError ? "text-danger" : "text-main")" role="status">@message</p>
@@ -60,6 +67,7 @@
     private string? message;
     private bool hasError;
     private bool uploading;
+    private bool CookieActionsAvailable => BrowserSession.BrowserId is not null;
 
     protected override void OnInitialized() => RefreshStatus();
 
