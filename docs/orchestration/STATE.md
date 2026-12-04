@@ -10,12 +10,13 @@ Updated: 2026-12-04
 - Tracker: this file (no Todoist project configured for yt-dlp_web yet).
 
 ## Open work
-- W1 YouTube cookies: backend done (573f5d8). Review done (reports/cookies-4.md: 4 BLOCKER, 7 SHOULD-FIX). Fixes cookies-5 (8 items) running in backend thread; 3 items wait on user (Q14 key wrapping, Q15 HTTPS/__Host-, Q16 private downloads). T3 UI (Codex Terra) running. Test server: http://localhost:7023 from worktree D:/Git/yt-dlp_web-testserver (detached @c4ef19d, has Cookies page), data D:/Git/yt-dlp_web-test-config, compose docs/orchestration/test-server/.
+- W1 YouTube cookies: backend + UI + review fixes (f1705df) + HTTPS-only (18b37e3) done, 116 tests pass. Re-review cookies-7 done (2 BLOCKER, 8 SHOULD-FIX, 1 NIT); fixes cookies-8 running. Test server: http://localhost:7023 from worktree D:/Git/yt-dlp_web-testserver (detached @ latest origin/feat/youtube-cookies), data D:/Git/yt-dlp_web-test-config, compose docs/orchestration/test-server/.
 
 ## Threads
-- G1evk Codex Terra: cookies-3 UI. G0gih Codex Sol: cookies-5 fixes.
+- G0gih Codex Sol: cookies-8 fixes.
 
 ## Decisions / notes
+- 2026-12-04: Lead: browser id cookie SameSite=Lax (Strict lost the id on external-link visits); revoke historical key 767ccfc1 at startup.
 - 2026-12-04: Orchestration set up (ORCHESTRATION.md, STATE.md).
 - 2026-12-04: Q16 cookie-assisted downloads stay in shared History (no per-browser privacy).
 - 2026-12-04: Q15 cookie features require HTTPS (trusted reverse proxy) or localhost; browser cookie becomes __Host- Secure.
