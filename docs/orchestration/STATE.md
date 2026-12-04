@@ -17,3 +17,6 @@ Updated: 2026-12-04
 
 ## Decisions / notes
 - 2026-12-04: Orchestration set up (ORCHESTRATION.md, STATE.md).
+- 2026-12-04: Q16 cookie-assisted downloads stay in shared History (no per-browser privacy).
+- 2026-12-04: Q15 cookie features require HTTPS (trusted reverse proxy) or localhost; browser cookie becomes __Host- Secure.
+- 2026-12-04: Q14 Data Protection keys stay in config/keys; documented as a secret instead of cert wrapping.
