@@ -39,6 +39,7 @@ yt-dlp_web/yt-dlp_web/                  server project (the app)
   Services/LoggingService.cs            append-only JSONL log with 5 MB rotation (logs.jsonl -> logs.1.jsonl)
   Services/ClientInfoService.cs         client IP from X-Forwarded-For / X-Real-IP / CF-Connecting-IP
   Components/Pages/Home.razor           download form, live progress, result player
+  Components/Pages/Cookies.razor        browser cookie upload, status, and instructions
   Components/Pages/History.razor        list/play/delete files in config/downloads
   Components/Pages/Logs.razor           log viewer with filters
   Components/MediaPlayerModal.razor     <video>/<audio> preview modal
@@ -88,6 +89,8 @@ docker compose up --build -d        # http://localhost:7022
 - `MaxConcurrentDownloads` (`YtDlp__MaxConcurrentDownloads`): default `4`. Extra requests wait in queue. Set to `0` for unlimited.
 - `TimeoutMinutes` (`YtDlp__TimeoutMinutes`): default `180`. Kills active process tree if exceeded. Set to `0` for unlimited.
 - `DisconnectGraceSeconds` (`YtDlp__DisconnectGraceSeconds`): default `30`. Cancels active download if browser tab disconnects for longer than this duration.
+- `CookieIdleHours` (`YtDlp__CookieIdleHours`): default `24`. Cookies are deleted after this many hours idle (minimum `1`).
+- `MaxCookieBrowsers` (`YtDlp__MaxCookieBrowsers`): default `50`. Maximum browsers with stored cookies (minimum `1`); oldest idle entries are evicted.
 - `ExecutablePath` (`YtDlp__ExecutablePath`): full path to yt-dlp executable. Defaults to `/usr/local/bin/yt-dlp` in container and `tools/yt-dlp.exe` on Windows.
 - `DenoPath` (`YtDlp__DenoPath`): full path to the `deno` executable (optional). Its directory is prepended to PATH for yt-dlp. When empty, yt-dlp is given `--js-runtimes node` (the container ships Node.js for YouTube extraction).
 - Kestrel listens on `http://0.0.0.0:8080` (appsettings + `ASPNETCORE_URLS`). HTTPS/HSTS are expected to be terminated by a reverse proxy.
