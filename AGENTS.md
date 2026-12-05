@@ -55,7 +55,7 @@ yt-dlp_web/yt-dlp_web/                  server project (the app)
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/api/download` | JSON `DownloadRequest` -> runs yt-dlp, returns file URLs (ignores caller `clientIp`) |
+| POST | `/api/download` | JSON `DownloadRequest` (format/quality and embedding options) -> runs yt-dlp, returns file URLs (ignores caller `clientIp`) |
 | GET | `/healthz` | app, downloads directory write access, and yt-dlp executable health |
 | GET | `/api/downloads` | list files in `config/downloads` |
 | DELETE | `/api/downloads/{fileName}` | delete one file |

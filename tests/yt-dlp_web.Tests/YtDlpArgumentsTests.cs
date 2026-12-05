@@ -92,6 +92,64 @@ public class YtDlpArgumentsTests
         Assert.NotNull(uri);
     }
 
+    [Theory]
+    [InlineData("best", null, null)]
+    [InlineData("1080", "-f", "bv*[height<=1080]+ba/b[height<=1080]")]
+    [InlineData("720", "-f", "bv*[height<=720]+ba/b[height<=720]")]
+    [InlineData("480", "-f", "bv*[height<=480]+ba/b[height<=480]")]
+    [InlineData("smallest", "-S", "+size,+br,+res,+fps")]
+    public void Build_MapsQualityToFixedYtDlpOptions(string quality, string? option, string? value)
+    {
+        var req = new DownloadRequest { Url = "https://example.com/video", Quality = quality };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+        if (option is null) Assert.DoesNotContain("-f", args);
+        else Assert.Equal(value, args[args.IndexOf(option) + 1]);
+    }
+
+    [Fact]
+    public void Validate_RejectsUnknownQualityAndQualityWithFormat()
+    {
+        Assert.Equal("Unsupported quality", YtDlpArguments.Validate(new DownloadRequest { Url = "https://example.com", Quality = "1080 --exec" }, out _));
+        Assert.Equal("Quality and format cannot be used together", YtDlpArguments.Validate(new DownloadRequest { Url = "https://example.com", Quality = "720", Format = "best" }, out _));
+    }
+
+    [Fact]
+    public void Build_AudioIgnoresQualityAndVideoPrefersMp4()
+    {
+        var audio = new DownloadRequest { Url = "https://example.com", ExtractAudio = true, Quality = "720", PreferMp4 = true };
+        Assert.Null(YtDlpArguments.Validate(audio, out var audioUri));
+        var audioArgs = YtDlpArguments.Build(audio, audioUri!, "out", null);
+        Assert.DoesNotContain("-f", audioArgs);
+        Assert.DoesNotContain("--merge-output-format", audioArgs);
+
+        var video = new DownloadRequest { Url = "https://example.com", PreferMp4 = true };
+        Assert.Null(YtDlpArguments.Validate(video, out var videoUri));
+        var videoArgs = YtDlpArguments.Build(video, videoUri!, "out", null);
+        Assert.Contains("ext:mp4:m4a", videoArgs);
+        Assert.Equal("mp4", videoArgs[videoArgs.IndexOf("--merge-output-format") + 1]);
+    }
+
+    [Theory]
+    [InlineData("EmbedMetadata", "--embed-metadata")]
+    [InlineData("EmbedChapters", "--embed-chapters")]
+    [InlineData("EmbedThumbnail", "--embed-thumbnail")]
+    [InlineData("EmbedSubs", "--embed-subs")]
+    public void Build_AddsRequestedEmbeddingOption(string property, string option)
+    {
+        var req = new DownloadRequest { Url = "https://example.com", SubLangs = "all" };
+        typeof(DownloadRequest).GetProperty(property)!.SetValue(req, true);
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+        Assert.Contains(option, args);
+        if (property == "EmbedThumbnail") Assert.Contains("jpg", args);
+        if (property == "EmbedSubs")
+        {
+            Assert.Contains("--write-subs", args);
+            Assert.Equal("all", args[args.IndexOf("--sub-langs") + 1]);
+        }
+    }
+
     [Fact]
     public void Build_ExtractAudio_AddsAudioOptions()
     {

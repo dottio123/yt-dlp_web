@@ -27,7 +27,7 @@ WORKDIR /app
 #   nodejs       – provides the JS runtime that yt-dlp needs for YouTube
 #   icu-libs     – required by the .NET Globalization stack on Alpine
 #   libstdc++    – required by some .NET native components on Alpine
-RUN apk add --no-cache curl ffmpeg nodejs python3 icu-libs libstdc++ su-exec tzdata \
+RUN apk add --no-cache curl ffmpeg nodejs python3 py3-mutagen icu-libs libstdc++ su-exec tzdata \
 	&& curl -L -o /usr/local/bin/yt-dlp "${YTDLP_URL}" \
 	&& chmod +x /usr/local/bin/yt-dlp
 

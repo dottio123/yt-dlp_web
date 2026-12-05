@@ -21,6 +21,8 @@ public class DownloadRequest
 {
     public string? Url { get; set; }
     public string? Format { get; set; }
+    public string? Quality { get; set; }
+    public bool PreferMp4 { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]
     public string? ClientIp { get; set; }
     public bool ExtractAudio { get; set; }
@@ -28,6 +30,10 @@ public class DownloadRequest
     public bool DownloadSubs { get; set; }
     public string? SubLangs { get; set; }
     public bool IncludeThumbnail { get; set; }
+    public bool EmbedMetadata { get; set; }
+    public bool EmbedChapters { get; set; }
+    public bool EmbedThumbnail { get; set; }
+    public bool EmbedSubs { get; set; }
 }
 
 public class DownloadFileResult
