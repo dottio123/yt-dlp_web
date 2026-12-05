@@ -5,20 +5,19 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Snapshot
-- `master` @ 4117e11 (PR #15 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 4117e11, healthy.
+- `master` @ 5337a84 (PR #16 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 5337a84, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q11.
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q13 (user answered Q11 as "Q12").
 
 ## Threads
-- "History round 2: multi-select + zip" S3w:P1gws:G6gsa (W10), OpenCode Nemotron free pool, branch ghostex/history-multi-select-zip (b1ab1df+2318e77), worktree D:/Git/yt-dlp_web-f70b02e5, task docs/orchestration/tasks/drh-237.md. Round 1 reported (205 tests, curl ok, no Playwright). Lead review sent fix round: non-ASCII/quote Content-Disposition, Results.Ok after body, abort handling, header checkbox state, JS interop catch, Playwright.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- DRH-237 in progress (thread above). Then next backlog pick with the user.
+- Waiting on user Q13 (W10): visual check of History round 2. Then next backlog pick with the user.
 - Then pick next Linear P-DRH-4 backlog items with the user: DRH-218..227 remaining, DRH-237 (History round 2: multi-select delete + zip).
 
 ## Pools note
@@ -27,6 +26,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review; prefer Claude Sonnet / Codex Terra for reviews for now.
 
 ## Done this session (2026-12-04/05)
+- PR #16 DRH-237 History round 2 (5337a84): multi-select delete + /download-zip/{token}, OpenCode Nemotron free pool, 2 Lead review rounds (non-ASCII Content-Disposition, Results.Ok after body, select-all state, spaces in names). 206 tests, curl + Playwright.
 - PR #15 DRH-223 History round 1 (4117e11), OpenCode Nemotron free pool, 198 tests. Mobile: table scrolls inside box (not stacked). Round 2 -> DRH-237. User confirmed (Q10).
 - PR #14 DRH-235 scroll to result/error on finish (da49fba), OpenCode Nemotron free pool, 189 tests, Playwright viewport check.
 - PR #13 DRH-221 follow-up (556a659), Codex Luna: --write-auto-subs for EmbedSubs with en.* only (Lead review: not with "all"),
@@ -52,4 +52,4 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Backlog
 - Linear P-DRH-4: https://linear.app/dontrehudson/project/yt-dlp-web-features-and-qol-bb74620fb02b (DRH-217..233).
-  Done: DRH-217, 221, 223, 224, 228-236. Remaining: DRH-218, 219, 220, 222, 225, 226, 227; DRH-237 in progress.
+  Done: DRH-217, 221, 223, 224, 228-236. Remaining: DRH-218, 219, 220, 222, 225, 226, 227. DRH-237 done.
