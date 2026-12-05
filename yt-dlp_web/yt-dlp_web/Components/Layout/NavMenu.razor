@@ -1,5 +1,6 @@
 @rendermode InteractiveServer
 @inject IJSRuntime JS
+@inject ILogger<NavMenu> Logger
 
 <div class="sidebar-header d-flex align-items-center justify-content-between">
     <a class="brand-link d-flex align-items-center gap-2" href="">
@@ -114,7 +115,10 @@
                 currentTheme = await JS.InvokeAsync<string>("ytTheme.getTheme");
                 StateHasChanged();
             }
-            catch { }
+            catch (JSException ex)
+            {
+                Logger.LogWarning(ex, "Failed to read the selected theme.");
+            }
         }
     }
 
@@ -139,9 +143,12 @@
     {
         try
         {
-            currentTheme = await JS.InvokeAsync<string>("ytTheme.toggle");
+            currentTheme = await JS.InvokeAsync<string>("ytTheme.toggleTheme");
             StateHasChanged();
         }
-        catch { }
+        catch (JSException ex)
+        {
+            Logger.LogWarning(ex, "Failed to toggle the selected theme.");
+        }
     }
 }

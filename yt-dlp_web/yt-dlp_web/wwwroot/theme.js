@@ -89,26 +89,29 @@
         hookBlazor();
     }
 
+    function setTheme(theme) {
+        if (theme !== 'dark' && theme !== 'light' && theme !== 'system') return;
+        try {
+            localStorage.setItem(STORAGE_KEY, theme);
+        } catch (e) { }
+        applyTheme(theme);
+    }
+
+    function toggleTheme() {
+        const order = ['dark', 'light', 'system'];
+        const current = getPreferredTheme();
+        const next = order[(order.indexOf(current) + 1) % order.length];
+        setTheme(next);
+        return next;
+    }
+
     window.ytTheme = {
-        get: function () {
-            return getPreferredTheme();
-        },
-        set: function (theme) {
-            if (theme !== 'dark' && theme !== 'light' && theme !== 'system') return;
-            try {
-                localStorage.setItem(STORAGE_KEY, theme);
-            } catch (e) { }
-            applyTheme(theme);
-        },
-        toggle: function () {
-            const order = ['dark', 'light', 'system'];
-            const current = getPreferredTheme();
-            const next = order[(order.indexOf(current) + 1) % order.length];
-            this.set(next);
-            return next;
-        },
-        resolved: function () {
-            return getResolvedTheme();
-        }
+        getTheme: getPreferredTheme,
+        setTheme,
+        toggleTheme,
+        resolved: getResolvedTheme,
+        get: getPreferredTheme,
+        set: setTheme,
+        toggle: toggleTheme
     };
 })();
