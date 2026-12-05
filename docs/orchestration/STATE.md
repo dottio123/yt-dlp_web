@@ -15,13 +15,15 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 ## Threads
 - "Embed fixes and options layout" S3w:P1gws:G05ca · Codex gpt-6-luna medium · worktree D:/Git/yt-dlp_web-9fa80a8f branch ghostex/9fa80a8f
   User Q2: quality + chapters work; MKV thumbnail not visible, no embedded subs in VLC, regroup options panel. Task tasks/drh-221-followup.md.
+- "Collapsible navigation sidebar" S3w:P1gws:G9gat · Claude Sonnet · worktree D:/Git/yt-dlp_web-d0d9bb7c branch ghostex/d0d9bb7c
+  DRH-236, user Q4: icon rail. Task tasks/drh-236.md. Touches app.css/App.razor/NavMenu/MainLayout (embed thread may touch app.css).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
 - After the embed follow-up merges: ask user to re-check subs (auto-captions video), MKV thumbnail and options layout.
 - DRH-235 scroll to result on finish (Home.razor): dispatch after the embed follow-up merges. Smooth scroll, instant with reduced motion.
-- DRH-236 collapsible nav sidebar: waiting on user design answer Q4 (icon rail vs fully hidden); remembered per browser, mobile unchanged.
+
 - Then pick next Linear P-DRH-4 backlog items (DRH-218..227) with the user.
 
 ## Pools note
