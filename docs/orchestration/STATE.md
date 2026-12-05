@@ -5,18 +5,16 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Snapshot
-- `master` @ 0336b60 (PR #11 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 0336b60, healthy.
+- `master` @ 8b883f1 (PR #12 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 8b883f1, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q4.
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q5.
 
 ## Threads
 - "Embed fixes and options layout" S3w:P1gws:G05ca · Codex gpt-6-luna medium · worktree D:/Git/yt-dlp_web-9fa80a8f branch ghostex/9fa80a8f
   User Q2: quality + chapters work; MKV thumbnail not visible, no embedded subs in VLC, regroup options panel. Task tasks/drh-221-followup.md.
-- "Collapsible navigation sidebar" S3w:P1gws:G9gat · Claude Sonnet · worktree D:/Git/yt-dlp_web-d0d9bb7c branch ghostex/d0d9bb7c
-  DRH-236, user Q4: icon rail. Task tasks/drh-236.md. Touches app.css/App.razor/NavMenu/MainLayout (embed thread may touch app.css).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
@@ -32,6 +30,8 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review; prefer Claude Sonnet / Codex Terra for reviews for now.
 
 ## Done this session (2026-12-04/05)
+- PR #12 DRH-236 icon-rail sidebar (8b883f1), Claude Sonnet, 187 tests, Playwright 1280/390. Asked user visual check (Q5).
+  Nit: if localStorage is blocked, nav.js MutationObserver reverts the toggle (rare; not fixed).
 - PR #1 YouTube cookies (86d0883). PR #2 DRH-232, #3 DRH-228, #4 DRH-231, #5 DRH-229, #6 DRH-230 CI.
 - PR #10 DRH-217+221 quality picker + embeds (368becc), Codex Luna, Sonnet review fixed, 187 tests. Chapters/subs embed unverified (429). User visual check asked.
 - PR #9 DRH-234 System theme (fc4ea88), free pool (OpenCode Nemotron) + Lead Docker tests 168/168. User Q1: button did nothing -> PR #11 fix (0336b60, theme.js?v=2), Codex Luna, browser-checked. User confirmed works (Q3).
