@@ -9,6 +9,7 @@
 @inject CircuitConnectionTracker ConnectionTracker
 @inject BrowserCookieSession BrowserSession
 @inject ICookieStore CookieStore
+@inject IJSRuntime JS
 
 <PageTitle>YT-DLP Web | Download</PageTitle>
 
@@ -91,7 +92,7 @@
             <div class="row g-3">
                 <div class="col-md-6">
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="extractAudio" @bind="extractAudio" />
+                        <input class="form-check-input" type="checkbox" id="extractAudio" @bind="extractAudio" @bind:after="SaveOptions" />
                         <label class="form-check-label" for="extractAudio">
                             Extract Audio Only
                         </label>
@@ -101,7 +102,7 @@
                     {
                         <div class="mt-2 ms-4">
                             <label class="form-label small text-muted mb-1">Audio Format</label>
-                            <select class="form-select form-select-sm" @bind="audioFormat">
+                            <select class="form-select form-select-sm" @bind="audioFormat" @bind:after="SaveOptions">
                                 <option value="mp3">MP3</option>
                                 <option value="m4a">M4A</option>
                                 <option value="aac">AAC</option>
@@ -112,7 +113,7 @@
 
                 <div class="col-md-6">
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="downloadSubs" />
+                        <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="downloadSubs" @bind:after="SaveOptions" />
                         <label class="form-check-label" for="downloadSubs">
                             Download Subtitles
                         </label>
@@ -122,7 +123,7 @@
                     {
                         <div class="mt-2 ms-4">
                             <label class="form-label small text-muted mb-1">Subtitle Languages</label>
-                            <select class="form-select form-select-sm" @bind="subLangs">
+                            <select class="form-select form-select-sm" @bind="subLangs" @bind:after="SaveOptions">
                                 <option value="en">English Only</option>
                                 <option value="all">All Available</option>
                             </select>
@@ -132,7 +133,7 @@
 
                 <div class="col-12">
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="includeThumbnail" @bind="includeThumbnail" />
+                        <input class="form-check-input" type="checkbox" id="includeThumbnail" @bind="includeThumbnail" @bind:after="SaveOptions" />
                         <label class="form-check-label" for="includeThumbnail">
                             Download Thumbnail Image
                         </label>
@@ -445,6 +446,8 @@
 </div>
 
 @code {
+    private static readonly string[] AudioFormats = ["mp3", "m4a", "aac"];
+    private static readonly string[] SubtitleLanguages = ["en", "all"];
     private string videoUrl = string.Empty;
     private bool isBusy;
     private bool isUpdating;
@@ -473,6 +476,34 @@
 
     private DownloadProgressUpdate currentProgress = new();
     private CancellationTokenSource? downloadCts;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        var options = await JS.InvokeAsync<DownloadOptions?>("ytDownloadOptions.get");
+        if (options is null)
+            return;
+
+        extractAudio = options.ExtractAudio;
+        audioFormat = AudioFormats.Contains(options.AudioFormat) ? options.AudioFormat : "mp3";
+        downloadSubs = options.DownloadSubs;
+        subLangs = SubtitleLanguages.Contains(options.SubLangs) ? options.SubLangs : "en";
+        includeThumbnail = options.IncludeThumbnail;
+        showOptions = options.ShowOptions;
+        StateHasChanged();
+    }
+
+    private Task SaveOptions() => JS.InvokeVoidAsync("ytDownloadOptions.set", new DownloadOptions
+    {
+        ExtractAudio = extractAudio,
+        AudioFormat = audioFormat,
+        DownloadSubs = downloadSubs,
+        SubLangs = subLangs,
+        IncludeThumbnail = includeThumbnail,
+        ShowOptions = showOptions
+    }).AsTask();
 
     private bool CanStartDownload => !isBusy && !isUpdating && !uploadingCookies &&
         !string.IsNullOrWhiteSpace(videoUrl) && (!useCookies || cookieStatus is not null);
@@ -503,9 +534,10 @@
     private bool IsCurrentResultAudio =>
         string.IsNullOrEmpty(fileName) ? extractAudio : MediaFileTypes.IsAudio(fileName);
 
-    private void toggleOptions()
+    private async Task toggleOptions()
     {
         showOptions = !showOptions;
+        await SaveOptions();
     }
 
     private void ResetForm()
@@ -684,5 +716,15 @@
     {
         public string? url { get; set; }
         public string? file { get; set; }
+    }
+
+    private sealed class DownloadOptions
+    {
+        public bool ExtractAudio { get; set; }
+        public string AudioFormat { get; set; } = "mp3";
+        public bool DownloadSubs { get; set; }
+        public string SubLangs { get; set; } = "en";
+        public bool IncludeThumbnail { get; set; }
+        public bool ShowOptions { get; set; }
     }
 }
