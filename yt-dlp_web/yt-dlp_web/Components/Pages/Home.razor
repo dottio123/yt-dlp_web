@@ -52,7 +52,15 @@
             <div class="media-preview mt-3" aria-live="polite">
                 @if (previewLoading) { <div class="preview-image placeholder-glow"><span class="placeholder col-12 h-100"></span></div><span class="spinner-border spinner-border-sm mt-2" aria-label="Loading preview"></span> }
                 else if (previewFailed) { <span class="small text-muted">Couldn't load a preview</span> }
-                else if (preview is not null) { @if (preview.Thumbnail is not null) { <img class="preview-image" src="@preview.Thumbnail" loading="lazy" referrerpolicy="no-referrer" alt="" /> } <div><strong class="d-block">@preview.Title</strong><span class="small text-secondary">@preview.Channel@if (preview.Duration is { } seconds) { <text> · @TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? "h\\:mm\\:ss" : "m\\:ss")</text>}</span>@if (preview.IsLive) { <div class="small text-muted">Live streams can't be downloaded yet.</div> }</div> }
+                else if (preview is not null)
+                {
+                    @if (preview.Thumbnail is not null) { <img class="preview-image" src="@preview.Thumbnail" loading="lazy" referrerpolicy="no-referrer" alt="" /> }
+                    <div>
+                        <strong class="d-block">@preview.Title</strong>
+                        <span class="small text-secondary">@preview.Channel@if (preview.Duration is { } seconds) { <text> · @TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? "h\\:mm\\:ss" : "m\\:ss")</text>}</span>
+                        @if (preview.IsLive) { <div class="small text-muted">Live streams can't be downloaded yet.</div> }
+                    </div>
+                }
             </div>
         }
     </div>
@@ -105,11 +113,11 @@
                     <label class="form-label small text-muted mb-1" for="quality">Quality</label>
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <select class="form-select form-select-sm" id="quality" @bind="quality" @bind:after="SaveOptions" disabled="@extractAudio">
+                            <select class="form-select form-select-sm" id="quality" @bind="quality" @bind:after="QualityChanged" disabled="@extractAudio">
                                 <option value="best">@(preview?.MaxHeight is { } max ? $"Best ({max}p)" : "Best")</option>
-                                <option value="1080" disabled="@(preview?.MaxHeight is { } h1080 && h1080 < 1080)">1080p</option>
-                                <option value="720" disabled="@(preview?.MaxHeight is { } h720 && h720 < 720)">720p</option>
-                                <option value="480" disabled="@(preview?.MaxHeight is { } h480 && h480 < 480)">480p</option>
+                                <option value="1080" disabled="@(!PreviewQuality.IsEnabled("1080", preview?.MaxHeight))">1080p</option>
+                                <option value="720" disabled="@(!PreviewQuality.IsEnabled("720", preview?.MaxHeight))">720p</option>
+                                <option value="480" disabled="@(!PreviewQuality.IsEnabled("480", preview?.MaxHeight))">480p</option>
                                 <option value="smallest">Smallest file</option>
                             </select>
                         </div>
@@ -610,7 +618,7 @@
         DownloadSubs = downloadSubs,
         SubLangs = subLangs,
         IncludeThumbnail = includeThumbnail,
-        Quality = quality,
+        Quality = rememberedQuality ?? quality,
         PreferMp4 = preferMp4,
         EmbedMetadata = embedMetadata,
         EmbedChapters = embedChapters,
@@ -645,6 +653,7 @@
     private void QueuePreview()
     {
         previewCts?.Cancel(); previewCts?.Dispose(); previewCts = null;
+        RestoreRememberedQuality();
         preview = null; previewFailed = false; previewLoading = false;
         lastPreviewUrl = videoUrl;
         if (!Uri.TryCreate(videoUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
@@ -668,11 +677,33 @@
     private void ApplyPreviewQuality()
     {
         var ceiling = preview?.MaxHeight;
-        if (ceiling is null) return;
-        if (quality != "best" && quality != "smallest" && int.TryParse(quality, out var selected) && selected > ceiling)
+        if (ceiling is null) { RestoreRememberedQuality(); return; }
+        var resolved = PreviewQuality.Resolve(quality, ceiling);
+        if (resolved != quality)
         { rememberedQuality ??= quality; quality = "best"; }
         else if (rememberedQuality is not null && int.TryParse(rememberedQuality, out var remembered) && remembered <= ceiling)
         { quality = rememberedQuality; rememberedQuality = null; }
+    }
+
+    private void RestoreRememberedQuality()
+    {
+        if (rememberedQuality is not null) quality = rememberedQuality;
+        rememberedQuality = null;
+    }
+
+    private async Task QualityChanged()
+    {
+        rememberedQuality = null;
+        await SaveOptions();
+    }
+
+    private void CancelPreviewForDownload()
+    {
+        if (!previewLoading) return;
+        previewCts?.Cancel();
+        previewLoading = false;
+        previewCts?.Dispose();
+        previewCts = null;
     }
 
     private void UrlChanged() => QueuePreview();
@@ -735,6 +766,8 @@
     {
         if (!CanStartDownload)
             return Task.CompletedTask;
+
+        CancelPreviewForDownload();
 
         cookieUploadSummary = null;
         return RunDownload(new DownloadRequest
