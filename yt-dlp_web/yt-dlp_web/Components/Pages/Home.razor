@@ -50,17 +50,22 @@
             <div class="media-preview mt-3" aria-live="polite">
                 @if (previewLoading)
                 {
-                    <div class="preview-image placeholder-glow"><span class="placeholder col-12 h-100"></span></div>
-                    <span class="spinner-border spinner-border-sm" aria-label="Loading preview"></span>
+                    <div class="preview-image skeleton-shimmer" aria-hidden="true"></div>
+                    <div class="preview-copy flex-grow-1">
+                        <div class="skeleton-line skeleton-shimmer" style="width: 72%; height: 1rem;"></div>
+                        <div class="skeleton-line skeleton-shimmer mt-2" style="width: 42%; height: 0.75rem;"></div>
+                        <span class="visually-hidden" role="status">Loading preview</span>
+                    </div>
+                    <span class="spinner-border spinner-border-sm flex-shrink-0" aria-label="Loading preview"></span>
                 }
                 else if (previewFailed)
                 {
-                    <span class="small text-muted">Couldn't load a preview. Check the link, or download anyway.</span>
+                    <span class="small text-muted preview-fade-in">Couldn't load a preview. Check the link, or download anyway.</span>
                 }
                 else if (preview is not null)
                 {
-                    @if (preview.Thumbnail is not null) { <img class="preview-image" src="@preview.Thumbnail" loading="lazy" referrerpolicy="no-referrer" alt="@preview.Title" /> }
-                    <div class="preview-copy">
+                    @if (preview.Thumbnail is not null) { <img class="preview-image preview-fade-in" src="@preview.Thumbnail" loading="lazy" referrerpolicy="no-referrer" alt="@preview.Title" /> }
+                    <div class="preview-copy preview-fade-in">
                         <div class="preview-title">@preview.Title</div>
                         <div class="small text-secondary mt-1 tabular-nums">@preview.Channel@if (preview.Duration is { } seconds) { <text> · @TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? "h\\:mm\\:ss" : "m\\:ss")</text>}</div>
                         @if (preview.IsLive) { <div class="small text-muted mt-1">Live streams can't be downloaded yet.</div> }
@@ -102,7 +107,7 @@
         </div>
 
         <button class="btn btn-ghost" @onclick="toggleOptions" disabled="@uploadingCookies" type="button" aria-expanded="@(showOptions ? "true" : "false")">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(@(showOptions ? "90deg" : "0deg")); transition: transform 0.16s ease;">
+            <svg class="icon options-chevron @(showOptions ? "is-open" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
             <span>@(showOptions ? "Hide Options" : "Download Options")</span>

@@ -72,6 +72,14 @@
 
     --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Motion System */
+    --dur-fast: 120ms;
+    --dur-base: 180ms;
+    --dur-slow: 240ms;
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
 
 [data-theme="light"] {
@@ -141,7 +149,7 @@ body {
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    transition: background-color 0.2s ease, color 0.2s ease;
+    transition: background-color var(--dur-base) var(--ease-standard), color var(--dur-base) var(--ease-standard);
 }
 
 ::selection {
@@ -153,7 +161,7 @@ a {
     color: var(--accent-red);
     text-decoration: none;
     text-underline-offset: 3px;
-    transition: color 0.15s ease;
+    transition: color var(--dur-fast) var(--ease-standard);
 }
 
 a:hover {
@@ -268,7 +276,7 @@ p {
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
-    transition: border-color 0.15s ease, background-color 0.2s ease;
+    transition: border-color var(--dur-fast) var(--ease-standard), background-color var(--dur-base) var(--ease-standard);
 }
 
 .modern-card-inner {
@@ -313,7 +321,7 @@ a:focus {
     justify-content: center;
     gap: 0.45rem;
     white-space: nowrap;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
 }
 
 .btn-sm {
@@ -323,7 +331,7 @@ a:focus {
 }
 
 .btn:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: scale(0.96);
 }
 
 /* Primary Button */
@@ -451,7 +459,7 @@ a:focus {
     border-radius: var(--radius-sm);
     padding: 0.5625rem 0.875rem;
     font-size: 0.9375rem;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    transition: border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard), background-color var(--dur-base) var(--ease-standard), color var(--dur-base) var(--ease-standard);
 }
 
 .form-control-sm,
@@ -521,7 +529,11 @@ a:focus {
     height: 1.125rem;
     border-radius: 5px;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
+}
+
+.form-check-input:active:not(:disabled) {
+    transform: scale(0.92);
 }
 
 .form-check-input:checked,
@@ -552,12 +564,21 @@ a:focus {
 }
 
 /* Options Grid Sections */
+.options-chevron {
+    transition: transform var(--dur-base) var(--ease-standard);
+}
+
+.options-chevron.is-open {
+    transform: rotate(90deg);
+}
+
 .options-panel {
     background-color: var(--bg-card-secondary);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
     padding: var(--space-4);
     margin-top: var(--space-4);
+    animation: panelEnter var(--dur-base) var(--ease-out) both;
 }
 
 .options-section + .options-section {
@@ -581,12 +602,13 @@ a:focus {
     display: flex;
     align-items: center;
     gap: var(--space-4);
-    min-height: 96px;
+    min-height: 108px;
     padding: var(--space-3);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
     background-color: var(--bg-card-secondary);
     overflow: hidden;
+    animation: cardEnter var(--dur-base) var(--ease-out) both;
 }
 
 .preview-image {
@@ -599,6 +621,37 @@ a:focus {
     background-color: var(--bg-input);
     outline: 1px solid var(--image-outline);
     outline-offset: -1px;
+}
+
+.skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--bg-card-hover);
+}
+
+.skeleton-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.08) 50%, transparent 100%);
+    animation: skeletonSweep 1.2s infinite var(--ease-standard);
+}
+
+[data-theme="light"] .skeleton-shimmer::after {
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.6) 50%, transparent 100%);
+}
+
+.skeleton-line {
+    border-radius: var(--radius-xs);
+}
+
+.preview-fade-in {
+    animation: fadeIn var(--dur-fast) var(--ease-out) both;
+}
+
+@keyframes skeletonSweep {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
 }
 
 .preview-copy {
@@ -624,6 +677,7 @@ a:focus {
     box-shadow: var(--shadow-sm);
     position: relative;
     overflow: hidden;
+    animation: cardEnter var(--dur-slow) var(--ease-out) both;
 }
 
 .progress-track {
@@ -640,7 +694,7 @@ a:focus {
     height: 100%;
     background-color: var(--accent-red-solid);
     border-radius: var(--radius-full);
-    transition: width 0.3s cubic-bezier(0.2, 0, 0, 1);
+    transition: width var(--dur-slow) var(--ease-standard);
     position: relative;
 }
 
@@ -768,15 +822,18 @@ a:focus {
 .callout-success {
     background-color: var(--bg-card);
     border-color: var(--status-success-border);
+    animation: cardEnter var(--dur-base) var(--ease-out) both;
 }
 
 .download-error-card {
     border-color: var(--status-error-border);
     background-color: var(--status-error-bg);
+    animation: cardEnter var(--dur-slow) var(--ease-out) both;
 }
 
 .download-result-card {
     border-color: var(--status-success-border);
+    animation: cardEnter var(--dur-slow) var(--ease-out) both;
 }
 
 .cookie-warning-box {
@@ -795,6 +852,7 @@ a:focus {
     border-radius: var(--radius-sm);
     padding: 0.65rem 0.9rem;
     font-size: 0.875rem;
+    animation: panelEnter var(--dur-base) var(--ease-out) both;
 }
 
 .cookie-status-success {
@@ -962,7 +1020,7 @@ a:focus {
 }
 
 .modern-table tbody tr {
-    transition: background-color 0.12s ease;
+    transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .modern-table tbody tr:hover {
@@ -1034,6 +1092,7 @@ a:focus {
     font-variant-numeric: tabular-nums;
     background-color: var(--accent-red-light);
     color: var(--accent-red);
+    transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
 
 .btn-outline-danger:hover:not(:disabled) .history-selection-count {
@@ -1092,7 +1151,7 @@ a:focus {
 }
 
 .history-expand svg {
-    transition: transform 0.15s ease;
+    transition: transform var(--dur-base) var(--ease-standard);
 }
 
 .history-expand[aria-expanded="true"] svg {
@@ -1119,6 +1178,7 @@ a:focus {
 .history-files-list {
     padding: var(--space-2) var(--space-3) var(--space-3) var(--space-5);
     border-top: 1px solid var(--border-color);
+    animation: panelEnter var(--dur-base) var(--ease-out) both;
 }
 
 .history-files-list .modern-table th {
@@ -1165,6 +1225,7 @@ a:focus {
     font-size: 0.8125rem;
     font-weight: 500;
     white-space: nowrap;
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
 }
 
 .log-filter-tab:hover {
@@ -1228,7 +1289,7 @@ a:focus {
     align-items: center;
     justify-content: center;
     padding: var(--space-4);
-    animation: fadeIn 0.16s ease-out;
+    animation: fadeIn var(--dur-fast) var(--ease-out) both;
 }
 
 .modal-content-custom {
@@ -1239,7 +1300,7 @@ a:focus {
     width: 100%;
     max-width: 640px;
     overflow: hidden;
-    animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: slideUp var(--dur-slow) var(--ease-out) both;
 }
 
 .modal-header-custom {
@@ -1300,8 +1361,18 @@ a:focus {
 }
 
 @keyframes slideUp {
-    from { transform: translateY(10px) scale(0.98); opacity: 0; }
+    from { transform: translateY(8px) scale(0.96); opacity: 0; }
     to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes cardEnter {
+    from { transform: translateY(6px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes panelEnter {
+    from { transform: translateY(-4px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
 }
 
 /* Blazor Error UI */
@@ -1330,12 +1401,12 @@ a:focus {
 /* ===== Collapsible Sidebar (Icon Rail, md and up) ===== */
 @media (min-width: 768px) {
     html .page > .sidebar {
-        transition: width 0.2s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s ease, border-color 0.2s ease;
+        transition: width var(--dur-base) var(--ease-standard), background-color var(--dur-base) var(--ease-standard), border-color var(--dur-base) var(--ease-standard);
         overflow-x: hidden;
     }
 
     .nav-collapse-btn svg {
-        transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+        transition: transform var(--dur-base) var(--ease-standard);
     }
 
     html[data-nav-collapsed="1"] .sidebar {
@@ -1343,12 +1414,18 @@ a:focus {
     }
 
     html[data-nav-collapsed="1"] .brand-title,
-    html[data-nav-collapsed="1"] .nav-item-link > span,
-    html[data-nav-collapsed="1"] .nav-utility-btn > span {
+    html[data-nav-collapsed="1"] .nav-item-link > .nav-label,
+    html[data-nav-collapsed="1"] .nav-utility-btn > .nav-label {
         opacity: 0;
+        transform: translateX(-4px);
         visibility: hidden;
         pointer-events: none;
-        transition: opacity 0.1s ease, visibility 0s linear 0.1s;
+        transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in), visibility 0s linear var(--dur-fast);
+    }
+
+    html[data-nav-collapsed="1"] .nav-icon {
+        opacity: 1;
+        visibility: visible;
     }
 
     html[data-nav-collapsed="1"] .nav-collapse-btn svg {
@@ -1356,15 +1433,46 @@ a:focus {
     }
 }
 
-/* Reduced Motion */
+/* Reduced Motion: keep functional indicators moving; drop decorative scale/translate/rotate */
 @media (prefers-reduced-motion: reduce) {
-    *:not(.spinner-border):not(.progress-indeterminate),
-    *:not(.spinner-border):not(.progress-indeterminate)::before,
-    *:not(.spinner-border):not(.progress-indeterminate)::after {
+    *:not(.spinner-border):not(.progress-indeterminate):not(.progress-bar-red),
+    *:not(.spinner-border):not(.progress-indeterminate):not(.progress-bar-red)::before,
+    *:not(.spinner-border):not(.progress-indeterminate):not(.progress-bar-red)::after {
         scroll-behavior: auto !important;
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
+        transition-property: opacity, background-color, border-color, color !important;
         transition-duration: 0.01ms !important;
+    }
+
+    .media-preview,
+    .options-panel,
+    .progress-card,
+    .download-result-card,
+    .download-error-card,
+    .callout-success,
+    .cookie-status,
+    .history-files-list,
+    .modal-backdrop-custom,
+    .modal-content-custom,
+    .preview-fade-in {
+        animation: fadeIn var(--dur-fast) linear both !important;
+    }
+
+    .btn:active:not(:disabled),
+    .form-check-input:active:not(:disabled),
+    .mobile-toggle:active,
+    .nav-item-link:active,
+    .nav-utility-btn:active,
+    .options-chevron.is-open,
+    .history-expand[aria-expanded="true"] svg,
+    html[data-nav-collapsed="1"] .brand-title,
+    html[data-nav-collapsed="1"] .nav-item-link > .nav-label,
+    html[data-nav-collapsed="1"] .nav-utility-btn > .nav-label {
+        transform: none !important;
+    }
+
+    .skeleton-shimmer::after,
+    .stage-badge-dot {
+        animation: none !important;
     }
 }
 
@@ -1392,7 +1500,7 @@ summary:focus-visible,
     .sidebar-collapse {
         display: grid;
         grid-template-rows: 1fr;
-        transition: grid-template-rows 0.2s cubic-bezier(0.2, 0, 0, 1), opacity 0.18s ease;
+        transition: grid-template-rows var(--dur-base) var(--ease-standard), opacity var(--dur-base) var(--ease-standard);
         opacity: 1;
     }
 

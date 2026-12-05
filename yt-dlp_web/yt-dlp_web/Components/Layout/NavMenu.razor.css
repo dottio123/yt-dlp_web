@@ -40,7 +40,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    transition: opacity 0.14s ease 0.04s;
+    transition: opacity var(--dur-fast) var(--ease-standard) 40ms, transform var(--dur-base) var(--ease-standard) 20ms, color var(--dur-base) var(--ease-standard);
 }
 
 .brand-badge {
@@ -68,12 +68,16 @@
     padding: 0;
     flex-shrink: 0;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
 }
 
 .mobile-toggle:hover {
     background-color: var(--bg-card-hover);
     border-color: var(--border-color-hover);
+}
+
+.mobile-toggle:active {
+    transform: scale(0.96);
 }
 
 .nav-links {
@@ -95,20 +99,24 @@
     font-weight: 500;
     font-size: 0.9rem;
     text-decoration: none !important;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
     border: 1px solid transparent;
     white-space: nowrap;
 }
 
-::deep .nav-item-link > span {
+::deep .nav-item-link > .nav-label {
     white-space: nowrap;
     flex-shrink: 0;
-    transition: opacity 0.14s ease 0.04s;
+    transition: opacity var(--dur-fast) var(--ease-standard) 40ms, transform var(--dur-base) var(--ease-standard) 20ms;
 }
 
 ::deep .nav-item-link:hover {
     color: var(--text-main);
     background-color: var(--bg-card-hover);
+}
+
+::deep .nav-item-link:active {
+    transform: scale(0.98);
 }
 
 ::deep .nav-item-link.active {
@@ -155,19 +163,23 @@
     font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
 }
 
-::deep .nav-utility-btn > span {
+::deep .nav-utility-btn > .nav-label {
     white-space: nowrap;
     flex-shrink: 0;
-    transition: opacity 0.14s ease 0.04s;
+    transition: opacity var(--dur-fast) var(--ease-standard) 40ms, transform var(--dur-base) var(--ease-standard) 20ms;
 }
 
 ::deep .nav-utility-btn:hover {
     background-color: var(--bg-card-hover);
     color: var(--text-main);
     border-color: var(--border-color);
+}
+
+::deep .nav-utility-btn:active {
+    transform: scale(0.97);
 }
 
 @media (min-width: 768px) {

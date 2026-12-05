@@ -32,7 +32,7 @@
                         <line x1="12" y1="15" x2="12" y2="3"></line>
                     </svg>
                 </div>
-                <span>Download</span>
+                <span class="nav-label">Download</span>
             </NavLink>
 
             <NavLink class="nav-item-link" href="history" title="History">
@@ -42,7 +42,7 @@
                         <polyline points="12 7 12 12 15.5 14"></polyline>
                     </svg>
                 </div>
-                <span>History</span>
+                <span class="nav-label">History</span>
             </NavLink>
 
             <NavLink class="nav-item-link" href="cookies" title="Cookies">
@@ -54,7 +54,7 @@
                         <circle cx="15.5" cy="12.5" r="0.75" fill="currentColor" stroke="none"></circle>
                     </svg>
                 </div>
-                <span>Cookies</span>
+                <span class="nav-label">Cookies</span>
             </NavLink>
 
             <NavLink class="nav-item-link" href="logs" title="Logs">
@@ -64,7 +64,7 @@
                         <line x1="12" y1="19" x2="20" y2="19"></line>
                     </svg>
                 </div>
-                <span>Logs</span>
+                <span class="nav-label">Logs</span>
             </NavLink>
         </nav>
 
@@ -76,7 +76,7 @@
                         <polyline points="15 18 9 12 15 6"></polyline>
                     </svg>
                 </span>
-                <span>Collapse</span>
+                <span class="nav-label">Collapse</span>
             </button>
 
             <button class="nav-utility-btn" type="button" @onclick="ToggleTheme" @onclick:stopPropagation title=@ThemeTitle aria-label=@ThemeTitle>
@@ -95,7 +95,7 @@
                             <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line>
                         </svg>
                     </span>
-                    <span>Dark</span>
+                    <span class="nav-label">Dark</span>
                 }
                 else if (currentTheme == "light")
                 {
@@ -104,7 +104,7 @@
                             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
                         </svg>
                     </span>
-                    <span>Light</span>
+                    <span class="nav-label">Light</span>
                 }
                 else
                 {
@@ -115,7 +115,7 @@
                             <line x1="12" y1="17" x2="12" y2="21"></line>
                         </svg>
                     </span>
-                    <span>System</span>
+                    <span class="nav-label">System</span>
                 }
             </button>
 
