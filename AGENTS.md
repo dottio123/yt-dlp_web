@@ -62,6 +62,7 @@ yt-dlp_web/yt-dlp_web/                  server project (the app)
 | DELETE | `/api/downloads` | delete every file |
 | POST | `/api/update` | run `yt-dlp -U` |
 | GET | `/download/{fileName}` | file with `Content-Disposition: attachment`, range enabled |
+| GET | `/download-zip/{token}` | zip of every file in a tokened download group |
 | GET | `/downloads/*` | static file serving of `config/downloads` (inline playback) |
 | POST | `/_browser/activity` | same-origin renewal of the existing secure browser ID |
 

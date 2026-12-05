@@ -419,6 +419,44 @@ h1, h2, h3, h4, h5, h6 {
     font-size: 0.75rem;
 }
 
+/* Multi-select checkbox column: stay narrow so it never pushes the page wider on mobile */
+.history-col-select {
+    width: 36px;
+    padding: 0.3rem 0.2rem !important;
+    text-align: center;
+}
+
+.history-col-select .form-check-input {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+}
+
+/* Outline danger button used for the delete-selected toolbar action */
+.btn-outline-danger {
+    color: var(--accent-red);
+    border: 1px solid var(--accent-red);
+    background: transparent;
+    border-radius: 10px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    transition: all 0.2s ease;
+}
+
+.btn-outline-danger:hover:not(:disabled) {
+    background-color: var(--accent-red);
+    color: #ffffff;
+}
+
+.btn-outline-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 /* Modal Dialog */
 .modal-backdrop-custom {
     position: fixed;
