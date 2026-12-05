@@ -5,7 +5,7 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Snapshot
-- `master` @ 7f97bd6 (PR #8 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 55da5dd, healthy.
+- `master` @ fc4ea88 (PR #9 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ fc4ea88, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
@@ -15,9 +15,6 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 ## Threads
 - "Quality picker and embed options" S3w:P1gws:G2qdw · Codex gpt-6-luna medium · worktree D:/Git/yt-dlp_web-3dbc4554 branch ghostex/3dbc4554
   Task docs/orchestration/tasks/drh-217-221.md, report docs/orchestration/reports/drh-217-221.md. Linear DRH-217 + DRH-221 In Progress.
-- "System theme option" S3w:P1gws:G7plz · OpenCode Nemotron 3.5 Super (free pool) · worktree D:/Git/yt-dlp_web-6f887dac branch ghostex/6f887dac
-  Task docs/orchestration/tasks/drh-234.md, report docs/orchestration/reports/drh-234.md. Linear DRH-234 In Progress. Default theme stays Dark (Lead decision).
-  Free-pool shell lacks docker/dotnet: Lead runs Docker fallback tests before merge. One failed attempt -> Codex Luna.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
@@ -28,6 +25,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Done this session (2026-12-04/05)
 - PR #1 YouTube cookies (86d0883). PR #2 DRH-232, #3 DRH-228, #4 DRH-231, #5 DRH-229, #6 DRH-230 CI.
+- PR #9 DRH-234 System theme (fc4ea88), free pool (OpenCode Nemotron) + Lead Docker tests 168/168. Awaiting user visual check.
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
@@ -41,4 +39,4 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Backlog
 - Linear P-DRH-4: https://linear.app/dontrehudson/project/yt-dlp-web-features-and-qol-bb74620fb02b (DRH-217..233).
-  Done: DRH-224, 228, 229, 230, 231, 232, 233. Remaining include DRH-217, 221 (next), DRH-223 and others.
+  Done: DRH-224, 234, 228, 229, 230, 231, 232, 233. Remaining include DRH-217, 221 (next), DRH-223 and others.
