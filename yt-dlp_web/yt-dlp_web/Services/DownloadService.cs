@@ -67,7 +67,7 @@ public interface IDownloadService
 
 public class DownloadService : IDownloadService
 {
-    internal const string UnsupportedThumbnailEmbeddingError = "ERROR: Supported filetypes for thumbnail embedding are: mp3, mkv/mka, ogg/opus/flac, m4a/mp4/m4v/mov";
+    internal const string UnsupportedThumbnailEmbeddingError = "ERROR: Postprocessing: Supported filetypes for thumbnail embedding are: mp3, mkv/mka, ogg/opus/flac, m4a/mp4/m4v/mov";
 
     internal static bool IsUnsupportedThumbnailEmbeddingError(string output) =>
         output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
@@ -380,12 +380,10 @@ public class DownloadService : IDownloadService
                 if (thumbnailWarning)
                 {
                     var partialOutput = DownloadOutputLocator.Find(_downloadsPath, jobToken).MediaPath;
-                    thumbnailWarning = partialOutput is not null &&
-                        Path.GetExtension(partialOutput).Equals(".webm", StringComparison.OrdinalIgnoreCase) &&
-                        File.Exists(partialOutput);
+                    thumbnailWarning = partialOutput is not null && File.Exists(partialOutput);
                     if (thumbnailWarning)
                     {
-                        _logger.LogWarning("Thumbnail could not be embedded in WebM; file kept", clientIp, "Download");
+                        _logger.LogWarning("Thumbnail could not be embedded in this file type; file kept.", clientIp, "Download");
                     }
                 }
 
@@ -421,6 +419,23 @@ public class DownloadService : IDownloadService
                 var matchingFile = located.MediaPath;
                 var thumbnailFilePath = located.ThumbnailPath;
                 var subtitleFiles = located.SubtitlePaths;
+
+                if (thumbnailWarning && !req.IncludeThumbnail && thumbnailFilePath is not null)
+                {
+                    try
+                    {
+                        File.Delete(thumbnailFilePath);
+                        thumbnailFilePath = null;
+                    }
+                    catch (IOException)
+                    {
+                        _logger.LogWarning("Could not remove the unrequested converted thumbnail image.", clientIp, "Download");
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        _logger.LogWarning("Could not remove the unrequested converted thumbnail image.", clientIp, "Download");
+                    }
+                }
 
                 if (string.IsNullOrEmpty(matchingFile))
                 {
@@ -489,7 +504,7 @@ public class DownloadService : IDownloadService
                     ThumbnailUrl = thumbPublicUrl,
                     ThumbnailFile = thumbFileName,
                     Subtitles = subtitlesList,
-                    Warning = thumbnailWarning ? "Thumbnail could not be embedded in WebM; file kept" : null
+                    Warning = thumbnailWarning ? "Thumbnail could not be embedded in this file type; file kept." : null
                 };
             }
             finally

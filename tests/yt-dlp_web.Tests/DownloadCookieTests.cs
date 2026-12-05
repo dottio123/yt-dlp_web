@@ -24,7 +24,7 @@ public sealed class DownloadCookieTests : IDisposable
         Assert.True(DownloadService.IsSignInDiagnostic(ErrorPrefix + "Sign in to confirm you’re not a bot."));
 
     [UnixProcessFact]
-    public async Task UnsupportedWebmThumbnailKeepsExistingMediaAsWarning()
+    public async Task UnsupportedWebmThumbnailKeepsMediaAndDeletesUnrequestedImage()
     {
         var error = DownloadService.UnsupportedThumbnailEmbeddingError;
         var (downloads, _, log) = Setup(error, "thumbnail-error");
@@ -32,10 +32,36 @@ public sealed class DownloadCookieTests : IDisposable
         var result = await downloads.DownloadAsync(new() { Url = Video, EmbedThumbnail = true });
 
         Assert.True(result.Success);
-        Assert.Equal("Thumbnail could not be embedded in WebM; file kept", result.Warning);
+        Assert.Equal("Thumbnail could not be embedded in this file type; file kept.", result.Warning);
         Assert.EndsWith(".webm", result.File);
+        Assert.Null(result.ThumbnailFile);
+        Assert.DoesNotContain(Directory.GetFiles(Root("downloads")), path => path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase));
         var warning = Assert.Single(log.GetDownloadLogs(), entry => entry.Type == "Warning");
         Assert.Equal("Download", warning.RelatedType);
+    }
+
+    [UnixProcessFact]
+    public async Task UnsupportedThumbnailKeepsConvertedImageWhenSeparateThumbnailRequested()
+    {
+        var (downloads, _, _) = Setup(DownloadService.UnsupportedThumbnailEmbeddingError, "thumbnail-error-include");
+
+        var result = await downloads.DownloadAsync(new() { Url = Video, EmbedThumbnail = true, IncludeThumbnail = true });
+
+        Assert.True(result.Success);
+        Assert.EndsWith(".jpg", result.ThumbnailFile);
+        Assert.True(File.Exists(Root("downloads", result.ThumbnailFile!)));
+    }
+
+    [UnixProcessFact]
+    public async Task UnsupportedAacThumbnailKeepsExistingMediaAsWarning()
+    {
+        var (downloads, _, _) = Setup(DownloadService.UnsupportedThumbnailEmbeddingError, "thumbnail-error-aac");
+
+        var result = await downloads.DownloadAsync(new() { Url = Video, ExtractAudio = true, AudioFormat = "aac", EmbedThumbnail = true });
+
+        Assert.True(result.Success);
+        Assert.EndsWith(".aac", result.File);
+        Assert.Equal("Thumbnail could not be embedded in this file type; file kept.", result.Warning);
     }
 
     [UnixProcessFact]
@@ -330,11 +356,14 @@ public sealed class DownloadCookieTests : IDisposable
             done
             test "$ignore_config" = "yes"
             out="$(printf '%s' "$template" | sed 's/%(title).150B/fixture/g; s/%(ext)s/mp4/g')"
-            case "$(cat "$root/mode")" in thumbnail-error*) out="${out%.mp4}.webm" ;; esac
+            case "$(cat "$root/mode")" in
+              thumbnail-error-aac) out="${out%.mp4}.aac" ;;
+              thumbnail-error*) out="${out%.mp4}.webm" ;;
+            esac
             if [ -z "$cookies" ]; then
               printf 'anonymous|%s\n' "$out" >> "$root/trace"
               case "$(cat "$root/mode")" in
-                thumbnail-error) touch "$out"; cat "$root/error" >&2; exit 1 ;;
+                thumbnail-error|thumbnail-error-include|thumbnail-error-aac) touch "$out" "${out%.*}.jpg"; cat "$root/error" >&2; exit 1 ;;
                 thumbnail-error-missing) touch "$out.part"; cat "$root/error" >&2; exit 1 ;;
               esac
               touch "$out.part"

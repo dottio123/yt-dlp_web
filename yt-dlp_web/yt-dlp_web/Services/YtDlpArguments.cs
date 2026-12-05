@@ -123,6 +123,7 @@ public static partial class YtDlpArguments
             args.Add("--write-thumbnail");
         }
 
+        string? sort = null;
         if (!string.IsNullOrWhiteSpace(req.Format))
         {
             args.Insert(0, "-f");
@@ -136,15 +137,20 @@ public static partial class YtDlpArguments
             }
             else if (quality == "smallest")
             {
-                args.InsertRange(0, ["-S", "+size,+br,+res,+fps"]);
+                sort = "+size,+br,+res,+fps";
             }
         }
 
         if (!req.ExtractAudio && req.PreferMp4)
         {
-            args.InsertRange(0, ["-S", "ext:mp4:m4a"]);
+            sort = sort is null ? "ext:mp4:m4a" : $"ext:mp4:m4a,{sort}";
             args.Add("--merge-output-format");
             args.Add("mp4");
+        }
+
+        if (sort is not null)
+        {
+            args.InsertRange(0, ["-S", sort]);
         }
 
         // yt-dlp only enables Deno by default; the container ships Node.js instead

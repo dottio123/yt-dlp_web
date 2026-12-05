@@ -115,7 +115,7 @@ public class YtDlpArgumentsTests
     }
 
     [Theory]
-    [InlineData("ERROR: Supported filetypes for thumbnail embedding are: mp3, mkv/mka, ogg/opus/flac, m4a/mp4/m4v/mov", true)]
+    [InlineData("ERROR: Postprocessing: Supported filetypes for thumbnail embedding are: mp3, mkv/mka, ogg/opus/flac, m4a/mp4/m4v/mov", true)]
     [InlineData("ERROR: Postprocessing: ffmpeg exited with code 1", false)]
     public void IsUnsupportedThumbnailEmbeddingError_MatchesOnlyThatPostprocessingError(string output, bool expected)
     {
@@ -136,6 +136,17 @@ public class YtDlpArgumentsTests
         var videoArgs = YtDlpArguments.Build(video, videoUri!, "out", null);
         Assert.Contains("ext:mp4:m4a", videoArgs);
         Assert.Equal("mp4", videoArgs[videoArgs.IndexOf("--merge-output-format") + 1]);
+    }
+
+    [Fact]
+    public void Build_SmallestWithPreferMp4UsesOneCombinedSortSelector()
+    {
+        var req = new DownloadRequest { Url = "https://example.com", Quality = "smallest", PreferMp4 = true };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+
+        Assert.Equal(1, args.Count(arg => arg == "-S"));
+        Assert.Equal("ext:mp4:m4a,+size,+br,+res,+fps", args[args.IndexOf("-S") + 1]);
     }
 
     [Theory]
