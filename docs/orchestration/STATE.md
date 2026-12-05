@@ -5,7 +5,7 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Snapshot
-- `master` @ 556a659 (PR #13 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 556a659, healthy.
+- `master` @ da49fba (PR #14 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ da49fba, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
@@ -13,8 +13,6 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q6.
 
 ## Threads
-- "Scroll to result on finish" S3w:P1gws:G8p4j · OpenCode Nemotron (free pool) · worktree D:/Git/yt-dlp_web-1649623a branch ghostex/1649623a
-  DRH-235. Task tasks/drh-235.md (result card + error alert scrollIntoView, reduced motion -> instant). Review its diff carefully (free pool).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
@@ -28,6 +26,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review; prefer Claude Sonnet / Codex Terra for reviews for now.
 
 ## Done this session (2026-12-04/05)
+- PR #14 DRH-235 scroll to result/error on finish (da49fba), OpenCode Nemotron free pool, 189 tests, Playwright viewport check.
 - PR #13 DRH-221 follow-up (556a659), Codex Luna: --write-auto-subs for EmbedSubs with en.* only (Lead review: not with "all"),
   MKV cover.jpg attachment present (player limitation), options grouped. 189 tests. Auto-captions embed unverified (429).
 - PR #12 DRH-236 icon-rail sidebar (8b883f1), Claude Sonnet, 187 tests, Playwright 1280/390. User confirmed (Q5).
