@@ -51,4 +51,5 @@ RUN sed -i 's/\r$//' /app/docker-entrypoint.sh \
 # then drops to appuser via su-exec before launching the app.
 
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD curl -fsS http://127.0.0.1:8080/healthz || exit 1
 ENTRYPOINT ["/app/docker-entrypoint.sh"]

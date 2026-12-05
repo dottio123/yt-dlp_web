@@ -36,6 +36,9 @@ builder.Services.AddScoped<IClientInfoService, ClientInfoService>();
 
 // Configure YtDlp options
 builder.Services.Configure<YtDlpOptions>(builder.Configuration.GetSection(YtDlpOptions.SectionName));
+builder.Services.AddSingleton(sp => new HealthCheckService(
+    Path.Combine(contentRoot, "config", "downloads"),
+    sp.GetRequiredService<IOptions<YtDlpOptions>>().Value));
 builder.Services.AddSingleton(sp => new CookieStore(Path.Combine(contentRoot, "config", "cookies"),
     sp.GetRequiredService<IDataProtectionProvider>(), sp.GetRequiredService<IOptions<YtDlpOptions>>(), TimeProvider.System));
 builder.Services.AddSingleton<ICookieStore>(sp => sp.GetRequiredService<CookieStore>());
@@ -108,6 +111,14 @@ app.UseAntiforgery();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+
+app.MapGet("/healthz", (HealthCheckService health) =>
+{
+    var failed = health.Check();
+    return failed.Length == 0
+        ? Results.Json(new { status = "ok" })
+        : Results.Json(new { status = "unhealthy", failed }, statusCode: StatusCodes.Status503ServiceUnavailable);
+});
 
 // Minimal API endpoint for /api/download — delegates to IDownloadService
 app.MapPost("/api/download", async (DownloadRequest req, IDownloadService downloadService, IClientInfoService clientInfo, HttpContext ctx) =>
