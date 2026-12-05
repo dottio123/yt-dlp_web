@@ -13,6 +13,8 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q9.
 
 ## Threads
+- "History grouping and search" S3w:P1gws:G7tnc · OpenCode Nemotron (free pool) · worktree D:/Git/yt-dlp_web-9fef3ef1 branch ghostex/9fef3ef1
+  DRH-223 round 1 (Q8), expandable rows (Q9). Task tasks/drh-223.md. Round 2 later: multi-select delete + zip per entry.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
@@ -37,7 +39,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
-- 2026-12-05 Q9: DRH-223 History grouping uses expandable rows (table row per download, chevron shows files). Scope Q8 open.
+- 2026-12-05 Q9: DRH-223 History grouping uses expandable rows (table row per download, chevron shows files). Q8: round 1 first (group, clean titles, search/sort/filter, disk use); round 2 = multi-select delete + zip.
 - 2026-12-05 user: no screenshot requirements in thread tasks; the user does visual reviews on the test server. Screenshots only if truly needed.
 - 2026-12-05 Q6: not yet tagging v1.3.0 (first image.yml run). Don't re-ask unless asked or a release is wanted.
 - 2026-12-05 Q5: next round = Quality picker + embed metadata (DRH-217 + DRH-221).
