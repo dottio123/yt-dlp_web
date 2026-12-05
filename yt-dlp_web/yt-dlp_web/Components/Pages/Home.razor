@@ -302,7 +302,18 @@
             </div>
             <div class="flex-grow-1">
                 <h5 class="fw-bold mb-1" style="color: var(--accent-red);">Download Failed</h5>
-                <p class="text-secondary small mb-3" style="white-space: pre-wrap; font-family: ui-monospace, monospace;">@error</p>
+                <p class="text-secondary small mb-2">@error</p>
+                @if (!string.IsNullOrWhiteSpace(errorHint))
+                {
+                    <p class="text-secondary small mb-3">Next: @errorHint</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(errorDetails))
+                {
+                    <details class="small mb-3">
+                        <summary>Details</summary>
+                        <pre class="text-secondary mt-2" style="white-space: pre-wrap; font-family: ui-monospace, monospace;">@errorDetails</pre>
+                    </details>
+                }
                 <div class="d-flex align-items-center gap-2">
                     <button class="btn btn-sm btn-youtube" @onclick="StartDownload" disabled="@(!CanStartDownload)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -454,6 +465,8 @@
     private bool isUpdating;
     private bool showOptions;
     private string? error;
+    private string? errorDetails;
+    private string? errorHint;
     private bool useCookies;
     private bool uploadingCookies;
     private bool savedCookiesRejected;
@@ -551,6 +564,8 @@
         downloadCts = null;
         videoUrl = string.Empty;
         error = null;
+        errorDetails = null;
+        errorHint = null;
         cookieRetryRequest = null;
         cookieUploadSummary = null;
         fileName = null;
@@ -597,6 +612,8 @@
     private async Task RunDownload(DownloadRequest req)
     {
         error = null;
+        errorDetails = null;
+        errorHint = null;
         cookieRetryRequest = null;
         fileName = null;
         resultUrl = null;
@@ -630,7 +647,9 @@
 
             if (!result.Success)
             {
-                error = result.ErrorMessage ?? "Unexpected server error.";
+                error = result.FriendlyError ?? result.ErrorMessage ?? "Unexpected server error.";
+                errorDetails = result.ErrorDetails;
+                errorHint = result.ErrorHint;
                 if (result.IsSignInError)
                 {
                     showOptions = true;
