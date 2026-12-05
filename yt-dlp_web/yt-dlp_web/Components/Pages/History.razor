@@ -1,10 +1,12 @@
 @page "/history"
 @rendermode InteractiveServer
 @using yt_dlp_web.Services
+@using Microsoft.JSInterop
 @using System.Runtime.CompilerServices
 @inject IDownloadStore Store
 @inject NavigationManager Nav
 @inject IJSRuntime JSRuntime
+@inject ILogger<History> Logger
 
 <PageTitle>YT-DLP Web | History</PageTitle>
 
@@ -91,7 +93,7 @@ else
                 <div class="d-flex align-items-center gap-2">
                     <div class="d-flex align-items-center gap-2">
                         <input @ref="SelectAllRef" class="form-check-input" type="checkbox" id="selectAll"
-                               checked="@selectAll" @onchange="HandleSelectAllChanged" />
+                               checked="@AllSelected" @onchange="HandleSelectAllChanged" />
                         <label class="form-check-label mb-0" for="selectAll">Select all</label>
                     </div>
                     <button class="btn btn-outline-danger btn-sm" @onclick="DeleteSelected"
@@ -192,7 +194,7 @@ else
 
                                     @if (group.Token is not null && group.Files.Count >= 2)
                                     {
-                                        <a href="@($"/download-zip/{group.Token}")" class="btn btn-sm btn-ghost" title="Download group as zip" download>
+                                        <a href="@($"/download-zip/{group.Token}")" class="btn btn-sm btn-ghost" title="Download group as zip" download aria-label="@($"Download {group.Title} as zip")">
                                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                                                 <polyline points="7 10 12 15 17 10"></polyline>
@@ -340,18 +342,31 @@ else
 
     // Multi-select state, tracked by group key (token, or main file name for untokened groups)
     private HashSet<string> selectedGroupKeys = new(StringComparer.Ordinal);
-    private bool selectAll;
     private ElementReference? SelectAllRef;
 
     private int selectedCount => filteredGroups.Count(g => selectedGroupKeys.Contains(GroupKey(g)));
 
-    // Header checkbox is indeterminate when some (but not all) visible groups are selected.
+    // Header checkbox is checked only when every visible group is selected; indeterminate when some are.
+    private bool AllSelected => filteredGroups.Count > 0 && selectedCount == filteredGroups.Count;
     private bool HeaderIndeterminate => selectedCount > 0 && selectedCount < filteredGroups.Count;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (SelectAllRef is not null)
-            await JSRuntime.InvokeVoidAsync("ytDlp.setIndeterminate", SelectAllRef, HeaderIndeterminate);
+        {
+            try
+            {
+                await JSRuntime.InvokeVoidAsync("ytDlp.setIndeterminate", SelectAllRef, HeaderIndeterminate);
+            }
+            catch (JSDisconnectedException ex)
+            {
+                Logger.LogWarning(ex, "Browser disconnected while updating history select-all state.");
+            }
+            catch (JSException ex)
+            {
+                Logger.LogWarning(ex, "JS interop failed while updating history select-all state.");
+            }
+        }
     }
 
     private string GroupKey(DownloadGroup group) => group.Token ?? group.MainFile.Name;
@@ -369,16 +384,15 @@ else
 
     private void HandleSelectAllChanged()
     {
-        selectAll = !selectAll;
         var keys = new HashSet<string>(filteredGroups.Select(GroupKey), StringComparer.Ordinal);
-        if (selectAll)
+        if (AllSelected)
         {
-            foreach (var key in keys)
-                selectedGroupKeys.Add(key);
+            selectedGroupKeys.Clear();
         }
         else
         {
-            selectedGroupKeys.Clear();
+            foreach (var key in keys)
+                selectedGroupKeys.Add(key);
         }
     }
 
@@ -483,7 +497,6 @@ else
         // Drop selections for groups no longer visible after search/filter/refresh.
         var visibleKeys = new HashSet<string>(groups.Select(GroupKey), StringComparer.Ordinal);
         selectedGroupKeys.IntersectWith(visibleKeys);
-        selectAll = selectedGroupKeys.Count > 0 && selectedGroupKeys.SetEquals(visibleKeys);
     }
 
     private void ToggleGroup(DownloadGroup group)
@@ -545,7 +558,6 @@ else
             if (failed.Count > 0)
                 actionError = $"Could not delete: {string.Join(", ", failed)}";
             selectedGroupKeys.Clear();
-            selectAll = false;
             RefreshList();
         }
         catch (Exception ex)

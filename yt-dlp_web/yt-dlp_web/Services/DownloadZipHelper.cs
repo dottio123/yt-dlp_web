@@ -6,20 +6,23 @@ using System.Text.RegularExpressions;
 public static class DownloadZipHelper
 {
     // yt-dlp job token: yyyyMMdd_HHmmss_ + 8 lowercase hex chars (24 chars total).
+    // \z (not $) so a trailing newline cannot match.
     private static readonly Regex TokenRegex = new(
-        @"^\d{8}_\d{6}_[0-9a-f]{8}$",
+        @"^\d{8}_\d{6}_[0-9a-f]{8}\z",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    // OS-independent unsafe set: Windows forbidden chars <>:"/\|?* plus control chars,
+    // plus space/semicolon/quote that break a quoted header value on any OS.
+    private static readonly HashSet<char> UnsafeFileNameChars = new()
+    {
+        '<', '>', ':', '"', '/', '\\', '|', '?', '*', ';', ' ', '\t'
+    };
 
     public static bool IsValidToken(string? token) =>
         !string.IsNullOrEmpty(token) && TokenRegex.IsMatch(token);
 
     public static DownloadGroup? FindGroup(IReadOnlyList<DownloadGroup> groups, string token) =>
         groups.FirstOrDefault(g => g.Token == token);
-
-    // Replace characters unsafe for a zip entry / file name with '_'.
-    // Windows forbids: <>:"/\|?* and control chars; also trim spaces/dots.
-    private static readonly char[] InvalidFileNameChars =
-        Path.GetInvalidFileNameChars();
 
     public static string SanitizeFileName(string title)
     {
@@ -29,7 +32,7 @@ public static class DownloadZipHelper
         var sb = new StringBuilder(title.Length);
         foreach (var c in title)
         {
-            if (c < 32 || InvalidFileNameChars.Contains(c))
+            if (c < 32 || UnsafeFileNameChars.Contains(c))
                 sb.Append('_');
             else
                 sb.Append(c);

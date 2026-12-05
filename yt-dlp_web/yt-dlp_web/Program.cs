@@ -3,6 +3,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Net.Http.Headers;
 using System.IO.Compression;
 using yt_dlp_web.Components;
 using yt_dlp_web.Services;
@@ -180,28 +181,50 @@ app.MapGet("/download-zip/{token}", (string token, IDownloadStore store, HttpCon
         bodyControl.AllowSynchronousIO = true;
 
     ctx.Response.ContentType = "application/zip";
-    var fileName = DownloadZipHelper.SanitizeFileName(group.Title);
-    if (string.IsNullOrEmpty(fileName))
-        fileName = $"download_{token}";
-    fileName += ".zip";
-    ctx.Response.Headers.Append(
-        "Content-Disposition",
-        $"attachment; filename=\"{fileName}\"");
+
+    // Content-Disposition: FileName (ASCII-only fallback, non-ASCII -> '_') for old clients,
+    // FileNameStar (UTF-8) preserves non-ASCII titles (é, 東京, emoji) that Kestrel rejects in headers.
+    var asciiFallback = new string(group.Title.Select(c => c < 128 ? c : '_').ToArray());
+    var fallback = DownloadZipHelper.SanitizeFileName(asciiFallback);
+    if (string.IsNullOrEmpty(fallback))
+        fallback = $"download_{token}";
+    var utf8Name = DownloadZipHelper.SanitizeFileName(group.Title);
+    if (string.IsNullOrEmpty(utf8Name))
+        utf8Name = $"download_{token}";
+    var disposition = new ContentDispositionHeaderValue("attachment")
+    {
+        FileName = fallback + ".zip",
+        FileNameStar = utf8Name + ".zip"
+    };
+    ctx.Response.Headers.ContentDisposition = disposition.ToString();
 
     using var zip = new ZipArchive(ctx.Response.Body, ZipArchiveMode.Create, leaveOpen: true);
-    foreach (var file in group.Files)
+    try
     {
-        if (ctx.RequestAborted.IsCancellationRequested)
-            break;
-        if (!store.TryResolve(file.Name, out var fullPath) || !File.Exists(fullPath))
-            continue;
-        var entry = zip.CreateEntry(file.Name, CompressionLevel.NoCompression);
-        using var entryStream = entry.Open();
-        using var fileStream = File.OpenRead(fullPath);
-        fileStream.CopyTo(entryStream);
+        foreach (var file in group.Files)
+        {
+            if (ctx.RequestAborted.IsCancellationRequested)
+                return new EmptyResult();
+            if (!store.TryResolve(file.Name, out var fullPath) || !File.Exists(fullPath))
+                continue;
+            var entry = zip.CreateEntry(file.Name, CompressionLevel.NoCompression);
+            using var entryStream = entry.Open();
+            using var fileStream = File.OpenRead(fullPath);
+            fileStream.CopyTo(entryStream);
+        }
+    }
+    catch (OperationCanceledException)
+    {
+        // Client aborted mid-zip: return quietly, no unhandled error log.
+        return new EmptyResult();
+    }
+    catch (IOException)
+    {
+        // Client aborted mid-zip: return quietly.
+        return new EmptyResult();
     }
 
-    return Results.Ok();
+    return new EmptyResult();
 });
 
 // API endpoint to list all downloads
@@ -269,5 +292,12 @@ app.MapPost("/api/update", async (IUpdateService updateService) =>
 });
 
 app.Run();
+
+// A no-op result: we write the zip directly to ctx.Response.Body, so nothing
+// more should touch the response (setting status code after it started throws).
+sealed class EmptyResult : IResult
+{
+    public Task ExecuteAsync(HttpContext context) => Task.CompletedTask;
+}
 
 // DownloadRequest is now defined in Services/DownloadService.cs
