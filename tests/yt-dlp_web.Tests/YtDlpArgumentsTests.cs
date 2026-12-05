@@ -165,8 +165,22 @@ public class YtDlpArgumentsTests
         if (property == "EmbedSubs")
         {
             Assert.Contains("--write-subs", args);
+            Assert.DoesNotContain("--write-auto-subs", args);
             Assert.Equal("all", args[args.IndexOf("--sub-langs") + 1]);
         }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("en")]
+    public void Build_EmbedSubsRequestsAutoSubsForEnglish(string? subLangs)
+    {
+        var req = new DownloadRequest { Url = "https://example.com", EmbedSubs = true, SubLangs = subLangs };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+
+        Assert.Equal("en.*", args[args.IndexOf("--sub-langs") + 1]);
+        Assert.Contains("--write-auto-subs", args);
     }
 
     [Fact]

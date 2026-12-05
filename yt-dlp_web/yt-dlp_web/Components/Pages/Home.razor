@@ -91,78 +91,87 @@
     {
         <div class="modern-card-inner p-3 mt-3">
             <div class="row g-3">
-                <div class="col-md-6">
+                <div class="col-12">
                     <label class="form-label small text-muted mb-1" for="quality">Quality</label>
-                    <select class="form-select form-select-sm" id="quality" @bind="quality" @bind:after="SaveOptions" disabled="@extractAudio">
-                        <option value="best">Best</option>
-                        <option value="1080">1080p</option>
-                        <option value="720">720p</option>
-                        <option value="480">480p</option>
-                        <option value="smallest">Smallest file</option>
-                    </select>
-                </div>
-                <div class="col-md-6">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="preferMp4" @bind="preferMp4" @bind:after="SaveOptions" disabled="@extractAudio" />
-                        <label class="form-check-label" for="preferMp4">Prefer MP4</label>
-                    </div>
-                </div>
-                <div class="col-12"><span class="form-label small text-muted">Embed in file</span></div>
-                <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedMetadata" @bind="embedMetadata" @bind:after="SaveOptions" /><label class="form-check-label" for="embedMetadata">Metadata</label></div></div>
-                <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedChapters" @bind="embedChapters" @bind:after="SaveOptions" /><label class="form-check-label" for="embedChapters">Chapters</label></div></div>
-                <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedThumbnail" @bind="embedThumbnail" @bind:after="SaveOptions" /><label class="form-check-label" for="embedThumbnail">Thumbnail</label></div></div>
-                <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedSubs" @bind="embedSubs" @bind:after="SaveOptions" /><label class="form-check-label" for="embedSubs">Subtitles</label></div></div>
-                <div class="col-md-6">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="extractAudio" @bind="extractAudio" @bind:after="SaveOptions" />
-                        <label class="form-check-label" for="extractAudio">
-                            Extract Audio Only
-                        </label>
-                    </div>
-
-                    @if (extractAudio)
-                    {
-                        <div class="mt-2 ms-4">
-                            <label class="form-label small text-muted mb-1">Audio Format</label>
-                            <select class="form-select form-select-sm" @bind="audioFormat" @bind:after="SaveOptions">
-                                <option value="mp3">MP3</option>
-                                <option value="m4a">M4A</option>
-                                <option value="aac">AAC</option>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <select class="form-select form-select-sm" id="quality" @bind="quality" @bind:after="SaveOptions" disabled="@extractAudio">
+                                <option value="best">Best</option>
+                                <option value="1080">1080p</option>
+                                <option value="720">720p</option>
+                                <option value="480">480p</option>
+                                <option value="smallest">Smallest file</option>
                             </select>
                         </div>
-                    }
-                </div>
-
-                <div class="col-md-6">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="downloadSubs" @bind:after="SaveOptions" />
-                        <label class="form-check-label" for="downloadSubs">
-                            Download Subtitles
-                        </label>
-                    </div>
-
-                    @if (downloadSubs)
-                    {
-                        <div class="mt-2 ms-4">
-                            <label class="form-label small text-muted mb-1">Subtitle Languages</label>
-                            <select class="form-select form-select-sm" @bind="subLangs" @bind:after="SaveOptions">
-                                <option value="en">English Only</option>
-                                <option value="all">All Available</option>
-                            </select>
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="preferMp4" @bind="preferMp4" @bind:after="SaveOptions" disabled="@extractAudio" />
+                                <label class="form-check-label" for="preferMp4">Prefer MP4</label>
+                            </div>
                         </div>
-                    }
+                    </div>
+                </div>
+                <div class="col-12">
+                    <span class="form-label small text-muted">Audio</span>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="extractAudio" @bind="extractAudio" @bind:after="SaveOptions" />
+                                <label class="form-check-label" for="extractAudio">Extract Audio Only</label>
+                            </div>
+                            @if (extractAudio)
+                            {
+                                <div class="mt-2 ms-4">
+                                    <label class="form-label small text-muted mb-1">Audio Format</label>
+                                    <select class="form-select form-select-sm" @bind="audioFormat" @bind:after="SaveOptions">
+                                        <option value="mp3">MP3</option>
+                                        <option value="m4a">M4A</option>
+                                        <option value="aac">AAC</option>
+                                    </select>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <span class="form-label small text-muted">Embed in file</span>
+                    <div class="row g-3">
+                        <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedMetadata" @bind="embedMetadata" @bind:after="SaveOptions" /><label class="form-check-label" for="embedMetadata">Metadata</label></div></div>
+                        <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedChapters" @bind="embedChapters" @bind:after="SaveOptions" /><label class="form-check-label" for="embedChapters">Chapters</label></div></div>
+                        <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedThumbnail" @bind="embedThumbnail" @bind:after="SaveOptions" /><label class="form-check-label" for="embedThumbnail">Thumbnail</label></div></div>
+                        <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedSubs" @bind="embedSubs" @bind:after="SaveOptions" /><label class="form-check-label" for="embedSubs">Subtitles</label></div></div>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <span class="form-label small text-muted">Extra files</span>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="downloadSubs" @bind:after="SaveOptions" />
+                                <label class="form-check-label" for="downloadSubs">Download Subtitles</label>
+                            </div>
+                            @if (downloadSubs)
+                            {
+                                <div class="mt-2 ms-4">
+                                    <label class="form-label small text-muted mb-1">Subtitle Languages</label>
+                                    <select class="form-select form-select-sm" @bind="subLangs" @bind:after="SaveOptions">
+                                        <option value="en">English Only</option>
+                                        <option value="all">All Available</option>
+                                    </select>
+                                </div>
+                            }
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="includeThumbnail" @bind="includeThumbnail" @bind:after="SaveOptions" />
+                                <label class="form-check-label" for="includeThumbnail">Download Thumbnail Image</label>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="col-12">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="includeThumbnail" @bind="includeThumbnail" @bind:after="SaveOptions" />
-                        <label class="form-check-label" for="includeThumbnail">
-                            Download Thumbnail Image
-                        </label>
-                    </div>
-                </div>
-
-                <div class="col-12">
+                    <span class="form-label small text-muted">Access</span>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="useCookies" @bind="useCookies" @bind:after="CookiesToggled"
                                aria-describedby="use-cookies-description" disabled="@(BrowserSession.BrowserId is null || isBusy || isUpdating || uploadingCookies)" />
