@@ -93,6 +93,14 @@ public class DownloadService : IDownloadService
             return new DownloadResult { Success = false, ErrorMessage = validationError };
         }
 
+        var spaceError = _options.MinFreeDiskMB <= 0 ? null :
+            DiskSpaceGuard.GetErrorMessage(new DriveInfo(_downloadsPath).AvailableFreeSpace, _options.MinFreeDiskMB);
+        if (spaceError != null)
+        {
+            _logger.LogError(spaceError, clientIp, "Download");
+            return new DownloadResult { Success = false, ErrorMessage = spaceError };
+        }
+
         using var activity = browserId == null ? null : _cookies.BeginDownload(browserId);
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (_options.TimeoutMinutes > 0)
@@ -119,6 +127,8 @@ public class DownloadService : IDownloadService
             return Cancelled(clientIp, cancellationToken);
         }
 
+        string? activeToken = null;
+        var releaseActiveToken = true;
         try
         {
             onProgress?.Invoke(new DownloadProgressUpdate
@@ -129,6 +139,8 @@ public class DownloadService : IDownloadService
             });
 
             var jobToken = YtDlpArguments.NewJobToken();
+            activeToken = jobToken;
+            _limiter.Register(jobToken);
             using var checkout = browserId != null && IsYouTube(uri)
                 ? await _cookies.CheckoutAsync(browserId, linkedCts.Token).ConfigureAwait(false)
                 : null;
@@ -161,6 +173,8 @@ public class DownloadService : IDownloadService
         }
         finally
         {
+            if (releaseActiveToken && activeToken != null)
+                _limiter.Unregister(activeToken);
             _limiter.Release();
         }
 
@@ -271,6 +285,8 @@ public class DownloadService : IDownloadService
                     catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or Win32Exception)
                     {
                         checkout?.QuarantineUntil(termination);
+                        releaseActiveToken = false;
+                        _ = termination.ContinueWith(_ => _limiter.Unregister(jobToken), TaskScheduler.Default);
                         monitorOwnsProcess = true;
                         _ = DisposeAfterTerminationAsync(proc, termination);
                         _logger.LogError("Could not confirm yt-dlp termination within the cancellation window.", clientIp, "Download");

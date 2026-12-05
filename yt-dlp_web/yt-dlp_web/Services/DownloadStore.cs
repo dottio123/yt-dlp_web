@@ -8,6 +8,7 @@ public interface IDownloadStore
     bool TryResolve(string? fileName, out string fullPath);
     IReadOnlyList<DownloadFileInfo> List();
     bool Delete(string fileName);
+    bool DeleteRegularFile(string fileName);
     int DeleteAll();
 }
 
@@ -63,6 +64,7 @@ public sealed class DownloadStore : IDownloadStore
 
         var directoryInfo = new DirectoryInfo(RootPath);
         return directoryInfo.EnumerateFiles()
+            .Where(f => !f.Attributes.HasFlag(FileAttributes.ReparsePoint))
             .OrderByDescending(f => f.LastWriteTime)
             .Select(f => new DownloadFileInfo(
                 f.Name,
@@ -83,6 +85,25 @@ public sealed class DownloadStore : IDownloadStore
             {
                 File.Delete(fullPath);
             }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public bool DeleteRegularFile(string fileName)
+    {
+        if (!TryResolve(fileName, out var fullPath))
+            return false;
+
+        try
+        {
+            var attributes = File.GetAttributes(fullPath);
+            if (attributes.HasFlag(FileAttributes.Directory) || attributes.HasFlag(FileAttributes.ReparsePoint))
+                return false;
+            File.Delete(fullPath);
             return true;
         }
         catch

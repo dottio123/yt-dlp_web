@@ -84,6 +84,16 @@ public class DownloadStoreTests : IDisposable
     }
 
     [Fact]
+    public void DeleteRegularFile_RejectsTraversalAndDeletesNothing()
+    {
+        var keepFile = Path.Combine(_tempDir, "keep.mp4");
+        File.WriteAllText(keepFile, "content");
+
+        Assert.False(_store.DeleteRegularFile("../keep.mp4"));
+        Assert.True(File.Exists(keepFile));
+    }
+
+    [Fact]
     public void List_ReturnsNewestFirstWithEscapedDownloadUrl()
     {
         var olderFile = Path.Combine(_tempDir, "older.mp4");

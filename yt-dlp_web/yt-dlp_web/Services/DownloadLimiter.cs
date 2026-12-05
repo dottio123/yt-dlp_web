@@ -5,6 +5,11 @@ using Microsoft.Extensions.Options;
 public sealed class DownloadLimiter
 {
     private readonly SemaphoreSlim? _semaphore;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _activeTokens = new();
+    public IReadOnlyCollection<string> ActiveTokens => _activeTokens.Keys.ToArray();
+
+    public void Register(string token) => _activeTokens.TryAdd(token, 0);
+    public void Unregister(string token) => _activeTokens.TryRemove(token, out _);
 
     public DownloadLimiter(IOptions<YtDlpOptions> options)
     {

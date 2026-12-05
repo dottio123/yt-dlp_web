@@ -43,6 +43,7 @@ builder.Services.AddSingleton(sp => new CookieStore(Path.Combine(contentRoot, "c
     sp.GetRequiredService<IDataProtectionProvider>(), sp.GetRequiredService<IOptions<YtDlpOptions>>(), TimeProvider.System));
 builder.Services.AddSingleton<ICookieStore>(sp => sp.GetRequiredService<CookieStore>());
 builder.Services.AddHostedService<CookieSweepService>();
+builder.Services.AddHostedService<DownloadCleanupService>();
 builder.Services.AddScoped<BrowserCookieSession>();
 
 // Register download limiter
