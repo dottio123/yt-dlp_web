@@ -14,6 +14,7 @@ Project rules: AGENTS.md (no CLAUDE.md/GEMINI.md in repo, so no duplication).
 | Gemini Hydrogen | Reviews, Blazor/CSS UI builds | `--agent antigravity --model gemini-4-hydrogen --effort medium` |
 | Codex Sol / Claude Opus | Hard work | `--model gpt-6.2-sol` / `--agent claude --model opus` |
 | Astra / Argon | User approval only | — |
+| Colab batch (Google AI Pro) | Batched GPU jobs only (model evals, heavy one-off scripts); ~6 min cold start, CU cap 20/task; never repo code, secrets or config/ | `python D:\Ghostex\docs\orchestration\colab\colab_batch.py` (pools skill) |
 
 ## Routing rules (project-specific)
 - Security-sensitive areas → no free pool: `YtDlpArguments` (process args), `DownloadStore.TryResolve` (path traversal), `ClientInfoService`, Data Protection keys, anything under `config/`.
