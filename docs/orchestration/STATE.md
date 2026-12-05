@@ -13,11 +13,12 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q11.
 
 ## Threads
+- "History round 2: multi-select + zip" S3w:P1gws:G6gsa (W10), OpenCode Nemotron free pool, branch ghostex/f70b02e5, worktree D:/Git/yt-dlp_web-f70b02e5, task docs/orchestration/tasks/drh-237.md. Review the /download-zip endpoint closely (TryResolve, token regex, sync IO).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- Waiting on user Q11 (W9): which backlog item next (recommended DRH-218 preview).
+- DRH-237 in progress (thread above). Then next backlog pick with the user.
 - Then pick next Linear P-DRH-4 backlog items with the user: DRH-218..227 remaining, DRH-237 (History round 2: multi-select delete + zip).
 
 ## Pools note
@@ -38,6 +39,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-05 Q11: next = DRH-237 History round 2 (multi-select delete + zip per entry).
 - 2026-12-05 Q9: DRH-223 History grouping uses expandable rows (table row per download, chevron shows files). Q8: round 1 first (group, clean titles, search/sort/filter, disk use); round 2 = multi-select delete + zip.
 - 2026-12-05 user: no screenshot requirements in thread tasks; the user does visual reviews on the test server. Screenshots only if truly needed.
 - 2026-12-05 Q6: not yet tagging v1.3.0 (first image.yml run). Don't re-ask unless asked or a release is wanted.
@@ -50,4 +52,4 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Backlog
 - Linear P-DRH-4: https://linear.app/dontrehudson/project/yt-dlp-web-features-and-qol-bb74620fb02b (DRH-217..233).
-  Done: DRH-217, 221, 223, 224, 228-236. Remaining: DRH-218, 219, 220, 222, 225, 226, 227, 237.
+  Done: DRH-217, 221, 223, 224, 228-236. Remaining: DRH-218, 219, 220, 222, 225, 226, 227; DRH-237 in progress.
