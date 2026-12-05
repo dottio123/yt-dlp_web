@@ -5,23 +5,21 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Snapshot
-- `master` @ 8b883f1 (PR #12 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 8b883f1, healthy.
+- `master` @ 556a659 (PR #13 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 556a659, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q5.
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q6.
 
 ## Threads
-- "Embed fixes and options layout" S3w:P1gws:G05ca · Codex gpt-6-luna medium · worktree D:/Git/yt-dlp_web-9fa80a8f branch ghostex/9fa80a8f
-  User Q2: quality + chapters work; MKV thumbnail not visible, no embedded subs in VLC, regroup options panel. Task tasks/drh-221-followup.md.
+- "Scroll to result on finish" S3w:P1gws:G8p4j · OpenCode Nemotron (free pool) · worktree D:/Git/yt-dlp_web-1649623a branch ghostex/1649623a
+  DRH-235. Task tasks/drh-235.md (result card + error alert scrollIntoView, reduced motion -> instant). Review its diff carefully (free pool).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- After the embed follow-up merges: ask user to re-check subs (auto-captions video), MKV thumbnail and options layout.
-- DRH-235 scroll to result on finish (Home.razor): dispatch after the embed follow-up merges. Smooth scroll, instant with reduced motion.
-
+- Waiting on user Q6 (W5): re-check embed follow-up on the test server.
 - Then pick next Linear P-DRH-4 backlog items (DRH-218..227) with the user.
 
 ## Pools note
@@ -30,6 +28,8 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review; prefer Claude Sonnet / Codex Terra for reviews for now.
 
 ## Done this session (2026-12-04/05)
+- PR #13 DRH-221 follow-up (556a659), Codex Luna: --write-auto-subs for EmbedSubs with en.* only (Lead review: not with "all"),
+  MKV cover.jpg attachment present (player limitation), options grouped. 189 tests. Auto-captions embed unverified (429).
 - PR #12 DRH-236 icon-rail sidebar (8b883f1), Claude Sonnet, 187 tests, Playwright 1280/390. User confirmed (Q5).
   Nit: if localStorage is blocked, nav.js MutationObserver reverts the toggle (rare; not fixed).
 - PR #1 YouTube cookies (86d0883). PR #2 DRH-232, #3 DRH-228, #4 DRH-231, #5 DRH-229, #6 DRH-230 CI.
