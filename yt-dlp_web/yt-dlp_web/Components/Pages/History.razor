@@ -1,13 +1,14 @@
 @page "/history"
 @rendermode InteractiveServer
 @using yt_dlp_web.Services
+@using System.Runtime.CompilerServices
 @inject IDownloadStore Store
 @inject NavigationManager Nav
 @inject IJSRuntime JSRuntime
 
 <PageTitle>YT-DLP Web | History</PageTitle>
 
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
     <div>
         <h1 class="h2 mb-1 fw-bold">Download History</h1>
         <p class="text-secondary mb-0">Browse, play, and manage previously downloaded media files.</p>
@@ -22,7 +23,7 @@
             <span>Refresh</span>
         </button>
 
-        <button class="btn btn-sm btn-ghost text-danger" @onclick="DeleteAll" disabled="@(downloads.Count == 0 || isLoading)">
+        <button class="btn btn-sm btn-ghost text-danger" @onclick="DeleteAll" disabled="@(groups.Count == 0 || isLoading)">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -59,7 +60,7 @@
         <p class="text-secondary mb-0">Loading downloaded files...</p>
     </div>
 }
-else if (downloads.Count == 0)
+else if (groups.Count == 0)
 {
     <div class="modern-card p-5 text-center">
         <div style="width: 64px; height: 64px; background: var(--bg-card-secondary); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; color: var(--text-muted);">
@@ -78,80 +79,83 @@ else if (downloads.Count == 0)
 }
 else
 {
-    <div class="modern-card overflow-hidden">
+    <div class="modern-card overflow-hidden mb-3">
+        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 p-3 border-bottom" style="border-color: var(--border-color) !important;">
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+                <span class="fw-semibold small text-muted">@groupCount downloads</span>
+                <span class="fw-semibold small text-muted">·</span>
+                <span class="fw-semibold small text-muted">@totalSize used</span>
+            </div>
+
+            <div class="toolbar-controls d-flex align-items-center gap-2 flex-wrap">
+                <div class="d-flex align-items-center gap-2">
+                    <input type="text" class="form-control form-control-sm" @bind="@searchTerm" placeholder="Search title or file name" style="min-width: 210px;" />
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <select class="form-select form-select-sm" @bind="@sortBy">
+                        <option value="Newest">Newest</option>
+                        <option value="Oldest">Oldest</option>
+                        <option value="Largest">Largest</option>
+                        <option value="Name">Name A-Z</option>
+                    </select>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <select class="form-select form-select-sm" @bind="@typeFilter">
+                        <option value="All">All</option>
+                        <option value="Video">Video</option>
+                        <option value="Audio">Audio</option>
+                        <option value="Image">Image</option>
+                        <option value="Subtitles">Subtitles</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
         <div class="table-responsive">
-            <table class="modern-table">
+            <table class="modern-table history-table">
                 <thead>
                     <tr>
-                        <th>File</th>
-                        <th>Size</th>
-                        <th>Date Modified</th>
-                        <th class="text-end">Actions</th>
+                        <th class="history-col-main">Download</th>
+                        <th class="history-col-type">Type</th>
+                        <th class="history-col-size">Size</th>
+                        <th class="history-col-date">Date</th>
+                        <th class="history-col-actions">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var file in downloads)
+                    @foreach (var group in filteredGroups)
                     {
-                        <tr>
-                            <td>
+                        <tr class="history-group-row" @onclick="() => ToggleGroup(group)">
+                            <td class="history-col-main">
                                 <div class="d-flex align-items-center gap-2">
-                                    @if (MediaFileTypes.IsAudio(file.Name))
-                                    {
-                                        <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(168, 85, 247, 0.15); color: #a855f7; display: flex; align-items: center; justify-content: center; flex-shrink: 0;" title="Audio File">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <path d="M9 18V5l12-2v13"></path>
-                                                <circle cx="6" cy="18" r="3"></circle>
-                                                <circle cx="18" cy="16" r="3"></circle>
-                                            </svg>
-                                        </div>
-                                    }
-                                    else if (MediaFileTypes.IsImage(file.Name))
-                                    {
-                                        <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(16, 185, 129, 0.15); color: #10b981; display: flex; align-items: center; justify-content: center; flex-shrink: 0;" title="Thumbnail Image">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                                                <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                                                <polyline points="21 15 16 10 5 21"></polyline>
-                                            </svg>
-                                        </div>
-                                    }
-                                    else if (MediaFileTypes.IsSubtitle(file.Name))
-                                    {
-                                        <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(234, 179, 8, 0.15); color: #eab308; display: flex; align-items: center; justify-content: center; flex-shrink: 0;" title="Subtitles">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <rect x="2" y="4" width="20" height="16" rx="3"></rect>
-                                                <path d="M7 15h3"></path>
-                                                <path d="M14 15h3"></path>
-                                                <path d="M7 11h10"></path>
-                                            </svg>
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        <div style="width: 32px; height: 32px; border-radius: 8px; background: var(--accent-red-light); color: var(--accent-red); display: flex; align-items: center; justify-content: center; flex-shrink: 0;" title="Video File">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                                                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                                            </svg>
-                                        </div>
-                                    }
+                                    <button class="btn btn-ghost btn-sm p-0" style="width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;" aria-expanded="@(groupExpanded[group] ? "true" : "false")" aria-controls="group-@group.Token" title="@(groupExpanded[group] ? "Collapse" : "Expand")">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="6 9 12 15 18 9"></polyline>
+                                        </svg>
+                                    </button>
                                     <div class="overflow-hidden">
-                                        <div class="fw-semibold text-truncate" style="max-width: 420px;" title="@file.Name">@file.Name</div>
+                                        <div class="fw-semibold text-truncate" style="max-width: 320px;" title="@group.MainFile.Name">@group.Title</div>
+                                        <div class="text-xs text-muted">@group.Token</div>
                                     </div>
                                 </div>
                             </td>
-                            <td>
-                                <span class="badge rounded-pill" style="background-color: var(--bg-card-secondary); color: var(--text-main); border: 1px solid var(--border-color); font-family: ui-monospace, monospace;">
-                                    @FormatFileSize(file.Size)
-                                </span>
+                            <td class="history-col-type">
+                                @foreach (var badge in GroupTypeBadges(group))
+                                {
+                                    <span class="badge rounded-pill" style="font-size: 0.7rem; padding: 0.2rem 0.55rem;">@badge</span>
+                                }
                             </td>
-                            <td class="text-secondary small">
-                                @file.Modified.ToString("MMM d, yyyy h:mm tt")
+                            <td class="history-col-size text-end">
+                                <span class="badge rounded-pill" style="background-color: var(--bg-card-secondary); color: var(--text-main); border: 1px solid var(--border-color); font-family: ui-monospace, monospace; font-size: 0.85rem;">@FormatFileSize(group.TotalSize)</span>
                             </td>
-                            <td class="text-end">
+                            <td class="history-col-date text-secondary small text-end">
+                                @group.Date.ToString("MMM d, yyyy h:mm tt")
+                            </td>
+                            <td class="history-col-actions text-end">
                                 <div class="d-inline-flex align-items-center gap-1">
-                                    @if (MediaFileTypes.IsPlayable(file.Name))
+                                    @if (MediaFileTypes.IsPlayable(group.MainFile.Name))
                                     {
-                                        <button class="btn btn-sm btn-secondary" @onclick="() => PlayMedia(file)" title="Preview Media">
+                                        <button class="btn btn-sm btn-secondary" @onclick="() => PlayMedia(group.MainFile)" title="Preview Media">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                                                 <polygon points="5 3 19 12 5 21 5 3"></polygon>
                                             </svg>
@@ -159,7 +163,7 @@ else
                                         </button>
                                     }
 
-                                    <a href="@file.DownloadUrl" class="btn btn-sm btn-ghost" title="Save File" download>
+                                    <a href="@group.MainFile.DownloadUrl" class="btn btn-sm btn-ghost" title="Save File" download>
                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                             <polyline points="7 10 12 15 17 10"></polyline>
@@ -167,7 +171,7 @@ else
                                         </svg>
                                     </a>
 
-                                    <button class="btn btn-sm btn-ghost text-danger" @onclick="() => DeleteFile(file.Name)" title="Delete File">
+                                    <button class="btn btn-sm btn-ghost text-danger" @onclick="() => DeleteGroup(group)" title="Delete Group">
                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                             <polyline points="3 6 5 6 21 6"></polyline>
                                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -176,6 +180,108 @@ else
                                 </div>
                             </td>
                         </tr>
+
+                        @if (groupExpanded[group])
+                        {
+                            <tr>
+                                <td colspan="5">
+                                    <div class="history-files-list p-2 border-top" style="border-color: var(--border-color) !important; background-color: var(--bg-card-secondary);">
+                                        <table class="modern-table" style="margin: 0;">
+                                            <thead>
+                                                <tr>
+                                                    <th class="text-secondary small" style="padding-top: 0.4rem; padding-bottom: 0.4rem;">File</th>
+                                                    <th class="text-secondary small text-end" style="padding-top: 0.4rem; padding-bottom: 0.4rem;">Size</th>
+                                                    <th class="text-secondary small text-end" style="padding-top: 0.4rem; padding-bottom: 0.4rem; width: 150px;">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var file in group.Files)
+                                                {
+                                                    <tr>
+                                                        <td class="text-secondary small">
+                                                            <div class="d-flex align-items-center gap-1">
+                                                                @if (MediaFileTypes.IsAudio(file.Name))
+                                                                {
+                                                                    <div style="width: 20px; height: 20px; border-radius: 6px; background: rgba(168, 85, 247, 0.15); color: #a855f7; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                                            <path d="M9 18V5l12-2v13"></path>
+                                                                            <circle cx="6" cy="18" r="3"></circle>
+                                                                            <circle cx="18" cy="16" r="3"></circle>
+                                                                        </svg>
+                                                                    </div>
+                                                                }
+                                                                else if (MediaFileTypes.IsImage(file.Name))
+                                                                {
+                                                                    <div style="width: 20px; height: 20px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: #10b981; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                                                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                                                            <polyline points="21 15 16 10 5 21"></polyline>
+                                                                        </svg>
+                                                                    </div>
+                                                                }
+                                                                else if (MediaFileTypes.IsSubtitle(file.Name))
+                                                                {
+                                                                    <div style="width: 20px; height: 20px; border-radius: 6px; background: rgba(234, 179, 8, 0.15); color: #eab308; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                                            <rect x="2" y="4" width="20" height="16" rx="3"></rect>
+                                                                            <path d="M7 15h3"></path>
+                                                                            <path d="M14 15h3"></path>
+                                                                            <path d="M7 11h10"></path>
+                                                                        </svg>
+                                                                    </div>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <div style="width: 20px; height: 20px; border-radius: 6px; background: var(--accent-red-light); color: var(--accent-red); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                                                                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                                                        </svg>
+                                                                    </div>
+                                                                }
+                                                                <div class="overflow-hidden">
+                                                                    <div class="text-truncate" style="max-width: 300px;" title="@file.Name">@file.Name</div>
+                                                                </div>
+                                                            </div>
+                                                        </td>
+                                                        <td class="text-end text-secondary small">
+                                                            @FormatFileSize(file.Size)
+                                                        </td>
+                                                        <td class="text-end">
+                                                            <div class="d-inline-flex align-items-center gap-1">
+                                                                @if (MediaFileTypes.IsPlayable(file.Name))
+                                                                {
+                                                                    <button class="btn btn-sm btn-secondary" @onclick="() => PlayMedia(file)" title="Preview Media">
+                                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                                                                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                                                        </svg>
+                                                                    </button>
+                                                                }
+
+                                                                <a href="@file.DownloadUrl" class="btn btn-sm btn-ghost" title="Save File" download>
+                                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                                                        <polyline points="7 10 12 15 17 10"></polyline>
+                                                                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                                                                    </svg>
+                                                                </a>
+
+                                                                <button class="btn btn-sm btn-ghost text-danger" @onclick="() => DeleteFile(file.Name)" title="Delete File">
+                                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                                        <polyline points="3 6 5 6 21 6"></polyline>
+                                                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                                                    </svg>
+                                                                </button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
                     }
                 </tbody>
             </table>
@@ -192,9 +298,15 @@ else
                   OnClose="ClosePlayer" />
 
 @code {
-    private List<DownloadFileInfo> downloads = new();
+    private List<DownloadGroup> groups = new();
+    private Dictionary<DownloadGroup, bool> groupExpanded = new(ReferenceEqualityComparer.Instance);
     private bool isLoading = true;
     private string? actionError;
+
+    // Toolbar state
+    private string searchTerm = string.Empty;
+    private string sortBy = "Newest";
+    private string typeFilter = "All";
 
     // Player state
     private bool isPlayerOpen;
@@ -202,6 +314,55 @@ else
     private string? activeMediaUrl;
     private string? activeDownloadUrl;
     private IReadOnlyList<string>? activeSubtitleUrls;
+
+    private int groupCount => groups.Count;
+    private string totalSize => FormatFileSize(groups.Sum(g => g.TotalSize));
+
+    private IReadOnlyList<DownloadGroup> filteredGroups
+    {
+        get
+        {
+            var result = groups.Where(g =>
+            {
+                var matchesSearch = string.IsNullOrWhiteSpace(searchTerm)
+                    || g.Title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+                    || g.Files.Any(f => f.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+
+                var matchesType = typeFilter == "All"
+                    || g.Files.Any(f => TypeMatches(f.Name, typeFilter));
+
+                return matchesSearch && matchesType;
+            });
+
+            return sortBy switch
+            {
+                "Oldest" => result.OrderBy(g => g.Date).ToList(),
+                "Largest" => result.OrderByDescending(g => g.TotalSize).ToList(),
+                "Name" => result.OrderBy(g => g.Title, StringComparer.OrdinalIgnoreCase).ToList(),
+                _ => result.OrderByDescending(g => g.Date).ToList(),
+            };
+        }
+    }
+
+    private bool TypeMatches(string fileName, string type) =>
+        type switch
+        {
+            "Video" => MediaFileTypes.IsVideo(fileName),
+            "Audio" => MediaFileTypes.IsAudio(fileName),
+            "Image" => MediaFileTypes.IsImage(fileName),
+            "Subtitles" => MediaFileTypes.IsSubtitle(fileName),
+            _ => true,
+        };
+
+    private IEnumerable<string> GroupTypeBadges(DownloadGroup group)
+    {
+        var types = new List<string>();
+        if (group.Files.Any(f => MediaFileTypes.IsVideo(f.Name))) types.Add("Video");
+        if (group.Files.Any(f => MediaFileTypes.IsAudio(f.Name))) types.Add("Audio");
+        if (group.Files.Any(f => MediaFileTypes.IsImage(f.Name))) types.Add("Image");
+        if (group.Files.Any(f => MediaFileTypes.IsSubtitle(f.Name))) types.Add("Subtitles");
+        return types;
+    }
 
     protected override void OnInitialized()
     {
@@ -213,7 +374,7 @@ else
         activeFile = file;
         activeMediaUrl = $"downloads/{Uri.EscapeDataString(file.Name)}";
         activeDownloadUrl = file.DownloadUrl;
-        activeSubtitleUrls = MediaFileTypes.PlayableSubtitlesFor(file.Name, downloads.Select(d => d.Name))
+        activeSubtitleUrls = MediaFileTypes.PlayableSubtitlesFor(file.Name, groups.SelectMany(g => g.Files).Select(f => f.Name))
             .Select(name => $"downloads/{Uri.EscapeDataString(name)}")
             .ToList();
         isPlayerOpen = true;
@@ -233,7 +394,8 @@ else
         isLoading = true;
         try
         {
-            downloads = Store.List().ToList();
+            groups = DownloadGroups.Group(Store.List()).ToList();
+            groupExpanded = groups.ToDictionary(g => g, _ => false, ReferenceEqualityComparer.Instance);
         }
         catch (Exception ex)
         {
@@ -242,6 +404,35 @@ else
         finally
         {
             isLoading = false;
+        }
+    }
+
+    private void ToggleGroup(DownloadGroup group)
+    {
+        if (groupExpanded.ContainsKey(group))
+            groupExpanded[group] = !groupExpanded[group];
+        else
+            groupExpanded[group] = true;
+    }
+
+    private async Task DeleteGroup(DownloadGroup group)
+    {
+        var names = string.Join(", ", group.Files.Select(f => $"\"{f.Name}\""));
+        if (!await JSRuntime.InvokeAsync<bool>("confirm", $"Are you sure you want to delete {group.Files.Count} file(s) in \"{group.Title}\"?\n{names}"))
+            return;
+
+        actionError = null;
+        try
+        {
+            foreach (var file in group.Files)
+            {
+                Store.Delete(file.Name);
+            }
+            RefreshList();
+        }
+        catch (Exception ex)
+        {
+            actionError = $"Error deleting group: {ex.Message}";
         }
     }
 
@@ -299,5 +490,13 @@ else
             len = len / 1024;
         }
         return $"{len:0.##} {sizes[order]}";
+    }
+
+    private sealed class ReferenceEqualityComparer : IEqualityComparer<DownloadGroup>
+    {
+        public static readonly ReferenceEqualityComparer Instance = new();
+        private ReferenceEqualityComparer() { }
+        public bool Equals(DownloadGroup? x, DownloadGroup? y) => ReferenceEquals(x, y);
+        public int GetHashCode(DownloadGroup obj) => RuntimeHelpers.GetHashCode(obj);
     }
 }

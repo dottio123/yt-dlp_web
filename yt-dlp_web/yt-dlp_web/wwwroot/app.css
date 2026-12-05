@@ -415,6 +415,10 @@ h1, h2, h3, h4, h5, h6 {
     background-color: var(--bg-card-secondary);
 }
 
+.text-xs {
+    font-size: 0.75rem;
+}
+
 /* Modal Dialog */
 .modal-backdrop-custom {
     position: fixed;
