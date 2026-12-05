@@ -17,7 +17,7 @@ Updated: 2026-12-05
 
 - S3w:P1gws:G6k0e "Download cleanup and disk guard" · Codex GPT-6 Luna medium · branch ghostex/c5399568 · DRH-224 · W7 · needs review thread (Gemini Hydrogen) before merge
 - S3w:P1gws:G09rw "Review cleanup and disk guard" · Antigravity Gemini 4 Hydrogen medium · read-only review of ghostex/c5399568 (143 tests pass) · task drh-224-review.md · W8
-- DRH-233 merged (PR #7, 971e689). DRH-224 branch is 1 behind on DownloadService.cs: rebase before its PR.
+- DRH-233 merged (PR #7, 971e689). DRH-224 branch is 1 behind on DownloadService.cs: rebase before its PR. Add to its fix round: docker-compose.yml env lines for all 4 settings (${VAR:-default} pattern, like MAX_CONCURRENT_DOWNLOADS) + docs/docker-setup.md table rows (user asked).
 
 ## Decisions / notes
 - 2026-12-05: CI must never block work: no required check; if Actions unavailable, run Docker test fallback locally before merge. Ghostex Quick-terminal rebuild of test server silently failed once: verify with docker ps.
