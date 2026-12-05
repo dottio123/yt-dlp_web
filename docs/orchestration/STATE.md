@@ -17,8 +17,8 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- Waiting on user Q6 (W5): re-check embed follow-up on the test server.
-- Then pick next Linear P-DRH-4 backlog items (DRH-218..227) with the user.
+- Waiting on user Q10 (W8): visual check of History round 1 on the test server.
+- Then pick next Linear P-DRH-4 backlog items with the user: DRH-218..227 remaining, DRH-237 (History round 2: multi-select delete + zip).
 
 ## Pools note
 - 2026-12-05 user: new OpenRouter skill/update; OpenRouter free models are available in OpenCode with API access ($10 credit → 1,000/day, 20/min).
