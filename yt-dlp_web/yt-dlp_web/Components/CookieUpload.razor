@@ -10,7 +10,7 @@
 }
 @if (message is not null)
 {
-    <p class="mt-3 mb-0 @(hasError ? "text-danger" : "text-main")" role="status">@message</p>
+    <p class="cookie-status mt-3 mb-0 @(hasError ? "cookie-status-error" : "cookie-status-success")" role="status">@message</p>
 }
 
 @code {

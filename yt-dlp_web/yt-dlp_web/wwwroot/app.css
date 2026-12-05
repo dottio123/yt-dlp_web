@@ -11,7 +11,7 @@
     --border-color-hover: rgba(255, 255, 255, 0.16);
     --text-main: #f3f4f8;
     --text-secondary: #9da3b4;
-    --text-muted: #6b7280;
+    --text-muted: #8d93a0;
     
     --accent-red: #FF0033;
     --accent-red-hover: #e0002d;
@@ -20,6 +20,9 @@
     
     --card-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
     --modal-backdrop: rgba(5, 5, 8, 0.75);
+    --status-error-text: #fca5a5;
+    --status-error-bg: rgba(127, 29, 29, 0.2);
+    --status-error-border: rgba(248, 113, 113, 0.35);
 }
 
 [data-theme="light"] {
@@ -33,7 +36,7 @@
     --border-color-hover: #cbd5e1;
     --text-main: #0f172a;
     --text-secondary: #475569;
-    --text-muted: #94a3b8;
+    --text-muted: #5f6b7d;
     
     --accent-red: #FF0033;
     --accent-red-hover: #e0002d;
@@ -42,6 +45,9 @@
     
     --card-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.05);
     --modal-backdrop: rgba(15, 23, 42, 0.5);
+    --status-error-text: #b91c1c;
+    --status-error-bg: #fef2f2;
+    --status-error-border: #fecaca;
 }
 
 /* Base styling */
@@ -148,6 +154,9 @@ h1, h2, h3, h4, h5, h6 {
     border: 1px solid transparent;
     border-radius: 10px;
     padding: 0.5rem 1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-weight: 500;
     transition: all 0.2s ease;
 }
@@ -173,7 +182,6 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--text-main);
     border-color: var(--accent-red);
     box-shadow: 0 0 0 3px var(--accent-red-light);
-    outline: none;
 }
 
 .form-control::placeholder {
@@ -363,7 +371,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .media-player-wrapper video {
     width: 100%;
-    max-height: 480px;
+    max-height: min(480px, calc(100dvh - 300px));
     display: block;
     outline: none;
 }
@@ -430,6 +438,15 @@ h1, h2, h3, h4, h5, h6 {
     width: 1rem;
     height: 1rem;
     margin: 0;
+}
+
+.history-checkbox-hitbox {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
 }
 
 /* Outline danger button used for the delete-selected toolbar action */
@@ -584,19 +601,66 @@ h1, h2, h3, h4, h5, h6 {
     }
 }
 
-.nav-item-link:focus-visible,
-.nav-utility-btn:focus-visible,
-.brand-link:focus-visible {
-    outline: 2px solid var(--accent-red);
-    outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
-    html .page > .sidebar,
-    .nav-collapse-btn svg {
-        transition: none !important;
+    *:not(.spinner-border):not(.progress-indeterminate),
+    *:not(.spinner-border):not(.progress-indeterminate)::before,
+    *:not(.spinner-border):not(.progress-indeterminate)::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
 }
+
+/* Shared keyboard focus */
+button:focus-visible, .btn:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible,
+[tabindex]:focus-visible, .nav-item-link:focus-visible, .nav-utility-btn:focus-visible,
+.brand-link:focus-visible, .form-control:focus-visible, .form-select:focus-visible,
+.form-check-input:focus-visible {
+    outline: 2px solid var(--accent-red) !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--accent-red-light) !important;
+}
+
+.text-muted { color: var(--text-muted) !important; }
+
+/* Download preview */
 .media-preview { display: flex; align-items: center; gap: 1rem; min-height: 112px; padding: .75rem; border: 1px solid var(--border-color); border-radius: .75rem; background: var(--bg-card-secondary); overflow: hidden; }
 .preview-image { width: 176px; aspect-ratio: 16 / 9; height: auto; flex: 0 0 auto; object-fit: cover; border-radius: .5rem; background: var(--bg-input); }
-@media (max-width: 575.98px) { .media-preview { align-items: flex-start; flex-direction: column; } .preview-image { width: 100%; } }
+.preview-copy { min-width: 0; }
+.preview-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+
+/* History and logs */
+.history-search { min-width: 0; }
+.history-expand { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.history-table .history-group-row .history-col-main { min-width: 180px; }
+.log-filters { max-width: 100%; overflow-x: auto; }
+.log-filters > button { flex: 0 0 auto; min-height: 40px; }
+.log-timestamp { font-family: ui-monospace, monospace; }
+.log-message { overflow-wrap: anywhere; }
+
+/* Modal scroll and mobile controls */
+.about-modal, .media-modal { max-height: calc(100dvh - 2rem); display: flex; flex-direction: column; }
+.about-modal-body { min-height: 0; max-height: 420px; overflow-y: auto; }
+.about-modal { max-width: 620px; }
+.media-modal { max-width: 800px; }
+.download-error-card { border-color: var(--accent-red); background: var(--accent-red-light); }
+.cookie-status { border-radius: 10px; padding: .75rem 1rem; }
+.cookie-status-success { color: var(--text-main); background: var(--bg-card-secondary); border: 1px solid var(--border-color); }
+.cookie-status-error { color: var(--status-error-text); background: var(--status-error-bg); border: 1px solid var(--status-error-border); }
+
+@media (max-width: 575.98px) {
+    button, .btn, .nav-utility-btn { min-height: 40px; }
+    .media-preview { align-items: flex-start; flex-direction: column; }
+    .preview-image { width: 100%; }
+    .toolbar-controls { width: 100%; }
+    .toolbar-controls > div:first-child { display: grid; grid-template-columns: auto 1fr; width: 100%; }
+    .toolbar-controls > div:first-child .history-search { grid-column: 1 / -1; width: 100%; }
+    .toolbar-controls > div:not(:first-child) { flex: 1; }
+    .toolbar-controls select { width: 100%; }
+    .history-table .history-col-type, .history-table .history-col-size, .history-table .history-col-date { display: none; }
+    .history-table .history-col-main { min-width: 180px; }
+    .history-table .history-col-actions { min-width: 140px; }
+    .about-modal, .media-modal { max-height: calc(100dvh - 1rem); }
+    .about-modal-body { max-height: none; }
+}

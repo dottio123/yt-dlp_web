@@ -3,7 +3,7 @@
 @using yt_dlp_web.Services
 @inject IUpdateService UpdateService
 
-<button class="nav-utility-btn" @onclick="ShowAbout" title="About & Changelog">
+<button class="nav-utility-btn" @onclick="ShowAbout" @onclick:stopPropagation title="About & Changelog">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="10"></circle>
         <line x1="12" y1="16" x2="12" y2="12"></line>
@@ -12,10 +12,10 @@
     <span>About & Changelog</span>
 </button>
 
-@if (showAboutModal)
+@if (IsOpen)
 {
-    <div class="modal-backdrop-custom" @onclick="HideAbout">
-        <div class="modal-content-custom p-4" style="max-width: 620px;" @onclick:stopPropagation>
+    <div class="modal-backdrop-custom" @onclick="HideAbout" @onclick:stopPropagation>
+        <div class="modal-content-custom p-4 about-modal" @onclick:stopPropagation>
             <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: var(--border-color) !important;">
                 <div class="d-flex align-items-center gap-2">
                     <div style="background: var(--accent-red); width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; color: white;">
@@ -44,7 +44,7 @@
                 </button>
             </div>
 
-            <div class="modal-body p-0" style="max-height: 420px; overflow-y: auto;">
+            <div class="modal-body p-0 about-modal-body">
                 @if (activeTab == "overview")
                 {
                     <p class="text-secondary mb-3">
@@ -139,18 +139,20 @@
 }
 
 @code {
-    private bool showAboutModal = false;
     private string activeTab = "overview";
+    private bool showAboutModal;
 
     protected override void OnInitialized() => UpdateService.StatusChanged += UpdateStatusChanged;
 
-    private void UpdateStatusChanged() => _ = InvokeAsync(StateHasChanged);
+    private bool IsOpen => showAboutModal;
 
     private void ShowAbout()
     {
         showAboutModal = true;
         activeTab = "overview";
     }
+
+    private void UpdateStatusChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void HideAbout() => showAboutModal = false;
 

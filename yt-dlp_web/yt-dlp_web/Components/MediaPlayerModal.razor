@@ -4,7 +4,7 @@
 @if (IsOpen)
 {
     <div class="modal-backdrop-custom" @onclick="HandleClose">
-        <div class="modal-content-custom p-4" style="max-width: 800px;" @onclick:stopPropagation>
+        <div class="modal-content-custom p-4 media-modal" @onclick:stopPropagation>
             <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: var(--border-color) !important;">
                 <div class="d-flex align-items-center gap-2 overflow-hidden me-3">
                     <div style="background: var(--accent-red); width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; flex-shrink: 0;">

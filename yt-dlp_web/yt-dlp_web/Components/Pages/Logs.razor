@@ -20,7 +20,7 @@
 </div>
 
 <!-- Filter Tabs -->
-<div class="d-flex align-items-center gap-2 mb-3 overflow-x-auto pb-1">
+<div class="log-filters d-flex align-items-center gap-2 mb-3 pb-1">
     <button class="btn btn-sm @(currentFilter == "all" ? "btn-youtube" : "btn-secondary")" @onclick="@(() => FilterLogsBy("all"))">
         All Logs (@allLogs.Count)
     </button>
@@ -44,8 +44,12 @@
                 <line x1="12" y1="19" x2="20" y2="19"></line>
             </svg>
         </div>
-        <h5 class="fw-bold mb-1">No Logs Found</h5>
-        <p class="text-secondary mb-0">No log entries matching the selected filter.</p>
+        <h5 class="fw-bold mb-1">@(allLogs.Count == 0 ? "No Logs Yet" : "No Matches")</h5>
+        <p class="text-secondary mb-3">@(allLogs.Count == 0 ? "Download and update activity will appear here." : "No log entries match the selected filter.")</p>
+        @if (allLogs.Count > 0 && currentFilter != "all")
+        {
+            <button class="btn btn-secondary" @onclick="ResetFilters">Reset filters</button>
+        }
     </div>
 }
 else
@@ -84,7 +88,7 @@ else
                             : log.Type;
 
                         <tr>
-                            <td class="text-secondary small" style="font-family: ui-monospace, monospace;">
+                            <td class="text-secondary small log-timestamp">
                                 @log.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")
                             </td>
                             <td>
@@ -93,7 +97,7 @@ else
                                 </span>
                             </td>
                             <td>
-                                <div class="text-main" style="word-break: break-word;">@log.Message</div>
+                                <div class="text-main log-message">@log.Message</div>
                                 @if (!string.IsNullOrEmpty(log.FileName))
                                 {
                                     <div class="small text-muted mt-1 font-monospace text-truncate" style="max-width: 500px;" title="@log.FileName">
@@ -127,6 +131,8 @@ else
         allLogs = Logger.GetLogs(200);
         ApplyFilter();
     }
+
+    private void ResetFilters() => FilterLogsBy("all");
 
     private void FilterLogsBy(string filter)
     {
