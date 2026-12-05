@@ -18,7 +18,6 @@ Updated: 2026-12-05 (Lead #3: DRH-218 merged, DRH-238 audit dispatched)
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- W13 waits on Q17: user visual check of DRH-218 preview on test server (quality greying only unit-tested).
 - DRH-238 visual cleanup (user: "tighten up the UI/UX before we ship"): step 1 audit running; user picks; step 2 implement. No new features. Then release.
 - Then pick next Linear P-DRH-4 backlog items with the user: DRH-219, 220, 222, 225, 226, 227.
 
@@ -28,7 +27,7 @@ Updated: 2026-12-05 (Lead #3: DRH-218 merged, DRH-238 audit dispatched)
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review; prefer Claude Sonnet / Codex Terra for reviews for now.
 
 ## Done this session (2026-12-04/05)
-- PR #17 DRH-218 link preview (9393c72), Codex Sol High, 3 Lead review rounds (cookie checkout leak blocker, per-browser cookie cache, null-height crash, fail-fast pipes, saved quality kept). 217 tests, Playwright YouTube jNQXAC9IVRw. Quality greying unit-tested only. User check asked (Q17).
+- PR #17 DRH-218 link preview (9393c72), Codex Sol High, 3 Lead review rounds (cookie checkout leak blocker, per-browser cookie cache, null-height crash, fail-fast pipes, saved quality kept). 217 tests, Playwright YouTube jNQXAC9IVRw. User confirmed (Q17).
 - PR #16 DRH-237 History round 2 (5337a84): multi-select delete + /download-zip/{token}, OpenCode Nemotron free pool, 2 Lead review rounds (non-ASCII Content-Disposition, Results.Ok after body, select-all state, spaces in names). 206 tests, curl + Playwright. User confirmed (Q14).
 - PR #15 DRH-223 History round 1 (4117e11), OpenCode Nemotron free pool, 198 tests. Mobile: table scrolls inside box (not stacked). Round 2 -> DRH-237. User confirmed (Q10).
 - PR #14 DRH-235 scroll to result/error on finish (da49fba), OpenCode Nemotron free pool, 189 tests, Playwright viewport check.
