@@ -38,6 +38,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-05 user: no screenshot requirements in thread tasks; the user does visual reviews on the test server. Screenshots only if truly needed.
 - 2026-12-05 Q6: not yet tagging v1.3.0 (first image.yml run). Don't re-ask unless asked or a release is wanted.
 - 2026-12-05 Q5: next round = Quality picker + embed metadata (DRH-217 + DRH-221).
 - 2026-12-05: CI must never block work: not a required check; if Actions unavailable, run Docker test fallback locally before merge.
