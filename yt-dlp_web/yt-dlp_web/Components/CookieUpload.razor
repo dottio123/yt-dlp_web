@@ -1,8 +1,8 @@
 @inject BrowserCookieSession BrowserSession
 @inject ICookieStore Store
 
-<p class="text-secondary">Choose a Netscape cookies.txt file, up to 1 MB.</p>
-<label for="@InputId" class="form-label">Cookies file (.txt)</label>
+<p class="text-secondary small mb-3">Choose a Netscape cookies.txt file, up to 1 MB.</p>
+<label for="@InputId" class="form-label mb-2">Cookies file (.txt)</label>
 <InputFile id="@InputId" class="form-control" accept=".txt,text/plain" OnChange="SelectFile" disabled="@InputDisabled" />
 @if (SubmitLabel is not null)
 {

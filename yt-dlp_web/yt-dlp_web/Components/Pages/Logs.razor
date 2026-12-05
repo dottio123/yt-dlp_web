@@ -4,51 +4,53 @@
 
 <PageTitle>YT-DLP Web | Logs</PageTitle>
 
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+<div class="page-header">
     <div>
-        <h1 class="h2 mb-1 fw-bold">System Logs</h1>
-        <p class="text-secondary mb-0">Diagnostic audit trail of downloads, background updates, and engine errors.</p>
+        <h1 class="page-title">System Logs</h1>
+        <p class="page-subtitle">Diagnostic audit trail of downloads, background updates, and engine errors.</p>
     </div>
-    <button class="btn btn-secondary btn-sm" @onclick="RefreshLogs">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="23 4 23 10 17 10"></polyline>
-            <polyline points="1 20 1 14 7 14"></polyline>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-        </svg>
-        <span>Refresh</span>
-    </button>
+    <div class="page-actions">
+        <button type="button" class="btn btn-secondary btn-sm" @onclick="RefreshLogs">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            <span>Refresh</span>
+        </button>
+    </div>
 </div>
 
 <!-- Filter Tabs -->
-<div class="log-filters d-flex align-items-center gap-2 mb-3 pb-1">
-    <button class="btn btn-sm @(currentFilter == "all" ? "btn-youtube" : "btn-secondary")" @onclick="@(() => FilterLogsBy("all"))">
+<div class="log-filters" role="group" aria-label="Log category filter">
+    <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "all" ? "active" : "")" aria-pressed="@(currentFilter == "all" ? "true" : "false")" @onclick="@(() => FilterLogsBy("all"))">
         All Logs (@allLogs.Count)
     </button>
-    <button class="btn btn-sm @(currentFilter == "download" ? "btn-youtube" : "btn-secondary")" @onclick="@(() => FilterLogsBy("download"))">
+    <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "download" ? "active" : "")" aria-pressed="@(currentFilter == "download" ? "true" : "false")" @onclick="@(() => FilterLogsBy("download"))">
         Downloads
     </button>
-    <button class="btn btn-sm @(currentFilter == "update" ? "btn-youtube" : "btn-secondary")" @onclick="@(() => FilterLogsBy("update"))">
+    <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "update" ? "active" : "")" aria-pressed="@(currentFilter == "update" ? "true" : "false")" @onclick="@(() => FilterLogsBy("update"))">
         Updates
     </button>
-    <button class="btn btn-sm @(currentFilter == "error" ? "btn-youtube" : "btn-secondary")" @onclick="@(() => FilterLogsBy("error"))">
+    <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "error" ? "active" : "")" aria-pressed="@(currentFilter == "error" ? "true" : "false")" @onclick="@(() => FilterLogsBy("error"))">
         Errors
     </button>
 </div>
 
 @if (filteredLogs.Count == 0)
 {
-    <div class="modern-card p-5 text-center">
-        <div style="width: 56px; height: 56px; background: var(--bg-card-secondary); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; color: var(--text-muted);">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <div class="modern-card empty-state">
+        <div class="empty-state-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="4 17 10 11 4 5"></polyline>
                 <line x1="12" y1="19" x2="20" y2="19"></line>
             </svg>
         </div>
-        <h5 class="fw-bold mb-1">@(allLogs.Count == 0 ? "No Logs Yet" : "No Matches")</h5>
-        <p class="text-secondary mb-3">@(allLogs.Count == 0 ? "Download and update activity will appear here." : "No log entries match the selected filter.")</p>
+        <h5 class="fw-semibold mb-1">@(allLogs.Count == 0 ? "No Logs Yet" : "No Matches")</h5>
+        <p class="text-secondary small mb-3">@(allLogs.Count == 0 ? "Download and update activity will appear here." : "No log entries match the selected filter.")</p>
         @if (allLogs.Count > 0 && currentFilter != "all")
         {
-            <button class="btn btn-secondary" @onclick="ResetFilters">Reset filters</button>
+            <button type="button" class="btn btn-secondary btn-sm" @onclick="ResetFilters">Reset filters</button>
         }
     </div>
 }
@@ -56,13 +58,13 @@ else
 {
     <div class="modern-card overflow-hidden">
         <div class="table-responsive">
-            <table class="modern-table">
+            <table class="modern-table logs-table">
                 <thead>
                     <tr>
-                        <th style="width: 170px;">Timestamp</th>
-                        <th style="width: 130px;">Event</th>
-                        <th>Details</th>
-                        <th style="width: 140px;">Client IP</th>
+                        <th scope="col" style="width: 175px;">Timestamp</th>
+                        <th scope="col" style="width: 135px;">Event</th>
+                        <th scope="col">Details</th>
+                        <th scope="col" style="width: 140px;">Client IP</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -73,15 +75,15 @@ else
                         var isDownload = log.Type == "Download" || (log.Type == "Info" && log.RelatedType == "Download");
                         var isUpdate = log.Type == "Update";
 
-                        var badgeStyle = isError
-                            ? "background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.25);"
+                        var badgeClass = isError
+                            ? "status-pill status-pill-error"
                             : isWarning
-                                ? "background: rgba(245, 158, 11, 0.15); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.25);"
+                                ? "status-pill status-pill-warning"
                             : isUpdate
-                                ? "background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.25);"
+                                ? "status-pill status-pill-success"
                                 : isDownload
-                                    ? "background: rgba(59, 130, 246, 0.15); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.25);"
-                                    : "background: var(--bg-card-secondary); color: var(--text-secondary); border: 1px solid var(--border-color);";
+                                    ? "status-pill status-pill-info"
+                                    : "status-pill status-pill-neutral";
 
                         var displayType = (isError || isWarning || log.Type == "Info") && !string.IsNullOrEmpty(log.RelatedType)
                             ? $"{log.RelatedType} {log.Type}"
@@ -92,7 +94,7 @@ else
                                 @log.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")
                             </td>
                             <td>
-                                <span class="badge rounded-pill fw-semibold" style="@badgeStyle">
+                                <span class="@badgeClass">
                                     @displayType
                                 </span>
                             </td>
@@ -100,12 +102,16 @@ else
                                 <div class="text-main log-message">@log.Message</div>
                                 @if (!string.IsNullOrEmpty(log.FileName))
                                 {
-                                    <div class="small text-muted mt-1 font-monospace text-truncate" style="max-width: 500px;" title="@log.FileName">
-                                        📁 @log.FileName
+                                    <div class="log-file-meta small text-muted mt-1 font-monospace" title="@log.FileName">
+                                        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                            <polyline points="14 2 14 8 20 8"></polyline>
+                                        </svg>
+                                        <span class="text-truncate">@log.FileName</span>
                                     </div>
                                 }
                             </td>
-                            <td class="text-secondary small font-monospace">
+                            <td class="text-secondary small font-monospace tabular-nums">
                                 @(log.ClientIp ?? "–")
                             </td>
                         </tr>

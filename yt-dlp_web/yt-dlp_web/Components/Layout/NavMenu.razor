@@ -2,111 +2,125 @@
 @inject IJSRuntime JS
 @inject ILogger<NavMenu> Logger
 
-<div class="sidebar-header d-flex align-items-center justify-content-between">
-    <a class="brand-link d-flex align-items-center gap-2" href="" title="YT-DLP Web">
-        <div class="brand-icon">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="white">
-                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+<div class="sidebar-header">
+    <a class="brand-link" href="" title="YT-DLP Web">
+        <div class="brand-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
             </svg>
         </div>
         <span class="brand-title">YT-DLP <span class="brand-badge">WEB</span></span>
     </a>
-    <button class="mobile-toggle d-md-none" @onclick="ToggleNavMenu" aria-label="Toggle navigation">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
+    <button class="mobile-toggle d-md-none" type="button" @onclick="ToggleNavMenu"
+            aria-label="Toggle navigation" aria-expanded="@(!collapseNavMenu ? "true" : "false")">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
         </svg>
     </button>
 </div>
 
-<div class="sidebar-collapse @(collapseNavMenu ? "collapse" : "")" @onclick="CollapseNavMenu">
-    <nav class="nav-links flex-column">
-        <NavLink class="nav-item-link" href="" Match="NavLinkMatch.All" title="Download">
-            <div class="nav-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="7 10 12 15 17 10"></polyline>
-                    <line x1="12" y1="15" x2="12" y2="3"></line>
-                </svg>
-            </div>
-            <span>Download</span>
-        </NavLink>
+<div class="sidebar-collapse @(collapseNavMenu ? "is-collapsed" : "")" @onclick="CollapseNavMenu">
+    <div class="sidebar-collapse-inner">
+        <nav class="nav-links" aria-label="Primary">
+            <NavLink class="nav-item-link" href="" Match="NavLinkMatch.All" title="Download">
+                <div class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                </div>
+                <span>Download</span>
+            </NavLink>
 
-        <NavLink class="nav-item-link" href="history" title="History">
-            <div class="nav-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                </svg>
-            </div>
-            <span>History</span>
-        </NavLink>
+            <NavLink class="nav-item-link" href="history" title="History">
+                <div class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <polyline points="12 7 12 12 15.5 14"></polyline>
+                    </svg>
+                </div>
+                <span>History</span>
+            </NavLink>
 
-        <NavLink class="nav-item-link" href="cookies" title="Cookies">
-            <div class="nav-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 12a9 9 0 1 1-9-9 3 3 0 0 0 3 3 3 3 0 0 0 3 3 3 3 0 0 0 3 3z"></path>
-                    <circle cx="8" cy="12" r="1"></circle><circle cx="12" cy="17" r="1"></circle><circle cx="16" cy="13" r="1"></circle>
-                </svg>
-            </div>
-            <span>Cookies</span>
-        </NavLink>
+            <NavLink class="nav-item-link" href="cookies" title="Cookies">
+                <div class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12a9 9 0 1 1-9-9 3 3 0 0 0 3 3 3 3 0 0 0 3 3 3 3 0 0 0 3 3z"></path>
+                        <circle cx="8.5" cy="12" r="0.75" fill="currentColor" stroke="none"></circle>
+                        <circle cx="12" cy="16.5" r="0.75" fill="currentColor" stroke="none"></circle>
+                        <circle cx="15.5" cy="12.5" r="0.75" fill="currentColor" stroke="none"></circle>
+                    </svg>
+                </div>
+                <span>Cookies</span>
+            </NavLink>
 
-        <NavLink class="nav-item-link" href="logs" title="Logs">
-            <div class="nav-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="4 17 10 11 4 5"></polyline>
-                    <line x1="12" y1="19" x2="20" y2="19"></line>
-                </svg>
-            </div>
-            <span>Logs</span>
-        </NavLink>
-    </nav>
+            <NavLink class="nav-item-link" href="logs" title="Logs">
+                <div class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="4 17 10 11 4 5"></polyline>
+                        <line x1="12" y1="19" x2="20" y2="19"></line>
+                    </svg>
+                </div>
+                <span>Logs</span>
+            </NavLink>
+        </nav>
 
-    <div class="sidebar-footer">
-        <button class="nav-utility-btn nav-collapse-btn d-none d-md-flex" @onclick="ToggleSidebar"
-                title=@CollapseTitle aria-label=@CollapseTitle aria-expanded=@(sidebarCollapsed ? "false" : "true")>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="15 18 9 12 15 6"></polyline>
-            </svg>
-            <span>Collapse</span>
-        </button>
+        <div class="sidebar-footer">
+            <button class="nav-utility-btn nav-collapse-btn d-none d-md-flex" type="button" @onclick="ToggleSidebar" @onclick:stopPropagation
+                    title=@CollapseTitle aria-label=@CollapseTitle aria-expanded=@(sidebarCollapsed ? "false" : "true")>
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </span>
+                <span>Collapse</span>
+            </button>
 
-        <button class="nav-utility-btn" @onclick="ToggleTheme" title=@ThemeTitle aria-label=@ThemeTitle>
-            @if (currentTheme == "dark")
-            {
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="5"></circle>
-                    <line x1="12" y1="1" x2="12" y2="3"></line>
-                    <line x1="12" y1="21" x2="12" y2="23"></line>
-                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                    <line x1="1" y1="12" x2="3" y2="12"></line>
-                    <line x1="21" y1="12" x2="23" y2="12"></line>
-                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-                </svg>
-                <span>Dark</span>
-            }
-            else if (currentTheme == "light")
-            {
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                </svg>
-                <span>Light</span>
-            }
-            else
-            {
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="3" width="20" height="14" rx="2"></rect>
-                    <line x1="12" y1="17" x2="12" y2="21"></line>
-                </svg>
-                <span>System</span>
-            }
-        </button>
+            <button class="nav-utility-btn" type="button" @onclick="ToggleTheme" @onclick:stopPropagation title=@ThemeTitle aria-label=@ThemeTitle>
+                @if (currentTheme == "dark")
+                {
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="4"></circle>
+                            <line x1="12" y1="2" x2="12" y2="4"></line>
+                            <line x1="12" y1="20" x2="12" y2="22"></line>
+                            <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+                            <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+                            <line x1="2" y1="12" x2="4" y2="12"></line>
+                            <line x1="20" y1="12" x2="22" y2="12"></line>
+                            <line x1="4.93" y1="19.07" x2="6.34" y2="17.66"></line>
+                            <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line>
+                        </svg>
+                    </span>
+                    <span>Dark</span>
+                }
+                else if (currentTheme == "light")
+                {
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                        </svg>
+                    </span>
+                    <span>Light</span>
+                }
+                else
+                {
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                            <line x1="8" y1="21" x2="16" y2="21"></line>
+                            <line x1="12" y1="17" x2="12" y2="21"></line>
+                        </svg>
+                    </span>
+                    <span>System</span>
+                }
+            </button>
 
-        <AboutModal />
+            <AboutModal />
+        </div>
     </div>
 </div>
 
