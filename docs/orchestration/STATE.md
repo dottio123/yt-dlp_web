@@ -10,7 +10,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q6.
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q9.
 
 ## Threads
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
@@ -37,6 +37,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-05 Q9: DRH-223 History grouping uses expandable rows (table row per download, chevron shows files). Scope Q8 open.
 - 2026-12-05 user: no screenshot requirements in thread tasks; the user does visual reviews on the test server. Screenshots only if truly needed.
 - 2026-12-05 Q6: not yet tagging v1.3.0 (first image.yml run). Don't re-ask unless asked or a release is wanted.
 - 2026-12-05 Q5: next round = Quality picker + embed metadata (DRH-217 + DRH-221).
