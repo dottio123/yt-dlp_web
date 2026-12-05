@@ -645,6 +645,16 @@ a:focus {
     border-radius: var(--radius-xs);
 }
 
+.skeleton-line-title {
+    width: 72%;
+    height: 1rem;
+}
+
+.skeleton-line-meta {
+    width: 42%;
+    height: 0.75rem;
+}
+
 .preview-fade-in {
     animation: fadeIn var(--dur-fast) var(--ease-out) both;
 }
