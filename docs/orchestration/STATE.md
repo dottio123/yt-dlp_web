@@ -20,6 +20,8 @@ Updated: 2026-12-05
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review; G09rw marked done but session stayed open. Prefer Sonnet/Codex Terra for reviews for now.
 
 ## Decisions / notes
+
+- 2026-12-05 Q6: user said not yet to tagging v1.3.0 (first image.yml run). Don't re-ask unless asked or a release is wanted.
 - 2026-12-05: CI must never block work: no required check; if Actions unavailable, run Docker test fallback locally before merge. Ghostex Quick-terminal rebuild of test server silently failed once: verify with docker ps.
 - 2026-12-05: No dotnet on host; build/test via Docker fallback. .NET 8 SDK can't build .slnx; build the csproj. Free-pool OpenCode shell lacked docker too: give it non-build tasks or verify yourself.
 - 2026-12-04: Lead: browser id cookie SameSite=Lax (Strict lost the id on external-link visits); revoke historical key 767ccfc1 at startup.
