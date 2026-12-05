@@ -107,4 +107,16 @@ public class LoggingServiceTests : IDisposable
             Assert.True(downloadLogs[i].Timestamp >= downloadLogs[i - 1].Timestamp);
         }
     }
+
+    [Fact]
+    public void LogWarning_RecordsWarningForDownload()
+    {
+        var service = new LoggingService(_tempDir);
+        service.LogWarning("thumbnail unavailable", "1.1.1.1", "Download");
+
+        var warning = Assert.Single(service.GetDownloadLogs());
+        Assert.Equal("Warning", warning.Type);
+        Assert.Equal("Download", warning.RelatedType);
+        Assert.Equal("thumbnail unavailable", warning.Message);
+    }
 }

@@ -17,6 +17,13 @@ public static partial class YtDlpArguments
         "all"
     };
 
+    private static readonly IReadOnlyDictionary<string, string> QualityFormats = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["1080"] = "bv*[height<=1080]+ba/b[height<=1080]",
+        ["720"] = "bv*[height<=720]+ba/b[height<=720]",
+        ["480"] = "bv*[height<=480]+ba/b[height<=480]"
+    };
+
     [GeneratedRegex(@"^[A-Za-z0-9_+/,.\[\]<>=*:!?-]{1,200}$")]
     private static partial Regex FormatRegex();
 
@@ -47,10 +54,20 @@ public static partial class YtDlpArguments
 
         if (!string.IsNullOrEmpty(req.Format))
         {
+            if (!string.IsNullOrEmpty(req.Quality))
+            {
+                return "Quality and format cannot be used together";
+            }
+
             if (req.Format.StartsWith('-') || !FormatRegex().IsMatch(req.Format))
             {
                 return "Invalid format";
             }
+        }
+
+        if (req.Quality != null && req.Quality != "best" && req.Quality != "smallest" && !QualityFormats.ContainsKey(req.Quality))
+        {
+            return "Unsupported quality";
         }
 
         uri = parsedUri;
@@ -80,7 +97,7 @@ public static partial class YtDlpArguments
             args.Add(req.AudioFormat ?? "mp3");
         }
 
-        if (req.DownloadSubs)
+        if (req.DownloadSubs || req.EmbedSubs)
         {
             args.Add("--write-subs");
             args.Add("--sub-langs");
@@ -88,15 +105,52 @@ public static partial class YtDlpArguments
             args.Add(req.SubLangs == "all" ? "all" : "en.*");
         }
 
+        if (req.EmbedMetadata) args.Add("--embed-metadata");
+        if (req.EmbedChapters) args.Add("--embed-chapters");
+        if (req.EmbedThumbnail)
+        {
+            args.Add("--embed-thumbnail");
+            args.Add("--convert-thumbnails");
+            args.Add("jpg");
+        }
+        if (req.EmbedSubs)
+        {
+            args.Add("--embed-subs");
+        }
+
         if (req.IncludeThumbnail)
         {
             args.Add("--write-thumbnail");
         }
 
+        string? sort = null;
         if (!string.IsNullOrWhiteSpace(req.Format))
         {
             args.Insert(0, "-f");
             args.Insert(1, req.Format);
+        }
+        else if (!req.ExtractAudio && req.Quality is { } quality)
+        {
+            if (QualityFormats.TryGetValue(quality, out var format))
+            {
+                args.InsertRange(0, ["-f", format]);
+            }
+            else if (quality == "smallest")
+            {
+                sort = "+size,+br,+res,+fps";
+            }
+        }
+
+        if (!req.ExtractAudio && req.PreferMp4)
+        {
+            sort = sort is null ? "ext:mp4:m4a" : $"ext:mp4:m4a,{sort}";
+            args.Add("--merge-output-format");
+            args.Add("mp4");
+        }
+
+        if (sort is not null)
+        {
+            args.InsertRange(0, ["-S", sort]);
         }
 
         // yt-dlp only enables Deno by default; the container ships Node.js instead

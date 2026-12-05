@@ -92,6 +92,27 @@
         <div class="modern-card-inner p-3 mt-3">
             <div class="row g-3">
                 <div class="col-md-6">
+                    <label class="form-label small text-muted mb-1" for="quality">Quality</label>
+                    <select class="form-select form-select-sm" id="quality" @bind="quality" @bind:after="SaveOptions" disabled="@extractAudio">
+                        <option value="best">Best</option>
+                        <option value="1080">1080p</option>
+                        <option value="720">720p</option>
+                        <option value="480">480p</option>
+                        <option value="smallest">Smallest file</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="preferMp4" @bind="preferMp4" @bind:after="SaveOptions" disabled="@extractAudio" />
+                        <label class="form-check-label" for="preferMp4">Prefer MP4</label>
+                    </div>
+                </div>
+                <div class="col-12"><span class="form-label small text-muted">Embed in file</span></div>
+                <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedMetadata" @bind="embedMetadata" @bind:after="SaveOptions" /><label class="form-check-label" for="embedMetadata">Metadata</label></div></div>
+                <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedChapters" @bind="embedChapters" @bind:after="SaveOptions" /><label class="form-check-label" for="embedChapters">Chapters</label></div></div>
+                <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedThumbnail" @bind="embedThumbnail" @bind:after="SaveOptions" /><label class="form-check-label" for="embedThumbnail">Thumbnail</label></div></div>
+                <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedSubs" @bind="embedSubs" @bind:after="SaveOptions" /><label class="form-check-label" for="embedSubs">Subtitles</label></div></div>
+                <div class="col-md-6">
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="extractAudio" @bind="extractAudio" @bind:after="SaveOptions" />
                         <label class="form-check-label" for="extractAudio">
@@ -354,6 +375,10 @@
         </div>
 
         <h5 class="fw-bold mb-3 text-truncate" title="@fileName">@fileName</h5>
+        @if (!string.IsNullOrEmpty(resultWarning))
+        {
+            <p class="small text-secondary mb-3" role="status">@resultWarning</p>
+        }
 
         <!-- Embedded Video / Audio Player Preview -->
         <div class="media-player-wrapper mb-3">
@@ -476,6 +501,7 @@
     private string? updateMessage;
     private string? updateError;
     private string? fileName;
+    private string? resultWarning;
     private string? resultUrl;
     private string? resultFullUrl;
     private string? thumbUrl;
@@ -487,6 +513,12 @@
     private bool downloadSubs;
     private string subLangs = "en";
     private bool includeThumbnail;
+    private string quality = "best";
+    private bool preferMp4;
+    private bool embedMetadata;
+    private bool embedChapters;
+    private bool embedThumbnail;
+    private bool embedSubs;
 
     private DownloadProgressUpdate currentProgress = new();
     private CancellationTokenSource? downloadCts;
@@ -505,6 +537,12 @@
         downloadSubs = options.DownloadSubs;
         subLangs = SubtitleLanguages.Contains(options.SubLangs) ? options.SubLangs : "en";
         includeThumbnail = options.IncludeThumbnail;
+        quality = options.Quality is "best" or "1080" or "720" or "480" or "smallest" ? options.Quality : "best";
+        preferMp4 = options.PreferMp4;
+        embedMetadata = options.EmbedMetadata;
+        embedChapters = options.EmbedChapters;
+        embedThumbnail = options.EmbedThumbnail;
+        embedSubs = options.EmbedSubs;
         showOptions = options.ShowOptions;
         StateHasChanged();
     }
@@ -516,6 +554,12 @@
         DownloadSubs = downloadSubs,
         SubLangs = subLangs,
         IncludeThumbnail = includeThumbnail,
+        Quality = quality,
+        PreferMp4 = preferMp4,
+        EmbedMetadata = embedMetadata,
+        EmbedChapters = embedChapters,
+        EmbedThumbnail = embedThumbnail,
+        EmbedSubs = embedSubs,
         ShowOptions = showOptions
     }).AsTask();
 
@@ -569,6 +613,7 @@
         cookieRetryRequest = null;
         cookieUploadSummary = null;
         fileName = null;
+        resultWarning = null;
         resultUrl = null;
         resultFullUrl = null;
         thumbUrl = null;
@@ -605,7 +650,13 @@
             AudioFormat = audioFormat,
             DownloadSubs = downloadSubs,
             SubLangs = subLangs,
-            IncludeThumbnail = includeThumbnail
+            IncludeThumbnail = includeThumbnail,
+            Quality = quality,
+            PreferMp4 = preferMp4,
+            EmbedMetadata = embedMetadata,
+            EmbedChapters = embedChapters,
+            EmbedThumbnail = embedThumbnail,
+            EmbedSubs = embedSubs
         });
     }
 
@@ -616,6 +667,7 @@
         errorHint = null;
         cookieRetryRequest = null;
         fileName = null;
+        resultWarning = null;
         resultUrl = null;
         resultFullUrl = null;
         thumbUrl = null;
@@ -666,6 +718,7 @@
 
             resultUrl = result.Url;
             fileName = result.File ?? (result.Url != null ? Path.GetFileName(result.Url) : "download");
+            resultWarning = result.Warning;
             resultFullUrl = Nav.ToAbsoluteUri($"download/{Uri.EscapeDataString(fileName ?? "download")}").ToString();
 
             if (!string.IsNullOrEmpty(result.ThumbnailUrl))
@@ -749,6 +802,12 @@
         public bool DownloadSubs { get; set; }
         public string SubLangs { get; set; } = "en";
         public bool IncludeThumbnail { get; set; }
+        public string Quality { get; set; } = "best";
+        public bool PreferMp4 { get; set; }
+        public bool EmbedMetadata { get; set; }
+        public bool EmbedChapters { get; set; }
+        public bool EmbedThumbnail { get; set; }
+        public bool EmbedSubs { get; set; }
         public bool ShowOptions { get; set; }
     }
 }

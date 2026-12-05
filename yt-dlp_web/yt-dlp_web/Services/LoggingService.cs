@@ -16,6 +16,7 @@ public interface ILoggingService
 {
     void LogDownload(string fileName, string? clientIp);
     void LogInfo(string message, string? relatedType);
+    void LogWarning(string message, string? clientIp = null, string? relatedType = null);
     void LogUpdate(string message, bool success);
     void LogError(string message, string? clientIp = null, string? relatedType = null);
     List<LogEntry> GetLogs(int limit = 100);
@@ -60,6 +61,18 @@ public class LoggingService : ILoggingService
         });
     }
 
+    public void LogWarning(string message, string? clientIp = null, string? relatedType = null)
+    {
+        SaveEntry(new LogEntry
+        {
+            Timestamp = DateTime.Now,
+            Type = "Warning",
+            Message = message,
+            ClientIp = clientIp,
+            RelatedType = relatedType
+        });
+    }
+
     public void LogUpdate(string message, bool success)
     {
         var entry = new LogEntry
@@ -97,7 +110,7 @@ public class LoggingService : ILoggingService
         lock (_lockObj)
         {
             return ReadLogs()
-                .Where(l => l.Type == "Download" || (l.RelatedType == "Download" && l.Type is "Error" or "Info"))
+                .Where(l => l.Type == "Download" || (l.RelatedType == "Download" && l.Type is "Error" or "Info" or "Warning"))
                 .TakeLast(limit)
                 .ToList();
         }
