@@ -5,6 +5,18 @@ using yt_dlp_web.Services;
 public class YtDlpArgumentsTests
 {
     [Fact]
+    public void BuildPreview_ValidatesAndPlacesUrlAfterSeparator()
+    {
+        var uri = new Uri("https://example.com/video");
+        var args = YtDlpArguments.BuildPreview(uri, null);
+        Assert.Equal(uri.AbsoluteUri, args[^1]);
+        Assert.Equal("--", args[^2]);
+        Assert.Contains("--dump-single-json", args);
+        Assert.DoesNotContain("--cookies", args);
+        Assert.Throws<ArgumentException>(() => YtDlpArguments.BuildPreview(new Uri("file:///tmp/video"), null));
+        Assert.Contains("--cookies", YtDlpArguments.BuildPreview(uri, null, "/tmp/cookies"));
+    }
+    [Fact]
     public void CookiesPathIsOneArgumentBeforeUrlSeparator()
     {
         var uri = new Uri("https://www.youtube.com/watch?v=test");

@@ -54,6 +54,7 @@ builder.Services.AddSingleton<DownloadLimiter>();
 
 // Register download service
 builder.Services.AddScoped<IDownloadService, DownloadService>();
+builder.Services.AddSingleton<IMediaPreviewService, MediaPreviewService>();
 
 // Register circuit connection tracker for browser tab disconnect handling
 builder.Services.AddScoped<CircuitConnectionTracker>();

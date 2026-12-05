@@ -3,6 +3,7 @@
 @implements IDisposable
 @using yt_dlp_web.Services
 @inject IDownloadService DownloadService
+@inject IMediaPreviewService MediaPreviewService
 @inject IUpdateService UpdateService
 @inject NavigationManager Nav
 @inject IClientInfoService ClientInfo
@@ -35,10 +36,10 @@
                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
                 </svg>
             </span>
-            <input class="form-control" @bind="videoUrl" @bind:event="oninput" placeholder="https://www.youtube.com/watch?v=..." disabled="@(isBusy || isUpdating)" />
+            <input class="form-control" @bind="videoUrl" @bind:event="oninput" @bind:after="UrlChanged" placeholder="https://www.youtube.com/watch?v=..." disabled="@(isBusy || isUpdating)" />
             @if (!string.IsNullOrEmpty(videoUrl) && !isBusy && !isUpdating)
             {
-                <button class="btn btn-ghost" type="button" @onclick="() => videoUrl = string.Empty" title="Clear">
+                <button class="btn btn-ghost" type="button" @onclick="ClearUrl" title="Clear">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -46,6 +47,14 @@
                 </button>
             }
         </div>
+        @if (previewLoading || preview is not null || previewFailed)
+        {
+            <div class="media-preview mt-3" aria-live="polite">
+                @if (previewLoading) { <div class="preview-image placeholder-glow"><span class="placeholder col-12 h-100"></span></div><span class="spinner-border spinner-border-sm mt-2" aria-label="Loading preview"></span> }
+                else if (previewFailed) { <span class="small text-muted">Couldn't load a preview</span> }
+                else if (preview is not null) { @if (preview.Thumbnail is not null) { <img class="preview-image" src="@preview.Thumbnail" loading="lazy" referrerpolicy="no-referrer" alt="" /> } <div><strong class="d-block">@preview.Title</strong><span class="small text-secondary">@preview.Channel@if (preview.Duration is { } seconds) { <text> · @TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? "h\\:mm\\:ss" : "m\\:ss")</text>}</span>@if (preview.IsLive) { <div class="small text-muted">Live streams can't be downloaded yet.</div> }</div> }
+            </div>
+        }
     </div>
 
     <!-- Actions & Options Toggle -->
@@ -97,10 +106,10 @@
                     <div class="row g-3">
                         <div class="col-md-6">
                             <select class="form-select form-select-sm" id="quality" @bind="quality" @bind:after="SaveOptions" disabled="@extractAudio">
-                                <option value="best">Best</option>
-                                <option value="1080">1080p</option>
-                                <option value="720">720p</option>
-                                <option value="480">480p</option>
+                                <option value="best">@(preview?.MaxHeight is { } max ? $"Best ({max}p)" : "Best")</option>
+                                <option value="1080" disabled="@(preview?.MaxHeight is { } h1080 && h1080 < 1080)">1080p</option>
+                                <option value="720" disabled="@(preview?.MaxHeight is { } h720 && h720 < 720)">720p</option>
+                                <option value="480" disabled="@(preview?.MaxHeight is { } h480 && h480 < 480)">480p</option>
                                 <option value="smallest">Smallest file</option>
                             </select>
                         </div>
@@ -496,6 +505,11 @@
     private static readonly string[] AudioFormats = ["mp3", "m4a", "aac"];
     private static readonly string[] SubtitleLanguages = ["en", "all"];
     private string videoUrl = string.Empty;
+    private MediaPreview? preview;
+    private bool previewLoading, previewFailed;
+    private CancellationTokenSource? previewCts;
+    private string? lastPreviewUrl;
+    private string? rememberedQuality;
     private bool isBusy;
     private bool isUpdating;
     private bool showOptions;
@@ -625,7 +639,44 @@
         RefreshCookieStatus();
         if (!useCookies)
             cookieRetryRequest = null;
+        QueuePreview();
     }
+
+    private void QueuePreview()
+    {
+        previewCts?.Cancel(); previewCts?.Dispose(); previewCts = null;
+        preview = null; previewFailed = false; previewLoading = false;
+        lastPreviewUrl = videoUrl;
+        if (!Uri.TryCreate(videoUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
+        previewLoading = true;
+        previewCts = new CancellationTokenSource();
+        _ = LoadPreviewAsync(videoUrl, previewCts);
+    }
+
+    private async Task LoadPreviewAsync(string url, CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(600, cts.Token);
+            var result = await MediaPreviewService.GetAsync(url, useCookies, BrowserSession.BrowserId, cts.Token);
+            await InvokeAsync(() => { if (!cts.IsCancellationRequested && videoUrl == url) { preview = result; previewFailed = result is null; previewLoading = false; ApplyPreviewQuality(); StateHasChanged(); } });
+        }
+        catch (OperationCanceledException) { }
+        catch { await InvokeAsync(() => { if (!cts.IsCancellationRequested && videoUrl == url) { previewLoading = false; previewFailed = true; StateHasChanged(); } }); }
+    }
+
+    private void ApplyPreviewQuality()
+    {
+        var ceiling = preview?.MaxHeight;
+        if (ceiling is null) return;
+        if (quality != "best" && quality != "smallest" && int.TryParse(quality, out var selected) && selected > ceiling)
+        { rememberedQuality ??= quality; quality = "best"; }
+        else if (rememberedQuality is not null && int.TryParse(rememberedQuality, out var remembered) && remembered <= ceiling)
+        { quality = rememberedQuality; rememberedQuality = null; }
+    }
+
+    private void UrlChanged() => QueuePreview();
+    private void ClearUrl() { videoUrl = string.Empty; QueuePreview(); }
 
     private Task CookiesSubmitted(string? summary)
     {
@@ -649,6 +700,7 @@
         downloadCts?.Dispose();
         downloadCts = null;
         videoUrl = string.Empty;
+        QueuePreview();
         error = null;
         errorDetails = null;
         errorHint = null;
@@ -676,6 +728,7 @@
         downloadCts?.Cancel();
         downloadCts?.Dispose();
         downloadCts = null;
+        previewCts?.Cancel(); previewCts?.Dispose();
     }
 
     private Task StartDownload()

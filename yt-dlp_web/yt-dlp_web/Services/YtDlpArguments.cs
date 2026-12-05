@@ -177,6 +177,15 @@ public static partial class YtDlpArguments
         return args;
     }
 
+    public static List<string> BuildPreview(Uri uri, string? denoPath, string? cookiesPath = null)
+    {
+        if (uri.Scheme is not ("http" or "https")) throw new ArgumentException("Invalid url", nameof(uri));
+        var args = new List<string> { "--ignore-config", "--dump-single-json", "--no-playlist", "--skip-download", "--no-warnings", "--no-colors", "--js-runtimes", string.IsNullOrWhiteSpace(denoPath) ? "node" : $"deno:{denoPath}" };
+        if (cookiesPath is not null) args.AddRange(["--cookies", cookiesPath]);
+        args.AddRange(["--", uri.AbsoluteUri]);
+        return args;
+    }
+
     public static string NewJobToken()
     {
         return $"{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}"[..24];
