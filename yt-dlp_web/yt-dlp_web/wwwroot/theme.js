@@ -5,24 +5,50 @@
     function getPreferredTheme() {
         try {
             const stored = localStorage.getItem(STORAGE_KEY);
-            if (stored === 'dark' || stored === 'light') {
+            if (stored === 'dark' || stored === 'light' || stored === 'system') {
                 return stored;
             }
         } catch (e) { }
         return 'dark'; // Default to sleek dark mode
     }
 
+    function resolveSystem() {
+        return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+
+    function getResolvedTheme() {
+        const choice = getPreferredTheme();
+        if (choice === 'system') {
+            return resolveSystem();
+        }
+        return choice;
+    }
+
     function applyTheme(theme) {
         if (!theme) theme = getPreferredTheme();
+        let actual = theme;
+        if (theme === 'system') {
+            actual = resolveSystem();
+        }
         if (document.documentElement) {
-            document.documentElement.setAttribute('data-theme', theme);
-            document.documentElement.setAttribute('data-bs-theme', theme);
+            document.documentElement.setAttribute('data-theme', actual);
+            document.documentElement.setAttribute('data-bs-theme', actual);
         }
         if (document.body) {
-            document.body.setAttribute('data-theme', theme);
-            document.body.setAttribute('data-bs-theme', theme);
+            document.body.setAttribute('data-theme', actual);
+            document.body.setAttribute('data-bs-theme', actual);
+        }
+        return actual;
+    }
+
+    // matchMedia listener for system mode (only acts while choice is system)
+    const systemMedia = window.matchMedia('(prefers-color-scheme: light)');
+    function onSystemChange(e) {
+        if (getPreferredTheme() === 'system') {
+            applyTheme('system');
         }
     }
+    systemMedia.addEventListener('change', onSystemChange);
 
     // Apply immediately to prevent flash
     const initialTheme = getPreferredTheme();
@@ -32,11 +58,11 @@
     let isApplying = false;
     const observer = new MutationObserver(function (mutations) {
         if (isApplying) return;
-        const expected = getPreferredTheme();
+        const expected = getResolvedTheme();
         const current = document.documentElement.getAttribute('data-theme');
         if (current !== expected) {
             isApplying = true;
-            applyTheme(expected);
+            applyTheme(getPreferredTheme());
             isApplying = false;
         }
     });
@@ -64,21 +90,25 @@
     }
 
     window.ytTheme = {
-        getTheme: function () {
+        get: function () {
             return getPreferredTheme();
         },
-        setTheme: function (theme) {
-            if (theme !== 'dark' && theme !== 'light') return;
+        set: function (theme) {
+            if (theme !== 'dark' && theme !== 'light' && theme !== 'system') return;
             try {
                 localStorage.setItem(STORAGE_KEY, theme);
             } catch (e) { }
             applyTheme(theme);
         },
-        toggleTheme: function () {
+        toggle: function () {
+            const order = ['dark', 'light', 'system'];
             const current = getPreferredTheme();
-            const next = current === 'dark' ? 'light' : 'dark';
-            this.setTheme(next);
+            const next = order[(order.indexOf(current) + 1) % order.length];
+            this.set(next);
             return next;
+        },
+        resolved: function () {
+            return getResolvedTheme();
         }
     };
 })();

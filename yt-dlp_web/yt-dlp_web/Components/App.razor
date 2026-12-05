@@ -10,7 +10,11 @@
     <script>
         (function() {
             try {
-                var t = localStorage.getItem('yt_dlp_theme') || 'dark';
+                var t = localStorage.getItem('yt_dlp_theme');
+                if (t !== 'dark' && t !== 'light' && t !== 'system') t = 'dark';
+                if (t === 'system') {
+                    t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+                }
                 document.documentElement.setAttribute('data-theme', t);
                 document.documentElement.setAttribute('data-bs-theme', t);
             } catch(e){}
