@@ -10,13 +10,19 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q3.
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q4.
 
 ## Threads
 - "Embed fixes and options layout" S3w:P1gws:G05ca · Codex gpt-6-luna medium · worktree D:/Git/yt-dlp_web-9fa80a8f branch ghostex/9fa80a8f
   User Q2: quality + chapters work; MKV thumbnail not visible, no embedded subs in VLC, regroup options panel. Task tasks/drh-221-followup.md.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
+
+## Next up
+- After the embed follow-up merges: ask user to re-check subs (auto-captions video), MKV thumbnail and options layout.
+- DRH-235 scroll to result on finish (Home.razor): dispatch after the embed follow-up merges. Smooth scroll, instant with reduced motion.
+- DRH-236 collapsible nav sidebar: waiting on user design answer Q4 (icon rail vs fully hidden); remembered per browser, mobile unchanged.
+- Then pick next Linear P-DRH-4 backlog items (DRH-218..227) with the user.
 
 ## Pools note
 - 2026-12-05 user: new OpenRouter skill/update; OpenRouter free models are available in OpenCode with API access ($10 credit → 1,000/day, 20/min).
