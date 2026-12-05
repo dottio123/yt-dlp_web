@@ -3,7 +3,7 @@
 @inject ILogger<NavMenu> Logger
 
 <div class="sidebar-header d-flex align-items-center justify-content-between">
-    <a class="brand-link d-flex align-items-center gap-2" href="">
+    <a class="brand-link d-flex align-items-center gap-2" href="" title="YT-DLP Web">
         <div class="brand-icon">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="white">
                 <polygon points="5 3 19 12 5 21 5 3"></polygon>
@@ -22,7 +22,7 @@
 
 <div class="sidebar-collapse @(collapseNavMenu ? "collapse" : "")" @onclick="CollapseNavMenu">
     <nav class="nav-links flex-column">
-        <NavLink class="nav-item-link" href="" Match="NavLinkMatch.All">
+        <NavLink class="nav-item-link" href="" Match="NavLinkMatch.All" title="Download">
             <div class="nav-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -33,7 +33,7 @@
             <span>Download</span>
         </NavLink>
 
-        <NavLink class="nav-item-link" href="history">
+        <NavLink class="nav-item-link" href="history" title="History">
             <div class="nav-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"></circle>
@@ -43,7 +43,7 @@
             <span>History</span>
         </NavLink>
 
-        <NavLink class="nav-item-link" href="cookies">
+        <NavLink class="nav-item-link" href="cookies" title="Cookies">
             <div class="nav-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 12a9 9 0 1 1-9-9 3 3 0 0 0 3 3 3 3 0 0 0 3 3 3 3 0 0 0 3 3z"></path>
@@ -53,7 +53,7 @@
             <span>Cookies</span>
         </NavLink>
 
-        <NavLink class="nav-item-link" href="logs">
+        <NavLink class="nav-item-link" href="logs" title="Logs">
             <div class="nav-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="4 17 10 11 4 5"></polyline>
@@ -65,6 +65,14 @@
     </nav>
 
     <div class="sidebar-footer">
+        <button class="nav-utility-btn nav-collapse-btn d-none d-md-flex" @onclick="ToggleSidebar"
+                title=@CollapseTitle aria-label=@CollapseTitle aria-expanded=@(sidebarCollapsed ? "false" : "true")>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+            <span>Collapse</span>
+        </button>
+
         <button class="nav-utility-btn" @onclick="ToggleTheme" title=@ThemeTitle aria-label=@ThemeTitle>
             @if (currentTheme == "dark")
             {
@@ -104,6 +112,7 @@
 
 @code {
     private bool collapseNavMenu = true;
+    private bool sidebarCollapsed;
     private string currentTheme = "dark";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -119,6 +128,16 @@
             {
                 Logger.LogWarning(ex, "Failed to read the selected theme.");
             }
+
+            try
+            {
+                sidebarCollapsed = await JS.InvokeAsync<bool>("ytNav.isCollapsed");
+                StateHasChanged();
+            }
+            catch (JSException ex)
+            {
+                Logger.LogWarning(ex, "Failed to read the sidebar collapse state.");
+            }
         }
     }
 
@@ -130,6 +149,20 @@
     private void CollapseNavMenu()
     {
         collapseNavMenu = true;
+    }
+
+    private string CollapseTitle => sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
+
+    private async Task ToggleSidebar()
+    {
+        try
+        {
+            sidebarCollapsed = await JS.InvokeAsync<bool>("ytNav.toggle");
+        }
+        catch (JSException ex)
+        {
+            Logger.LogWarning(ex, "Failed to toggle the sidebar.");
+        }
     }
 
     private string ThemeTitle => currentTheme switch

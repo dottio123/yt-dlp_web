@@ -495,3 +495,63 @@ h1, h2, h3, h4, h5, h6 {
     width: 100%;
     z-index: 10000;
 }
+
+/* ===== Collapsible sidebar (icon rail, md and up) ===== */
+@media (min-width: 768px) {
+    html .page > .sidebar {
+        transition: width 0.18s ease, background-color 0.25s ease, border-color 0.25s ease;
+        overflow-x: hidden;
+    }
+
+    .nav-collapse-btn svg {
+        transition: transform 0.18s ease;
+    }
+
+    html[data-nav-collapsed="1"] .sidebar {
+        width: 72px;
+    }
+
+    html[data-nav-collapsed="1"] .sidebar-header {
+        padding: 0;
+        justify-content: center !important;
+    }
+
+    html[data-nav-collapsed="1"] .brand-title,
+    html[data-nav-collapsed="1"] .nav-item-link > span,
+    html[data-nav-collapsed="1"] .nav-utility-btn > span {
+        display: none;
+    }
+
+    html[data-nav-collapsed="1"] .nav-item-link {
+        justify-content: center;
+        margin: 0 0.75rem;
+        padding: 0.65rem 0;
+    }
+
+    html[data-nav-collapsed="1"] .sidebar-footer {
+        padding: 1rem 0.75rem;
+    }
+
+    html[data-nav-collapsed="1"] .nav-utility-btn {
+        justify-content: center;
+        padding: 0.55rem 0;
+    }
+
+    html[data-nav-collapsed="1"] .nav-collapse-btn svg {
+        transform: rotate(180deg);
+    }
+}
+
+.nav-item-link:focus-visible,
+.nav-utility-btn:focus-visible,
+.brand-link:focus-visible {
+    outline: 2px solid var(--accent-red);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html .page > .sidebar,
+    .nav-collapse-btn svg {
+        transition: none !important;
+    }
+}
