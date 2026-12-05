@@ -15,6 +15,10 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 ## Threads
 - "Quality picker and embed options" S3w:P1gws:G2qdw · Codex gpt-6-luna medium · worktree D:/Git/yt-dlp_web-3dbc4554 branch ghostex/3dbc4554
   Task docs/orchestration/tasks/drh-217-221.md, report docs/orchestration/reports/drh-217-221.md. Linear DRH-217 + DRH-221 In Progress.
+- "Fix theme toggle button" S3w:P1gws:G0to6 · Codex gpt-6-luna medium · worktree D:/Git/yt-dlp_web-bcf9b3f8 branch ghostex/bcf9b3f8
+  User Q1: theme button does nothing after PR #9. Likely NavMenu still calls removed ytTheme.getTheme + `this` in toggle + uncached-busted theme.js. Task tasks/drh-234-fix.md.
+- "Review quality picker branch" S3w:P1gws:G54g5 · Claude Sonnet (read-only) · reviews ghostex/3dbc4554 (941358a, 6c8d391, 4e0ed59; 184 tests, WebM thumb fallback in DownloadService).
+  Task tasks/drh-217-221-review.md. Chapters/subs embed unverified (HTTP 429). Quality thread G2qdw idle: send review fixes to a new Luna thread, not the reviewer.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
@@ -25,7 +29,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Done this session (2026-12-04/05)
 - PR #1 YouTube cookies (86d0883). PR #2 DRH-232, #3 DRH-228, #4 DRH-231, #5 DRH-229, #6 DRH-230 CI.
-- PR #9 DRH-234 System theme (fc4ea88), free pool (OpenCode Nemotron) + Lead Docker tests 168/168. Awaiting user visual check.
+- PR #9 DRH-234 System theme (fc4ea88), free pool (OpenCode Nemotron) + Lead Docker tests 168/168. User Q1: button does nothing -> fix thread.
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
