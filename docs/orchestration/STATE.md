@@ -5,12 +5,12 @@ Lead: yt-dlp_web Project Lead #2 · S3w:P1gws:G7j70
 Updated: 2026-12-05
 
 ## Snapshot
-- Branch `master` @ 3b3659d. Test server worktree D:/Git/yt-dlp_web-testserver detached @ 3b3659d.
+- Branch `master` (after PR #6 merge). Test server worktree D:/Git/yt-dlp_web-testserver detached @ 3b3659d.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; tests in tests/yt-dlp_web.Tests.
 - Tracker: this file (no Todoist project configured for yt-dlp_web yet).
 
 ## Open work
-- 2026-12-05 lighter improvements: DRH-232 done (PR #2, free pool OpenCode Nemotron; it could not run dotnet/docker from its shell, Lead verified via Docker: 133 tests, image builds). DRH-228 done (PR #3, Codex Luna; user confirmed in browser). DRH-231 done (PR #4, 135 tests). DRH-229 done (PR #5, 137 tests; manual update click + theme screenshots untested). Test server rebuilt @ 3b3659d. Q2 saved options confirmed by user. DRH-230 CI approved (Q1) with care for Actions minutes: not a required check, docs paths ignored, cancel-in-progress; repo is public so standard runners are free.
+- 2026-12-05 lighter improvements: DRH-232 done (PR #2, free pool OpenCode Nemotron; it could not run dotnet/docker from its shell, Lead verified via Docker: 133 tests, image builds). DRH-228 done (PR #3, Codex Luna; user confirmed in browser). DRH-231 done (PR #4, 135 tests). DRH-229 done (PR #5, 137 tests; manual update click + theme screenshots untested). Test server rebuilt @ 3b3659d. Q2 saved options confirmed by user. DRH-230 CI done (PR #6, first run passed in 44s; free pool did it cleanly). Approved (Q1) with care for Actions minutes: not a required check, docs paths ignored, cancel-in-progress; repo is public so standard runners are free.
 - W1 YouTube cookies: backend + UI + review fixes (f1705df) + HTTPS-only (18b37e3) done, 116 tests pass. Re-review cookies-7 done (2 BLOCKER, 8 SHOULD-FIX, 1 NIT); fixes cookies-8 done (3e58a41, 9474086), 127 tests pass. User test (Q18): cookies never used — 'Please sign in' not matched; plus prompt-to-upload-and-retry on Home. cookies-9/9b done (48a27aa, pushed): matcher + 'Use cookies' checkbox in Options + shared uploader, 132 tests. cookies-9c done (a31a5d6, 133 tests). Test server rebuilt @ a31a5d6. User retest OK (Q19). DONE: PR #1 merged to master (86d0883). Test server: http://localhost:7023 from worktree D:/Git/yt-dlp_web-testserver (detached @ latest origin/feat/youtube-cookies), data D:/Git/yt-dlp_web-test-config, compose docs/orchestration/test-server/.
 
 ## Threads
@@ -28,3 +28,5 @@ Updated: 2026-12-05
 
 ## Backlog
 - Linear project "yt-dlp_web: features & QoL" (P-DRH-4, team DRH): https://linear.app/dontrehudson/project/yt-dlp-web-features-and-qol-bb74620fb02b; DRH-217..233 (17 issues), created 2026-12-04, none started.
+
+- 2026-12-05: Q3 asked: next round pick among DRH-233, DRH-224, DRH-223, DRH-217.
