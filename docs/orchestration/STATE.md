@@ -2,31 +2,32 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-05 (Lead #3: DRH-218 merged, DRH-238 audit dispatched)
+Updated: 2026-12-05 (Lead #3: DRH-238 merged, user visual check pending)
 
 ## Snapshot
-- `master` @ 9393c72 (PR #17 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 9393c72, healthy.
+- `master` @ a6054df (PR #18 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ a6054df, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q18 (next-tag reserves a number; user answered Q11 as "Q12").
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q19 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Visual cleanup audit" S3w:P1gws:G1jqx (W14), Codex (large-work setting: GPT 6.2 Sol High), branch ghostex/e5806bf0, worktree D:/Git/yt-dlp_web-e5806bf0, task docs/orchestration/tasks/drh-238.md. Step 1 audit only -> reports/drh-238-audit.md; then user picks (ask), then send step 2 to the same thread. Turn 1 (22f19fe, 25 items) was source-only, skipped rendered pass; sent back for Playwright both themes 1280/390, [seen]/[source] marks, History row claim corrected. Turn 2 (6077c8e, 27 items, rendered both themes 1280/390). Q18: user picked all 4 bundles. Step 2 sent (task drh-238-implement.md). Step 2 turn 1 = cc4afb4 (11 files +171/-32, 217 tests, contrast light 4.90:1 / dark 5.18:1). Lead review sent back: About trigger moved out of sidebar (AboutModal moved NavMenu->MainLayout), global button min-height 40px hits desktop, indent nit. Turn 2 = bd3d70d (amended; all 3 fixed). Branch renamed by Ghostex to ghostex/visual-polish-implementation. PR #18 open, CI pass, NOT merged: user asked for a Gemini review first -> thread "Gemini review DRH-238" S3w:P0m10:G2bj6, Antigravity gemini-4-hydrogen, review-only in the same worktree (Antigravity has no --read-only; told not to edit). Gemini finished cleanly (no hang, worktree untouched): 13 findings, 2 blockers verified (Bootstrap .text-muted !important #6c757d beats the token; :where focus ring loses to Bootstrap/app.css focus rules). All 13 sent to Codex G1jqx (new commit, no amend). Gemini thread resolved. Codex 162d06c fixed them (contrast all >=4.90:1, focus computed-style checked), but Lead review found 2 regressions, sent back: plain :focus red ring on mouse click for buttons/nav; toolbar !important removed while History.razor:92-93 still has Bootstrap d-flex/align-items-center (!important) so the 390 grid is lost. Bundles were (phone+History buttons, readability/focus/motion, page polish, behind-the-scenes CSS); fix artifacts in audit report included.
+- None running.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- DRH-238 visual cleanup (user: "tighten up the UI/UX before we ship"): step 2 implementing all 4 bundles. No new features. Then release.
+- DRH-238 merged; waiting on user visual check (Q19). Then release: Q6 said no v1.3.0 tag yet, user now wants to ship after cleanup -> ask before tagging/releasing.
 - Then pick next Linear P-DRH-4 backlog items with the user: DRH-219, 220, 222, 225, 226, 227.
 
 ## Pools note
 - 2026-12-05 user: new OpenRouter skill/update; OpenRouter free models are available in OpenCode with API access ($10 credit → 1,000/day, 20/min).
   See D:\Ghostex\ghostex-lead\skills\pools\SKILL.md "OpenRouter pool" and free-models.md. Paid OpenRouter models only with user approval.
-- Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review; prefer Claude Sonnet / Codex Terra for reviews for now.
+- Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review, but after the 2026-12-05 reset it reviewed DRH-238 cleanly and found 2 real blockers. Antigravity has no --read-only mode: start it in the worktree and tell it not to edit.
 
 ## Done this session (2026-12-04/05)
+- PR #18 DRH-238 visual cleanup (a6054df), Codex Sol High: audit (27 items) -> user picked all 4 bundles (Q18) -> implement. Reviews: Lead (About trigger moved out of sidebar, global 40px buttons), Gemini 4 Hydrogen via Antigravity on user request (13 findings incl. 2 blockers: Bootstrap .text-muted !important beat the token; focus ring lost to Bootstrap focus rules), Lead (mouse-click red ring, toolbar grid lost to d-flex !important). Contrast >=4.90:1 both themes. 217 tests, Playwright 4 pages x 2 themes x 1280/390.
 - PR #17 DRH-218 link preview (9393c72), Codex Sol High, 3 Lead review rounds (cookie checkout leak blocker, per-browser cookie cache, null-height crash, fail-fast pipes, saved quality kept). 217 tests, Playwright YouTube jNQXAC9IVRw. User confirmed (Q17).
 - PR #16 DRH-237 History round 2 (5337a84): multi-select delete + /download-zip/{token}, OpenCode Nemotron free pool, 2 Lead review rounds (non-ASCII Content-Disposition, Results.Ok after body, select-all state, spaces in names). 206 tests, curl + Playwright. User confirmed (Q14).
 - PR #15 DRH-223 History round 1 (4117e11), OpenCode Nemotron free pool, 198 tests. Mobile: table scrolls inside box (not stacked). Round 2 -> DRH-237. User confirmed (Q10).
@@ -57,4 +58,4 @@ Updated: 2026-12-05 (Lead #3: DRH-218 merged, DRH-238 audit dispatched)
 
 ## Backlog
 - Linear P-DRH-4: https://linear.app/dontrehudson/project/yt-dlp-web-features-and-qol-bb74620fb02b (DRH-217..233).
-  Done: DRH-217, 218, 221, 223, 224, 228-237. Remaining: DRH-238 (audit running), 219, 220, 222, 225, 226, 227.
+  Done: DRH-217, 218, 221, 223, 224, 228-238. Remaining: 219, 220, 222, 225, 226, 227.
