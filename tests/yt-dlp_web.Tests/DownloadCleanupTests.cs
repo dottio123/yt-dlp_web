@@ -31,6 +31,20 @@ public class DownloadCleanupTests
     }
 
     [Fact]
+    public void SelectFiles_StopsOnceTotalIsUnderCap()
+    {
+        var files = new[]
+        {
+            Info("oldest.mp4", 200_000_000, Now.AddDays(-2)),
+            Info("newer.mp4", 900_000_000, Now.AddDays(-1))
+        };
+
+        var selected = DownloadCleanupSelector.SelectFiles(files, Now, 0, 1, Array.Empty<string>());
+
+        Assert.Equal(new[] { "oldest.mp4" }, selected.Select(file => file.Name));
+    }
+
+    [Fact]
     public void DiskSpaceGuard_FormatsFailureAndAllowsEnoughSpaceOrDisabled()
     {
         Assert.Equal("Not enough free disk space on the server (499 MB free, 500 MB required).",

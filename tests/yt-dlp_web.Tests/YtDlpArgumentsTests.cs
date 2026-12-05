@@ -199,6 +199,7 @@ public class YtDlpArgumentsTests
         var args = YtDlpArguments.Build(req, uri!, "/dl/%(title)s.%(ext)s", null);
 
         Assert.Contains("--no-playlist", args);
+        Assert.Contains("--no-mtime", args);
 
         var matchFilterIndex = args.IndexOf("--match-filter");
         Assert.True(matchFilterIndex >= 0);

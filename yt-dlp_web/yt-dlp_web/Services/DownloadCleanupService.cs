@@ -54,6 +54,7 @@ public sealed class DownloadCleanupService(
         if (settings.DownloadRetentionDays <= 0 && settings.MaxDownloadsSizeGB <= 0)
             return;
 
+        await Task.Yield();
         while (!stoppingToken.IsCancellationRequested)
         {
             Sweep();
@@ -90,7 +91,7 @@ public sealed class DownloadCleanupService(
                 }
             }
             if (count > 0)
-                logger.LogError($"Download cleanup deleted {count} file(s), {bytes} bytes.", relatedType: "Download");
+                logger.LogInfo($"Download cleanup deleted {count} file(s), {bytes} bytes.", relatedType: "Download");
         }
         catch (Exception ex)
         {

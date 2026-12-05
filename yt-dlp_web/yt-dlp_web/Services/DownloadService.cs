@@ -93,8 +93,26 @@ public class DownloadService : IDownloadService
             return new DownloadResult { Success = false, ErrorMessage = validationError };
         }
 
-        var spaceError = _options.MinFreeDiskMB <= 0 ? null :
-            DiskSpaceGuard.GetErrorMessage(new DriveInfo(_downloadsPath).AvailableFreeSpace, _options.MinFreeDiskMB);
+        string? spaceError = null;
+        if (_options.MinFreeDiskMB > 0)
+        {
+            try
+            {
+                spaceError = DiskSpaceGuard.GetErrorMessage(
+                    new DriveInfo(_downloadsPath).AvailableFreeSpace, _options.MinFreeDiskMB);
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+            {
+                try
+                {
+                    _logger.LogError($"Could not check free disk space; continuing without the guard: {ex.Message}", clientIp, "Download");
+                }
+                catch
+                {
+                    // A logging failure must not prevent a download when the disk-space check is unavailable.
+                }
+            }
+        }
         if (spaceError != null)
         {
             _logger.LogError(spaceError, clientIp, "Download");
