@@ -1,8 +1,8 @@
-Lead: yt-dlp_web Project Lead #2 · S3w:P1gws:G7j70 (handing off 2026-12-05; next Lead reads this file first)
+Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-05 (handoff)
+Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Snapshot
 - `master` @ 7f97bd6 (PR #8 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 55da5dd, healthy.
@@ -13,21 +13,11 @@ Updated: 2026-12-05 (handoff)
 - Next question number: Q7.
 
 ## Threads
-- (none running; no worktrees besides the test server)
-
-## Next up (user-approved, NOT dispatched yet — user asked for handoff first)
-1. Q5 → DRH-217 Quality picker + DRH-221 Embed metadata/chapters/thumbnail/subs, one thread (shared Home.razor, options.js, YtDlpArguments).
-   - Task file ready: docs/orchestration/tasks/drh-217-221.md (report: docs/orchestration/reports/drh-217-221.md).
-   - Planned: `Codex | gpt-6-luna | medium | --worktree`. Security-sensitive (YtDlpArguments) → no free pool.
-   - Then: link DRH-217 + DRH-221, item add, Linear → In Progress.
-2. System theme (user request 2026-12-05, "Let's also add System theme"). No Linear issue yet: check duplicates, create in DRH / P-DRH-4.
-   - Code: wwwroot/theme.js (key `yt_dlp_theme`, only dark|light, default dark, `window.ytTheme` get/set/toggle, MutationObserver + enhancedload re-apply);
-     Components/App.razor lines 13-15 inline anti-flash script; Components/Layout/NavMenu.razor line ~67 toggle button (sun/moon by currentTheme);
-     wwwroot/app.css `:root,[data-theme="dark"]` / `[data-theme="light"]`; AboutModal.razor line ~100 mentions dark & light.
-   - Scope idea: add `system` (follows prefers-color-scheme, listens for changes); inline script resolves it; toggle cycles dark→light→system
-     with a system icon + title; keep stored dark/light working; default for new users = decide (keep dark unless user says otherwise).
-   - Exclude Home.razor and options.js (item 1 edits them). Can run in parallel with item 1.
-   - Low-stakes UI → free pool fits (now incl. OpenRouter free, see below); free-pool shell lacks docker/dotnet, so Lead verifies via Docker fallback.
+- "Quality picker and embed options" S3w:P1gws:G2qdw · Codex gpt-6-luna medium · worktree D:/Git/yt-dlp_web-3dbc4554 branch ghostex/3dbc4554
+  Task docs/orchestration/tasks/drh-217-221.md, report docs/orchestration/reports/drh-217-221.md. Linear DRH-217 + DRH-221 In Progress.
+- "System theme option" S3w:P1gws:G7plz · OpenCode Nemotron 3.5 Super (free pool) · worktree D:/Git/yt-dlp_web-6f887dac branch ghostex/6f887dac
+  Task docs/orchestration/tasks/drh-234.md, report docs/orchestration/reports/drh-234.md. Linear DRH-234 In Progress. Default theme stays Dark (Lead decision).
+  Free-pool shell lacks docker/dotnet: Lead runs Docker fallback tests before merge. One failed attempt -> Codex Luna.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
