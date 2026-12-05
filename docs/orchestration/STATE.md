@@ -5,15 +5,15 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 Updated: 2026-12-05 (Lead #3: DRH-238 merged; DRH-239 polish round 2 on Gemini)
 
 ## Snapshot
-- `master` @ a6054df (PR #18 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ a6054df, healthy.
+- `master` @ a6054df (PR #18 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, currently detached @ f39b730 (DRH-239 branch preview), healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q19 (next-tag reserves a number; user answered Q11 as "Q12").
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q20 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Visual polish round 2" S3w:P1gws:G9n8l (W14), Antigravity gemini-4-hydrogen, branch ghostex/12ff6e7c, worktree D:/Git/yt-dlp_web-12ff6e7c, task docs/orchestration/tasks/drh-239.md (port 7038). Full professional design pass + 5 user findings. Plan: Lead review, then put the BRANCH on the test server :7023 for the user's visual review BEFORE merge.
+- "Visual polish round 2" S3w:P1gws:G9n8l (W14), Antigravity gemini-4-hydrogen, branch ghostex/12ff6e7c, worktree D:/Git/yt-dlp_web-12ff6e7c, task docs/orchestration/tasks/drh-239.md (port 7038). Full professional design pass + 5 user findings. Gemini done: 04861ff + report f39b730 (12 files +1962/-879; 217 tests; Playwright both themes 1280/390). Lead review: handlers/@bind identical to master, JS selectors/localStorage keys untouched, DRH-238 a11y rules kept. Branch pushed (no PR yet) and ON THE TEST SERVER :7023 (detached @ f39b730, NOT master) for user review (Q20). After OK: PR, merge, test server back to master.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
