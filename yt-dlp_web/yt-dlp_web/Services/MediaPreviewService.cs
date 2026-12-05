@@ -40,6 +40,34 @@ public static class PreviewQuality
     public static string Resolve(string saved, int? maxHeight) => IsEnabled(saved, maxHeight) ? saved : "best";
 }
 
+public sealed class PreviewCache(TimeProvider? timeProvider = null, int capacity = 200)
+{
+    private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+    private readonly Dictionary<(string Url, string? BrowserId), (DateTimeOffset At, MediaPreview Value)> _items = new();
+    private readonly object _gate = new();
+
+    public bool TryGet(string url, string? browserId, out MediaPreview? preview)
+    {
+        lock (_gate)
+        {
+            if (_items.TryGetValue((url, browserId), out var entry) && _time.GetUtcNow() - entry.At < TimeSpan.FromMinutes(10))
+            { preview = entry.Value; return true; }
+            preview = null;
+            return false;
+        }
+    }
+
+    public void Set(string url, string? browserId, MediaPreview preview)
+    {
+        lock (_gate)
+        {
+            foreach (var expired in _items.Where(entry => _time.GetUtcNow() - entry.Value.At >= TimeSpan.FromMinutes(10)).Select(entry => entry.Key).ToArray()) _items.Remove(expired);
+            if (_items.Count >= capacity) _items.Remove(_items.Keys.First());
+            _items[(url, browserId)] = (_time.GetUtcNow(), preview);
+        }
+    }
+}
+
 public interface IMediaPreviewService
 {
     Task<MediaPreview?> GetAsync(string url, bool useCookies, string? browserId, CancellationToken cancellationToken = default);
@@ -50,13 +78,11 @@ public sealed class MediaPreviewService : IMediaPreviewService
     private readonly IOptions<YtDlpOptions> _options;
     private readonly ICookieStore _cookies;
     private readonly ILogger<MediaPreviewService> _logger;
-    private readonly TimeProvider _time;
     private readonly SemaphoreSlim _slots = new(3);
-    private readonly Dictionary<(string Url, string? BrowserId), (DateTimeOffset At, MediaPreview Value)> _cache = new();
-    private readonly object _gate = new();
+    private readonly PreviewCache _cache;
 
     public MediaPreviewService(IOptions<YtDlpOptions> options, ICookieStore cookies, ILogger<MediaPreviewService> logger, TimeProvider? timeProvider = null)
-    { _options = options; _cookies = cookies; _logger = logger; _time = timeProvider ?? TimeProvider.System; }
+    { _options = options; _cookies = cookies; _logger = logger; _cache = new PreviewCache(timeProvider); }
 
     public async Task<MediaPreview?> GetAsync(string url, bool useCookies, string? browserId, CancellationToken cancellationToken = default)
     {
@@ -64,10 +90,7 @@ public sealed class MediaPreviewService : IMediaPreviewService
         var yt = CookieStore.IsDomain(uri.IdnHost.TrimEnd('.'), "youtube.com") || uri.IdnHost.Equals("youtu.be", StringComparison.OrdinalIgnoreCase);
         var cookieBrowser = useCookies && yt ? browserId : null;
         var key = (uri.AbsoluteUri, cookieBrowser);
-        lock (_gate)
-        {
-            if (_cache.TryGetValue(key, out var cached) && _time.GetUtcNow() - cached.At < TimeSpan.FromMinutes(10)) return cached.Value;
-        }
+        if (_cache.TryGet(key.Item1, key.cookieBrowser, out var cached)) return cached;
         await _slots.WaitAsync(cancellationToken);
         try
         {
@@ -94,7 +117,7 @@ public sealed class MediaPreviewService : IMediaPreviewService
                 var stdout = ReadBoundedAsync(process.StandardOutput.BaseStream, output, 20 * 1024 * 1024, linked.Token);
                 var stderr = DrainBoundedAsync(process.StandardError, 64 * 1024, linked.Token);
                 var exit = process.WaitForExitAsync(linked.Token);
-                try { await Task.WhenAll(stdout, stderr, exit); }
+                try { await AwaitFaultFirstAsync([stdout, stderr, exit]); }
                 catch
                 {
                     try { process.Kill(true); } catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
@@ -102,20 +125,28 @@ public sealed class MediaPreviewService : IMediaPreviewService
                 }
                 if (process.ExitCode != 0) return null;
                 var result = MediaPreviewParser.Parse(output.ToArray());
-                lock (_gate)
-                {
-                    if (_cache.Count >= 200) _cache.Remove(_cache.Keys.First());
-                    _cache[key] = (_time.GetUtcNow(), result);
-                }
+                _cache.Set(key.Item1, key.cookieBrowser, result);
                 return result;
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or InvalidDataException or JsonException or Win32Exception or InvalidOperationException)
         {
+            if (cancellationToken.IsCancellationRequested) return null;
             _logger.LogWarning("Media preview failed ({FailureType}).", ex.GetType().Name);
             return null;
         }
         finally { _slots.Release(); }
+    }
+
+    private static async Task AwaitFaultFirstAsync(Task[] tasks)
+    {
+        var remaining = tasks.ToList();
+        while (remaining.Count > 0)
+        {
+            var finished = await Task.WhenAny(remaining);
+            await finished;
+            remaining.Remove(finished);
+        }
     }
 
     private static async Task ReadBoundedAsync(Stream source, Stream destination, int limit, CancellationToken token)
@@ -136,8 +167,7 @@ public sealed class MediaPreviewService : IMediaPreviewService
         int count;
         while ((count = await reader.ReadAsync(buffer.AsMemory(), token)) > 0)
         {
-            total += count;
-            if (total > limit) throw new InvalidDataException("Preview diagnostics exceeded limit.");
+            total = Math.Min(limit, total + count);
         }
     }
 }

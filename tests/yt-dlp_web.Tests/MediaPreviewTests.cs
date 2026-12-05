@@ -6,6 +6,33 @@ namespace yt_dlp_web.Tests;
 public class MediaPreviewTests
 {
     [Fact]
+    public void Cache_ExpiresAndSeparatesCookieBrowsersWithinCapacity()
+    {
+        var clock = new MutableTimeProvider();
+        var cache = new PreviewCache(clock, 2);
+        var value = new MediaPreview("title", null, null, null, false, [], null);
+        cache.Set("url", "browser-a", value);
+        Assert.True(cache.TryGet("url", "browser-a", out var hit));
+        Assert.Same(value, hit);
+        Assert.False(cache.TryGet("url", "browser-b", out _));
+        Assert.False(cache.TryGet("url", null, out _));
+        clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.False(cache.TryGet("url", "browser-a", out _));
+        cache.Set("one", null, value);
+        cache.Set("two", null, value);
+        cache.Set("three", null, value);
+        Assert.False(cache.TryGet("one", null, out _));
+        Assert.True(cache.TryGet("three", null, out _));
+    }
+
+    private sealed class MutableTimeProvider : TimeProvider
+    {
+        private DateTimeOffset _now = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => _now;
+        public void Advance(TimeSpan amount) => _now += amount;
+    }
+
+    [Fact]
     public void Parser_UsesValidVideoHeightsAndDropsUnsafeThumbnail()
     {
         const string json = """{"title":"t","channel":"c","duration":123,"thumbnail":"javascript:alert(1)","is_live":true,"formats":[{"vcodec":"avc1","height":720},{"vcodec":"vp9","height":720},{"vcodec":"none","height":1080},{"vcodec":null,"height":2160},{"vcodec":"av1","height":null},{"vcodec":"av1","height":0},{"height":4320}]}""";
