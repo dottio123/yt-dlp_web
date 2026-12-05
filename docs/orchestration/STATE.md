@@ -13,7 +13,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q11.
 
 ## Threads
-- "History round 2: multi-select + zip" S3w:P1gws:G6gsa (W10), OpenCode Nemotron free pool, branch ghostex/f70b02e5, worktree D:/Git/yt-dlp_web-f70b02e5, task docs/orchestration/tasks/drh-237.md. Review the /download-zip endpoint closely (TryResolve, token regex, sync IO).
+- "History round 2: multi-select + zip" S3w:P1gws:G6gsa (W10), OpenCode Nemotron free pool, branch ghostex/history-multi-select-zip (b1ab1df+2318e77), worktree D:/Git/yt-dlp_web-f70b02e5, task docs/orchestration/tasks/drh-237.md. Round 1 reported (205 tests, curl ok, no Playwright). Lead review sent fix round: non-ASCII/quote Content-Disposition, Results.Ok after body, abort handling, header checkbox state, JS interop catch, Playwright.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
