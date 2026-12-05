@@ -597,3 +597,6 @@ h1, h2, h3, h4, h5, h6 {
         transition: none !important;
     }
 }
+.media-preview { display: flex; align-items: center; gap: 1rem; min-height: 112px; padding: .75rem; border: 1px solid var(--border-color); border-radius: .75rem; background: var(--bg-card-secondary); overflow: hidden; }
+.preview-image { width: 176px; aspect-ratio: 16 / 9; height: auto; flex: 0 0 auto; object-fit: cover; border-radius: .5rem; background: var(--bg-input); }
+@media (max-width: 575.98px) { .media-preview { align-items: flex-start; flex-direction: column; } .preview-image { width: 100%; } }
