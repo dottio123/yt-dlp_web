@@ -13,7 +13,7 @@ Updated: 2026-12-05 (Lead #3: DRH-238 merged; DRH-239 polish round 2 on Gemini)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q20 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Visual polish round 2" S3w:P1gws:G9n8l (W14), Antigravity gemini-4-hydrogen, branch ghostex/12ff6e7c, worktree D:/Git/yt-dlp_web-12ff6e7c, task docs/orchestration/tasks/drh-239.md (port 7038). Full professional design pass + 5 user findings. Gemini done: 04861ff + report f39b730 (12 files +1962/-879; 217 tests; Playwright both themes 1280/390). Lead review: handlers/@bind identical to master, JS selectors/localStorage keys untouched, DRH-238 a11y rules kept. Branch pushed (no PR yet) and ON THE TEST SERVER :7023 (detached @ f39b730, NOT master) for user review (Q20). After OK: PR, merge, test server back to master.
+- "Visual polish round 2" S3w:P1gws:G9n8l (W14), Antigravity gemini-4-hydrogen, branch ghostex/12ff6e7c, worktree D:/Git/yt-dlp_web-12ff6e7c, task docs/orchestration/tasks/drh-239.md (port 7038). Full professional design pass + 5 user findings. Gemini done: 04861ff + report f39b730 (12 files +1962/-879; 217 tests; Playwright both themes 1280/390). Lead review: handlers/@bind identical to master, JS selectors/localStorage keys untouched, DRH-238 a11y rules kept. Branch pushed (no PR yet) and ON THE TEST SERVER :7023 (detached @ f39b730, NOT master) for user review. Q20: user "Looks very cleaned up. Nice." (direction approved); bug: collapsed rail footer icons hidden (`.nav-utility-btn > span` matches span.nav-icon) + "one final polish" -> sent to G9n8l. Then: put the branch on :7023 again for a quick look, PR, merge, test server back to master, ask about release.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
@@ -42,6 +42,7 @@ Updated: 2026-12-05 (Lead #3: DRH-238 merged; DRH-239 polish round 2 on Gemini)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-05 Q20: DRH-239 new look approved ("Looks very cleaned up. Nice."); fix collapsed-rail icons + one final polish pass.
 - 2026-12-05 Q19 (answered in chat): DRH-238 not ship-ready. User found 5 issues (Cookies info icon, History card corner bevel, Select all/Delete selected wrap, nav open jump, Bootstrap blue focus on tabs) and wants Gemini to do a full pass, open to drastic changes, professional look -> DRH-239.
 - 2026-12-05 Q18: DRH-238 do all 4 bundles (phone layout + History buttons, readability/focus/motion, page polish, CSS tokens/tidy).
 - 2026-12-05 Q16: DRH-218 design approved as proposed. User: after DRH-218, Codex visual cleanup (DRH-238) before shipping. User OK with two steps: Codex audit list first, user picks, then implement.
