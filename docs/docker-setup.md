@@ -26,6 +26,10 @@ The container is configured via environment variables in `docker-compose.yml` or
 | `MAX_CONCURRENT_DOWNLOADS` | `4` | Maximum number of concurrent yt-dlp download processes. Extra requests queue and wait. Set to `0` for unlimited concurrent downloads. |
 | `DOWNLOAD_TIMEOUT_MINUTES` | `180` | Maximum duration in minutes before an active download process tree is killed. Set to `0` or negative for unlimited. |
 | `DISCONNECT_GRACE_SECONDS` | `30` | Grace period in seconds before an active download is aborted when a browser tab disconnects. Set to `0` to cancel immediately. |
+| `DOWNLOAD_RETENTION_DAYS` | `0` | Delete downloads older than this many days, based on last write time. `0` keeps files forever. |
+| `MAX_DOWNLOADS_SIZE_GB` | `0` | Maximum total downloads folder size in GB. When exceeded, oldest eligible files are deleted; `0` disables the cap. |
+| `MIN_FREE_DISK_MB` | `500` | Minimum free disk space required before a download starts. The container measures the host disk behind `./config`; `0` disables the guard. |
+| `CLEANUP_INTERVAL_MINUTES` | `60` | Minutes between cleanup sweeps; minimum `5`. |
 | `TZ` | `UTC` | Time zone used for application log timestamps and the nightly yt-dlp update schedule (which runs at local midnight). |
 | `YtDlp__ExecutablePath` | *(auto)* | Absolute path to the `yt-dlp` executable. Defaults to `/usr/local/bin/yt-dlp` in the Linux container and `tools/yt-dlp.exe` on Windows. |
 | `YtDlp__DenoPath` | *(empty)* | Full path to the `deno` executable (optional). When set, yt-dlp uses Deno for JavaScript extraction and its directory is prepended to `PATH`. When empty, the container uses Node.js as yt-dlp's JavaScript runtime for YouTube. |

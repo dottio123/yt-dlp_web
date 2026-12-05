@@ -84,6 +84,45 @@ public class DownloadStoreTests : IDisposable
     }
 
     [Fact]
+    public void DeleteRegularFile_RejectsTraversalAndDeletesNothing()
+    {
+        var keepFile = Path.Combine(_tempDir, "keep.mp4");
+        File.WriteAllText(keepFile, "content");
+
+        Assert.False(_store.DeleteRegularFile("../keep.mp4"));
+        Assert.True(File.Exists(keepFile));
+    }
+
+    [Fact]
+    public void DeleteRegularFile_RejectsDirectory()
+    {
+        Directory.CreateDirectory(Path.Combine(_tempDir, "folder"));
+
+        Assert.False(_store.DeleteRegularFile("folder"));
+        Assert.True(Directory.Exists(Path.Combine(_tempDir, "folder")));
+    }
+
+    [Fact]
+    public void DeleteRegularFile_RejectsSymlinkWhereSupported()
+    {
+        var target = Path.Combine(_tempDir, "target.mp4");
+        var link = Path.Combine(_tempDir, "link.mp4");
+        File.WriteAllText(target, "content");
+        try
+        {
+            File.CreateSymbolicLink(link, target);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return;
+        }
+
+        Assert.False(_store.DeleteRegularFile("link.mp4"));
+        Assert.True(File.Exists(target));
+        Assert.True(File.Exists(link));
+    }
+
+    [Fact]
     public void List_ReturnsNewestFirstWithEscapedDownloadUrl()
     {
         var olderFile = Path.Combine(_tempDir, "older.mp4");

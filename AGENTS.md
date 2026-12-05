@@ -94,6 +94,10 @@ docker compose up --build -d        # http://localhost:7022
 - `DisconnectGraceSeconds` (`YtDlp__DisconnectGraceSeconds`): default `30`. Cancels active download if browser tab disconnects for longer than this duration.
 - `CookieIdleHours` (`YtDlp__CookieIdleHours`): default `24`. Cookies are deleted after this many hours idle (minimum `1`).
 - `MaxCookieBrowsers` (`YtDlp__MaxCookieBrowsers`): default `50`. Maximum browsers with stored cookies (minimum `1`); oldest idle entries are evicted.
+- `DownloadRetentionDays` (`YtDlp__DownloadRetentionDays`): default `0` (keep forever). Values above `0` delete downloads older than this many days.
+- `MaxDownloadsSizeGB` (`YtDlp__MaxDownloadsSizeGB`): default `0` (no cap). Values above `0` delete oldest eligible files when total downloads exceed this size.
+- `MinFreeDiskMB` (`YtDlp__MinFreeDiskMB`): default `500`. Downloads fail when free space on the downloads drive is below this threshold; `0` disables the guard.
+- `CleanupIntervalMinutes` (`YtDlp__CleanupIntervalMinutes`): default `60`, minimum `5`. Interval between cleanup sweeps.
 - `ExecutablePath` (`YtDlp__ExecutablePath`): full path to yt-dlp executable. Defaults to `/usr/local/bin/yt-dlp` in container and `tools/yt-dlp.exe` on Windows.
 - `DenoPath` (`YtDlp__DenoPath`): full path to the `deno` executable (optional). Its directory is prepended to PATH for yt-dlp. When empty, yt-dlp is given `--js-runtimes node` (the container ships Node.js for YouTube extraction).
 - Kestrel listens on `http://0.0.0.0:8080` (appsettings + `ASPNETCORE_URLS`). HTTPS/HSTS are expected to be terminated by a reverse proxy.

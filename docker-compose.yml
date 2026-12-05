@@ -17,6 +17,14 @@ services:
       - YtDlp__TimeoutMinutes=${DOWNLOAD_TIMEOUT_MINUTES:-180}
       # Cancel an active download after a browser tab disconnects for longer than this many seconds.
       - YtDlp__DisconnectGraceSeconds=${DISCONNECT_GRACE_SECONDS:-30}
+      # Delete downloads older than this many days; 0 = keep forever.
+      - YtDlp__DownloadRetentionDays=${DOWNLOAD_RETENTION_DAYS:-0}
+      # Cap the downloads folder size in GB; 0 = no cap.
+      - YtDlp__MaxDownloadsSizeGB=${MAX_DOWNLOADS_SIZE_GB:-0}
+      # Minimum free space on the host disk behind ./config, in MB; 0 = disabled.
+      - YtDlp__MinFreeDiskMB=${MIN_FREE_DISK_MB:-500}
+      # Cleanup interval in minutes; minimum 5.
+      - YtDlp__CleanupIntervalMinutes=${CLEANUP_INTERVAL_MINUTES:-60}
     ports:
       # Map host port 7022 to the container's HTTP port (the app is listening on 8080 inside the container)
       - "7022:8080"

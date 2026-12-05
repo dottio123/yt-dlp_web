@@ -73,11 +73,12 @@ public class LoggingServiceTests : IDisposable
     [Fact]
     public void GetDownloadLogs_FiltersAcrossBothFiles()
     {
-        // 400 bytes limit ensures exactly one rotation occurs during this test
-        var service = new LoggingService(_tempDir, maxFileBytes: 400);
+        // 650 bytes limit ensures exactly one rotation occurs during this test
+        var service = new LoggingService(_tempDir, maxFileBytes: 650);
 
         service.LogDownload("first.mp4", "1.1.1.1");
         service.LogError("err 1", "1.1.1.1", relatedType: "Download");
+        service.LogInfo("cleanup complete", relatedType: "Download");
         service.LogUpdate("Update checked", success: true);
 
         // Rotation occurs on or before this append
@@ -93,11 +94,13 @@ public class LoggingServiceTests : IDisposable
 
         var downloadLogs = service.GetDownloadLogs(limit: 50);
 
-        Assert.Equal(4, downloadLogs.Count);
+        Assert.Equal(5, downloadLogs.Count);
         Assert.Equal("Downloaded: first.mp4", downloadLogs[0].Message);
         Assert.Equal("err 1", downloadLogs[1].Message);
-        Assert.Equal("Downloaded: second.mp4", downloadLogs[2].Message);
-        Assert.Equal("err 2", downloadLogs[3].Message);
+        Assert.Equal("cleanup complete", downloadLogs[2].Message);
+        Assert.Equal("Info", downloadLogs[2].Type);
+        Assert.Equal("Downloaded: second.mp4", downloadLogs[3].Message);
+        Assert.Equal("err 2", downloadLogs[4].Message);
 
         for (int i = 1; i < downloadLogs.Count; i++)
         {
