@@ -13,11 +13,13 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q16 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
+- "Link preview before download" S3w:P1gws:G5xmd (W13), Codex (Ghostex large-work setting picked GPT 6.2 Sol High), branch ghostex/bc02c347, worktree D:/Git/yt-dlp_web-bc02c347, task docs/orchestration/tasks/drh-218.md.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- Waiting on user Q16 (W12): design sign-off for DRH-218 link preview (auto lookup 0.6 s debounce, card under URL, grey out missing qualities + "Best (2160p)", live note, cookies when ticked, 10 min cache, small concurrency cap). Route: Codex gpt-6-luna (touches cookie checkout, not free pool).
+- DRH-218 in build (thread above).
+- Then DRH-238 visual cleanup with Codex (user 2026-12-05: "tighten up the UI/UX before we ship"): audit first, user picks, then implement. No new features. Then release.
 - Then pick next Linear P-DRH-4 backlog items with the user: DRH-218..227 remaining, DRH-237 (History round 2: multi-select delete + zip).
 
 ## Pools note
@@ -39,6 +41,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-05 Q16: DRH-218 design approved as proposed. User: after DRH-218, Codex visual cleanup (DRH-238) before shipping.
 - 2026-12-05 Q15: next = DRH-218 link preview.
 - 2026-12-05 Q11: next = DRH-237 History round 2 (multi-select delete + zip per entry).
 - 2026-12-05 Q9: DRH-223 History grouping uses expandable rows (table row per download, chevron shows files). Q8: round 1 first (group, clean titles, search/sort/filter, disk use); round 2 = multi-select delete + zip.
@@ -53,4 +56,4 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Backlog
 - Linear P-DRH-4: https://linear.app/dontrehudson/project/yt-dlp-web-features-and-qol-bb74620fb02b (DRH-217..233).
-  Done: DRH-217, 221, 223, 224, 228-236. Remaining: DRH-218, 219, 220, 222, 225, 226, 227. DRH-237 done.
+  Done: DRH-217, 221, 223, 224, 228-236. Remaining: DRH-218 (in build), DRH-238 (next), 219, 220, 222, 225, 226, 227. DRH-237 done.
