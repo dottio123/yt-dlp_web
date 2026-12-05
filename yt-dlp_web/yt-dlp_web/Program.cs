@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.Http.Features;
+using System.IO.Compression;
 using yt_dlp_web.Components;
 using yt_dlp_web.Services;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -158,6 +160,48 @@ app.MapGet("/download/{fileName}", (string fileName, IDownloadStore store) =>
     {
         return Results.NotFound();
     }
+});
+
+// Download endpoint that streams a zip of every file in a tokened group
+app.MapGet("/download-zip/{token}", (string token, IDownloadStore store, HttpContext ctx) =>
+{
+    if (!DownloadZipHelper.IsValidToken(token))
+        return Results.BadRequest();
+
+    var groups = DownloadGroups.Group(store.List());
+    var group = DownloadZipHelper.FindGroup(groups, token);
+    if (group is null)
+        return Results.NotFound();
+
+    // ZipArchive writes synchronously; Kestrel forbids sync IO by default.
+    // Allow it for this request only.
+    var bodyControl = ctx.Features.Get<IHttpBodyControlFeature>();
+    if (bodyControl is not null)
+        bodyControl.AllowSynchronousIO = true;
+
+    ctx.Response.ContentType = "application/zip";
+    var fileName = DownloadZipHelper.SanitizeFileName(group.Title);
+    if (string.IsNullOrEmpty(fileName))
+        fileName = $"download_{token}";
+    fileName += ".zip";
+    ctx.Response.Headers.Append(
+        "Content-Disposition",
+        $"attachment; filename=\"{fileName}\"");
+
+    using var zip = new ZipArchive(ctx.Response.Body, ZipArchiveMode.Create, leaveOpen: true);
+    foreach (var file in group.Files)
+    {
+        if (ctx.RequestAborted.IsCancellationRequested)
+            break;
+        if (!store.TryResolve(file.Name, out var fullPath) || !File.Exists(fullPath))
+            continue;
+        var entry = zip.CreateEntry(file.Name, CompressionLevel.NoCompression);
+        using var entryStream = entry.Open();
+        using var fileStream = File.OpenRead(fullPath);
+        fileStream.CopyTo(entryStream);
+    }
+
+    return Results.Ok();
 });
 
 // API endpoint to list all downloads
