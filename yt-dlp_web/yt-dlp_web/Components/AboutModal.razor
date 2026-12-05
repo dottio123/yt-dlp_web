@@ -14,7 +14,7 @@
 
 @if (IsOpen)
 {
-    <div class="modal-backdrop-custom" @onclick="HideAbout">
+    <div class="modal-backdrop-custom" @onclick="HideAbout" @onclick:stopPropagation>
         <div class="modal-content-custom p-4 about-modal" @onclick:stopPropagation>
             <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: var(--border-color) !important;">
                 <div class="d-flex align-items-center gap-2">

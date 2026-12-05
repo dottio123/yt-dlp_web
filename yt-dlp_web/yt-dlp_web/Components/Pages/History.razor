@@ -102,7 +102,7 @@ else
                     </button>
                     @if (selectedCount > 0)
                     {
-                        <span class="text-secondary small px-2">·</span>
+                        <span class="text-secondary small px-2 d-none d-sm-inline">·</span>
                     }
                     <input type="text" class="form-control form-control-sm history-search" @bind="@searchTerm" placeholder="Search title or file name" />
                 </div>
@@ -142,10 +142,12 @@ else
                     @foreach (var group in filteredGroups)
                     {
                         <tr class="history-group-row" @onclick="() => ToggleGroup(group)">
-                            <td class="history-col-select" style="width: 36px;">
-                                <input class="form-check-input" type="checkbox"
-                                       checked="@IsSelected(group)" @onchange="() => ToggleSelection(group)" @onclick:stopPropagation
-                                       aria-label="@("Select " + group.Title)" />
+                            <td class="history-col-select" style="width: 40px;" @onclick:stopPropagation>
+                                <label class="history-checkbox-hitbox">
+                                    <input class="form-check-input" type="checkbox"
+                                           checked="@IsSelected(group)" @onchange="() => ToggleSelection(group)"
+                                           aria-label="@("Select " + group.Title)" />
+                                </label>
                             </td>
                             <td class="history-col-main">
                                 <div class="d-flex align-items-center gap-2">
@@ -216,7 +218,7 @@ else
                         @if (groupExpanded[group])
                         {
                             <tr>
-                                <td colspan="5">
+                                <td colspan="6">
                                     <div class="history-files-list p-2 border-top" style="border-color: var(--border-color) !important; background-color: var(--bg-card-secondary);">
                                         <table class="modern-table" style="margin: 0;">
                                             <thead>

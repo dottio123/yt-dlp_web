@@ -154,6 +154,9 @@ h1, h2, h3, h4, h5, h6 {
     border: 1px solid transparent;
     border-radius: 10px;
     padding: 0.5rem 1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-weight: 500;
     transition: all 0.2s ease;
 }
@@ -179,7 +182,6 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--text-main);
     border-color: var(--accent-red);
     box-shadow: 0 0 0 3px var(--accent-red-light);
-    outline: none;
 }
 
 .form-control::placeholder {
@@ -369,7 +371,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .media-player-wrapper video {
     width: 100%;
-    max-height: 480px;
+    max-height: min(480px, calc(100dvh - 300px));
     display: block;
     outline: none;
 }
@@ -436,6 +438,15 @@ h1, h2, h3, h4, h5, h6 {
     width: 1rem;
     height: 1rem;
     margin: 0;
+}
+
+.history-checkbox-hitbox {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
 }
 
 /* Outline danger button used for the delete-selected toolbar action */
@@ -590,32 +601,35 @@ h1, h2, h3, h4, h5, h6 {
     }
 }
 
-.nav-item-link:focus-visible,
-.nav-utility-btn:focus-visible,
-.brand-link:focus-visible {
-    outline: 2px solid var(--accent-red);
-    outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
+    *:not(.spinner-border):not(.progress-indeterminate),
+    *:not(.spinner-border):not(.progress-indeterminate)::before,
+    *:not(.spinner-border):not(.progress-indeterminate)::after {
         scroll-behavior: auto !important;
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
-    html .page > .sidebar,
-    .nav-collapse-btn svg {
-        transition: none !important;
-    }
 }
 
 /* Shared keyboard focus */
-:where(button, a, select, input, [tabindex]):focus-visible {
-    outline: 2px solid var(--accent-red);
+button:focus-visible, .btn:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible,
+[tabindex]:focus-visible, .nav-item-link:focus-visible, .nav-utility-btn:focus-visible,
+.brand-link:focus-visible, .form-control:focus-visible, .form-select:focus-visible,
+.form-check-input:focus-visible {
+    outline: 2px solid var(--accent-red) !important;
     outline-offset: 2px;
-    box-shadow: 0 0 0 4px var(--accent-red-light);
+    box-shadow: 0 0 0 4px var(--accent-red-light) !important;
 }
+
+button.btn:focus, a.btn:focus, .nav-item-link:focus, .nav-utility-btn:focus,
+.form-control:focus, .form-select:focus, .form-check-input:focus {
+    outline: 2px solid var(--accent-red) !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--accent-red-light) !important;
+}
+
+.text-muted { color: var(--text-muted) !important; }
 
 /* Download preview */
 .media-preview { display: flex; align-items: center; gap: 1rem; min-height: 112px; padding: .75rem; border: 1px solid var(--border-color); border-radius: .75rem; background: var(--bg-card-secondary); overflow: hidden; }
@@ -627,7 +641,6 @@ h1, h2, h3, h4, h5, h6 {
 .history-search { min-width: 0; }
 .history-expand { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .history-table .history-group-row .history-col-main { min-width: 180px; }
-.history-col-select .form-check-input { width: 1rem; height: 1rem; padding: .65rem; margin: -.65rem; }
 .log-filters { max-width: 100%; overflow-x: auto; }
 .log-filters > button { flex: 0 0 auto; min-height: 40px; }
 .log-timestamp { font-family: ui-monospace, monospace; }
@@ -647,8 +660,8 @@ h1, h2, h3, h4, h5, h6 {
     button, .btn, .nav-utility-btn { min-height: 40px; }
     .media-preview { align-items: flex-start; flex-direction: column; }
     .preview-image { width: 100%; }
-    .toolbar-controls { width: 100%; align-items: stretch !important; }
-    .toolbar-controls > div:first-child { display: grid !important; grid-template-columns: auto 1fr; width: 100%; }
+    .toolbar-controls { width: 100%; align-items: stretch; }
+    .toolbar-controls > div:first-child { display: grid; grid-template-columns: auto 1fr; width: 100%; }
     .toolbar-controls > div:first-child .history-search { grid-column: 1 / -1; width: 100%; }
     .toolbar-controls > div:not(:first-child) { flex: 1; }
     .toolbar-controls select { width: 100%; }

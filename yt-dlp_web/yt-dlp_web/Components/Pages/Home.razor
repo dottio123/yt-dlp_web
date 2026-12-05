@@ -231,12 +231,12 @@
 <!-- Real-Time Progress Component -->
 @if (isBusy)
 {
-        <div class="progress-card mb-4" role="status" aria-live="polite">
+        <div class="progress-card mb-4">
         <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
                 <div class="stage-badge">
                     <div class="stage-badge-dot"></div>
-                    <span>@(currentProgress.StatusMessage)</span>
+                    <span role="status" aria-live="polite">@(currentProgress.StatusMessage)</span>
                 </div>
             </div>
             <div class="d-flex align-items-center gap-2">
@@ -248,7 +248,7 @@
                     }
                     else
                     {
-                        <span class="spinner-border spinner-border-sm text-danger me-1" role="status"></span>
+                        <span class="spinner-border spinner-border-sm text-danger me-1" aria-hidden="true"></span>
                         <span class="small text-muted fw-semibold">Processing...</span>
                     }
                 </div>
