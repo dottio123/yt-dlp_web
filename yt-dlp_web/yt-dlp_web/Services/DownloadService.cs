@@ -40,6 +40,10 @@ public class DownloadResult
 {
     public bool Success { get; set; }
     public string? ErrorMessage { get; set; }
+    public string? ErrorDetails { get; set; }
+    public YtDlpErrorCategory? ErrorCategory { get; set; }
+    public string? FriendlyError { get; set; }
+    public string? ErrorHint { get; set; }
     public bool IsSignInError { get; set; }
     public bool SavedCookiesRejected { get; set; }
     public string? Url { get; set; }
@@ -326,19 +330,24 @@ public class DownloadService : IDownloadService
                 {
                     if (unsupportedLive)
                     {
-                        var liveMsg = "Live streams are not supported";
-                        _logger.LogError(liveMsg, clientIp, "Download");
-                        return new DownloadResult { Success = false, ErrorMessage = liveMsg };
+                        var live = YtDlpErrorClassifier.Classify("no file found");
+                        _logger.LogError(live.Message, clientIp, "Download");
+                        return new DownloadResult { Success = false, ErrorMessage = live.Message, ErrorDetails = $"{stdErr}\n{stdOut}", FriendlyError = live.Message, ErrorCategory = live.Category, ErrorHint = live.Hint };
                     }
 
                     // yt-dlp can include cookie data in diagnostics, so keep retry output private.
                     var error = cookiesPath == null ? $"{stdErr}\n{stdOut}" : signIn
                         ? "YouTube still requires sign-in after trying your cookies."
                         : "yt-dlp failed while using your cookies.";
+                    var classified = cookiesPath == null ? YtDlpErrorClassifier.Classify(error, signIn) : null;
                     _logger.LogError(cookiesPath == null ? $"yt-dlp failed: {stdErr}" : error, clientIp, "Download");
                     return new DownloadResult
                     {
-                        ErrorMessage = error,
+                        ErrorMessage = classified?.Message ?? error,
+                        ErrorDetails = classified is null ? null : error,
+                        ErrorCategory = classified?.Category,
+                        FriendlyError = classified?.Message,
+                        ErrorHint = classified?.Hint,
                         IsSignInError = signIn,
                         SavedCookiesRejected = signIn && cookiesPath != null
                     };
@@ -354,9 +363,9 @@ public class DownloadService : IDownloadService
                 {
                     if (unsupportedLive)
                     {
-                        var liveMsg = "Live streams are not supported";
-                        _logger.LogError(liveMsg, clientIp, "Download");
-                        return new DownloadResult { Success = false, ErrorMessage = liveMsg };
+                        var live = YtDlpErrorClassifier.Classify("no file found");
+                        _logger.LogError(live.Message, clientIp, "Download");
+                        return new DownloadResult { Success = false, ErrorMessage = live.Message, ErrorDetails = $"{stdErr}\n{stdOut}", FriendlyError = live.Message, ErrorCategory = live.Category, ErrorHint = live.Hint };
                     }
 
                     var tokenPattern = $"_{jobToken}.";
@@ -365,7 +374,8 @@ public class DownloadService : IDownloadService
                         .Select(f => Path.GetFileName(f));
                     var msg = $"Could not find downloaded file with job token {jobToken}. Files in folder: {string.Join(" | ", filesInFolder)}";
                     _logger.LogError(msg, clientIp, "Download");
-                    return new DownloadResult { Success = false, ErrorMessage = msg };
+                    var classified = YtDlpErrorClassifier.Classify($"{stdErr}\n{stdOut}", signIn);
+                    return new DownloadResult { Success = false, ErrorMessage = classified.Message, ErrorDetails = msg, ErrorCategory = classified.Category, FriendlyError = classified.Message, ErrorHint = classified.Hint };
                 }
 
                 // Verify file exists (with brief retry)
