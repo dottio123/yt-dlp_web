@@ -23,6 +23,32 @@ public sealed class DownloadCookieTests : IDisposable
     public void RecognizesBotCheckWithCurlyApostrophe() =>
         Assert.True(DownloadService.IsSignInDiagnostic(ErrorPrefix + "Sign in to confirm you’re not a bot."));
 
+    [UnixProcessFact]
+    public async Task UnsupportedWebmThumbnailKeepsExistingMediaAsWarning()
+    {
+        var error = DownloadService.UnsupportedThumbnailEmbeddingError;
+        var (downloads, _, log) = Setup(error, "thumbnail-error");
+
+        var result = await downloads.DownloadAsync(new() { Url = Video, EmbedThumbnail = true });
+
+        Assert.True(result.Success);
+        Assert.Equal("Thumbnail could not be embedded in WebM; file kept", result.Warning);
+        Assert.EndsWith(".webm", result.File);
+        var warning = Assert.Single(log.GetDownloadLogs(), entry => entry.Type == "Warning");
+        Assert.Equal("Download", warning.RelatedType);
+    }
+
+    [UnixProcessFact]
+    public async Task UnsupportedWebmThumbnailWithoutMediaKeepsFailurePath()
+    {
+        var (downloads, _, _) = Setup(DownloadService.UnsupportedThumbnailEmbeddingError, "thumbnail-error-missing");
+
+        var result = await downloads.DownloadAsync(new() { Url = Video, EmbedThumbnail = true });
+
+        Assert.False(result.Success);
+        Assert.Null(result.Warning);
+    }
+
     [UnixProcessTheory]
     [InlineData(ErrorPrefix + BotCheck + ". Use --cookies-from-browser or --cookies.", true)]
     [InlineData(PleaseSignInError, true)]
@@ -304,8 +330,13 @@ public sealed class DownloadCookieTests : IDisposable
             done
             test "$ignore_config" = "yes"
             out="$(printf '%s' "$template" | sed 's/%(title).150B/fixture/g; s/%(ext)s/mp4/g')"
+            case "$(cat "$root/mode")" in thumbnail-error*) out="${out%.mp4}.webm" ;; esac
             if [ -z "$cookies" ]; then
               printf 'anonymous|%s\n' "$out" >> "$root/trace"
+              case "$(cat "$root/mode")" in
+                thumbnail-error) touch "$out"; cat "$root/error" >&2; exit 1 ;;
+                thumbnail-error-missing) touch "$out.part"; cat "$root/error" >&2; exit 1 ;;
+              esac
               touch "$out.part"
               if [ "$(cat "$root/mode")" = "stdout" ]; then
                 cat "$root/error"

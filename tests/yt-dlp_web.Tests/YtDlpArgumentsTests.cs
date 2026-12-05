@@ -114,6 +114,14 @@ public class YtDlpArgumentsTests
         Assert.Equal("Quality and format cannot be used together", YtDlpArguments.Validate(new DownloadRequest { Url = "https://example.com", Quality = "720", Format = "best" }, out _));
     }
 
+    [Theory]
+    [InlineData("ERROR: Supported filetypes for thumbnail embedding are: mp3, mkv/mka, ogg/opus/flac, m4a/mp4/m4v/mov", true)]
+    [InlineData("ERROR: Postprocessing: ffmpeg exited with code 1", false)]
+    public void IsUnsupportedThumbnailEmbeddingError_MatchesOnlyThatPostprocessingError(string output, bool expected)
+    {
+        Assert.Equal(expected, DownloadService.IsUnsupportedThumbnailEmbeddingError(output));
+    }
+
     [Fact]
     public void Build_AudioIgnoresQualityAndVideoPrefersMp4()
     {

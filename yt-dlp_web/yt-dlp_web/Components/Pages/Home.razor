@@ -375,6 +375,10 @@
         </div>
 
         <h5 class="fw-bold mb-3 text-truncate" title="@fileName">@fileName</h5>
+        @if (!string.IsNullOrEmpty(resultWarning))
+        {
+            <p class="small text-secondary mb-3" role="status">@resultWarning</p>
+        }
 
         <!-- Embedded Video / Audio Player Preview -->
         <div class="media-player-wrapper mb-3">
@@ -497,6 +501,7 @@
     private string? updateMessage;
     private string? updateError;
     private string? fileName;
+    private string? resultWarning;
     private string? resultUrl;
     private string? resultFullUrl;
     private string? thumbUrl;
@@ -608,6 +613,7 @@
         cookieRetryRequest = null;
         cookieUploadSummary = null;
         fileName = null;
+        resultWarning = null;
         resultUrl = null;
         resultFullUrl = null;
         thumbUrl = null;
@@ -661,6 +667,7 @@
         errorHint = null;
         cookieRetryRequest = null;
         fileName = null;
+        resultWarning = null;
         resultUrl = null;
         resultFullUrl = null;
         thumbUrl = null;
@@ -711,6 +718,7 @@
 
             resultUrl = result.Url;
             fileName = result.File ?? (result.Url != null ? Path.GetFileName(result.Url) : "download");
+            resultWarning = result.Warning;
             resultFullUrl = Nav.ToAbsoluteUri($"download/{Uri.EscapeDataString(fileName ?? "download")}").ToString();
 
             if (!string.IsNullOrEmpty(result.ThumbnailUrl))

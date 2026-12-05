@@ -50,6 +50,7 @@ public class DownloadResult
     public YtDlpErrorCategory? ErrorCategory { get; set; }
     public string? FriendlyError { get; set; }
     public string? ErrorHint { get; set; }
+    public string? Warning { get; set; }
     public bool IsSignInError { get; set; }
     public bool SavedCookiesRejected { get; set; }
     public string? Url { get; set; }
@@ -66,6 +67,12 @@ public interface IDownloadService
 
 public class DownloadService : IDownloadService
 {
+    internal const string UnsupportedThumbnailEmbeddingError = "ERROR: Supported filetypes for thumbnail embedding are: mp3, mkv/mka, ogg/opus/flac, m4a/mp4/m4v/mov";
+
+    internal static bool IsUnsupportedThumbnailEmbeddingError(string output) =>
+        output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Contains(UnsupportedThumbnailEmbeddingError, StringComparer.Ordinal);
+
     internal Action<Process>? TerminateProcessOverride { get; init; }
     private readonly ILoggingService _logger;
     private readonly string _downloadsPath;
@@ -269,6 +276,7 @@ public class DownloadService : IDownloadService
                 var outputLock = new object();
                 bool signIn = false;
                 bool unsupportedLive = false;
+                bool unsupportedThumbnailEmbed = false;
 
                 var pipes = Task.WhenAll(
                     Task.Run(() => ReadOutputAsync(stdout, stdOutBuilder, isError: false)),
@@ -344,6 +352,7 @@ public class DownloadService : IDownloadService
                                 if (cookiesPath == null)
                                     output.AppendLine(line);
                                 unsupportedLive |= line.Contains("does not pass filter", StringComparison.Ordinal);
+                                unsupportedThumbnailEmbed |= req.EmbedThumbnail && IsUnsupportedThumbnailEmbeddingError(line);
                                 signIn |= isError && IsSignInDiagnostic(line);
                                 update = progressParser.Parse(line, DateTime.UtcNow);
                             }
@@ -366,7 +375,21 @@ public class DownloadService : IDownloadService
                     }
                 }
 
-                if (proc.ExitCode != 0)
+                var thumbnailWarning = proc.ExitCode != 0 && req.EmbedThumbnail &&
+                    unsupportedThumbnailEmbed;
+                if (thumbnailWarning)
+                {
+                    var partialOutput = DownloadOutputLocator.Find(_downloadsPath, jobToken).MediaPath;
+                    thumbnailWarning = partialOutput is not null &&
+                        Path.GetExtension(partialOutput).Equals(".webm", StringComparison.OrdinalIgnoreCase) &&
+                        File.Exists(partialOutput);
+                    if (thumbnailWarning)
+                    {
+                        _logger.LogWarning("Thumbnail could not be embedded in WebM; file kept", clientIp, "Download");
+                    }
+                }
+
+                if (proc.ExitCode != 0 && !thumbnailWarning)
                 {
                     if (unsupportedLive)
                     {
@@ -465,7 +488,8 @@ public class DownloadService : IDownloadService
                     File = fileName,
                     ThumbnailUrl = thumbPublicUrl,
                     ThumbnailFile = thumbFileName,
-                    Subtitles = subtitlesList
+                    Subtitles = subtitlesList,
+                    Warning = thumbnailWarning ? "Thumbnail could not be embedded in WebM; file kept" : null
                 };
             }
             finally
