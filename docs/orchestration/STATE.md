@@ -17,6 +17,8 @@ Updated: 2026-12-05
 
 - S3w:P1gws:G6glt "Friendlier error messages" · Codex GPT-6 Luna medium · branch ghostex/71987f0e · DRH-233 · W6
 - S3w:P1gws:G6k0e "Download cleanup and disk guard" · Codex GPT-6 Luna medium · branch ghostex/c5399568 · DRH-224 · W7 · needs review thread (Gemini Hydrogen) before merge
+- S3w:P1gws:G6glt got follow-up: sign-in failures regressed to "Download failed." -> add SignInRequired category; rebase.
+- S3w:P1gws:G09rw "Review cleanup and disk guard" · Antigravity Gemini 4 Hydrogen medium · read-only review of ghostex/c5399568 (143 tests pass) · task drh-224-review.md · W8
 - Both touch DownloadService.cs: merge one, rebase the other if it conflicts.
 
 ## Decisions / notes
