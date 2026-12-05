@@ -84,6 +84,7 @@ docker run --rm -v "${PWD}:/host:ro" mcr.microsoft.com/dotnet/sdk:8.0-alpine sh 
 
 # container (recommended; this is the supported deployment as of v1.2)
 docker compose up --build -d        # http://localhost:7022
+# CI: .github/workflows (build+test on PRs/master; GHCR image on v* tags). Not a required check: if Actions minutes run out, run the Docker test fallback locally before merging.
 ```
 
 ### Settings (`YtDlp` Section / Environment Variables)
