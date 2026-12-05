@@ -9,8 +9,6 @@ A user pastes a media URL, the server shells out to the `yt-dlp` binary, and the
 file is stored on the server for preview, download, and deletion.
 
 - Stack: ASP.NET Core 8 (`net8.0`), Blazor Web App with **Interactive Server** render mode.
-- A `yt-dlp_web.Client` WebAssembly project exists but is effectively unused template code
-  (`Counter.razor`); all real pages render on the server.
 - No database. All state is files under `<ContentRoot>/config/`.
 - No authentication or authorization. Every endpoint and page is anonymous.
 
@@ -130,4 +128,3 @@ docker compose up --build -d        # http://localhost:7022
 
 - No authentication or authorization, by design. The app must be protected by a reverse proxy or kept on a private network.
 - `X-Forwarded-For` can be faked when the app is exposed directly without a trusted reverse proxy.
-- The `yt-dlp_web.Client` WebAssembly project is unused template code.
