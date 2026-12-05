@@ -10,7 +10,11 @@
 6. Reduced-motion handling only disables sidebar transitions; progress, pulse, shimmer, and modal animations still run -> disable nonessential animations/transitions under reduced motion [S] [impact med] [source] `wwwroot/app.css`.
 7. Several pages use inline hard-coded red/white/black colors and repeated arbitrary spacing/style values -> route colors through shared tokens and consolidate repeated rules [M] [impact med] [source] `Components/Pages/Home.razor`, `Components/Pages/History.razor`, `wwwroot/app.css`.
 
-## Rendered pass\n\nInspected Home, History, Logs, and Cookies in dark/light at 1280px and 390px (16 route/theme/viewport combinations). All loaded with HTTP 200; document width matched viewport in all captures. Screenshots were kept in the temp audit directory and removed after inspection. History showed clear toolbar crowding/clipped search at 390px; Logs filter pills exceed the viewport horizontally at 390px. Fixture log JSONL did not match the UI model and rendered the default 0001 timestamp, so log-row visual details are not representative. About/media modals and download progress/result/error states require interaction and were source-reviewed only.\n\n## Download
+## Rendered pass
+
+Inspected Home, History, Logs, and Cookies in dark/light at 1280px and 390px (16 route/theme/viewport combinations). All loaded with HTTP 200; document width matched viewport in all captures. Screenshots were kept in the temp audit directory and removed after inspection. History showed clear toolbar crowding/clipped search at 390px; Logs filter pills exceed the viewport horizontally at 390px. Fixture log JSONL did not match the UI model and rendered the default 0001 timestamp, so log-row visual details are not representative. About/media modals and download progress/result/error states require interaction and were source-reviewed only.
+
+## Download
 
 1. URL input has no `for`/`id` label association -> add stable input id and connect existing label [S] [impact high] [source] `Components/Pages/Home.razor`.
 2. Preview title/channel can overflow beside thumbnail for long text -> add `min-width: 0` and truncation or wrapping to the text column [S] [impact med] [source] `Components/Pages/Home.razor`, `wwwroot/app.css`.
@@ -18,7 +22,9 @@
 4. Options toggle's chevron rotation has inline transition without reduced-motion handling; nested options labels lack consistent `for` links -> centralize motion and associate labels [S] [impact med] [source] `Components/Pages/Home.razor`, `wwwroot/app.css`.
 5. Busy/progress and error feedback rely on color and small muted status text -> improve status hierarchy and ensure live announcements for state changes [M] [impact med] [source] `Components/Pages/Home.razor`.
 
-## History`n`n1. At 390px action/selection toolbar is visibly cramped and search clipped; table remains within document width but only Download and Type columns are visible in the captured viewport -> prioritize the main title/actions on mobile [M] [impact high] [seen] `Components/Pages/History.razor`, `wwwroot/app.css`.
+## History
+
+1. At 390px action/selection toolbar is visibly cramped and search clipped; table remains within document width but only Download and Type columns are visible in the captured viewport -> prioritize the main title/actions on mobile [M] [impact high] [seen] `Components/Pages/History.razor`, `wwwroot/app.css`.
 
 1. Chevron button is keyboard-operable, but row action handlers bubble to the `<tr>` toggle -> stop propagation for play/delete actions [S] [impact med] [source] `Components/Pages/History.razor`.
 2. Icon-only refresh, delete, play, and file actions depend on `title` tooltips -> add accessible names and normalize tap targets to 40px [S] [impact high] [source] `Components/Pages/History.razor`, `wwwroot/app.css`.
@@ -26,7 +32,9 @@
 4. Dense table columns and nested file table require horizontal scrolling on narrow screens -> prioritize title/actions on mobile or use a compact card presentation [M] [impact med] [source] `Components/Pages/History.razor`, `wwwroot/app.css`.
 5. Select checkboxes are reduced to 16px with only a 36px narrow column -> enlarge hit area while preserving the narrow visual column [S] [impact med] [source] `wwwroot/app.css`.
 
-## Logs`n`n1. At 390px filter tabs extend past the viewport (Errors tab clipped) despite no document-level horizontal overflow -> allow horizontal scrolling or wrap tabs [S] [impact med] [seen] `Components/Pages/Logs.razor`, `wwwroot/app.css`.
+## Logs
+
+1. At 390px filter tabs extend past the viewport (Errors tab clipped) despite no document-level horizontal overflow -> allow horizontal scrolling or wrap tabs [S] [impact med] [seen] `Components/Pages/Logs.razor`, `wwwroot/app.css`.
 
 1. Filter controls and log-row metadata use small uppercase/muted text with uneven spacing -> align labels and establish a clearer type/spacing hierarchy [S] [impact med] [source] `Components/Pages/Logs.razor`, `wwwroot/app.css`.
 2. Long log messages/client metadata can widen rows on mobile -> wrap long values and keep actions/filter controls within viewport [S] [impact med] [source] `Components/Pages/Logs.razor`, `wwwroot/app.css`.
@@ -53,4 +61,3 @@
 3. Global reduced-motion block covers only nav transitions, while multiple keyframe effects remain active -> add a shared reduced-motion override for decorative motion [S] [impact med] [source] `wwwroot/app.css`.
 
 Total: 25 items.
-

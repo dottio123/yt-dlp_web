@@ -28,7 +28,7 @@
 <!-- Main Input Card -->
 <div class="modern-card p-4 mb-4">
     <div class="mb-3">
-        <label class="form-label small fw-semibold text-secondary text-uppercase mb-2" style="letter-spacing: 0.05em;">Video or Media URL</label>
+        <label class="form-label small fw-semibold text-secondary text-uppercase mb-2" for="mediaUrl">Video or Media URL</label>
         <div class="input-group">
             <span class="input-group-text" style="background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-muted);">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -36,7 +36,7 @@
                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
                 </svg>
             </span>
-            <input class="form-control" @bind="videoUrl" @bind:event="oninput" @bind:after="UrlChanged" placeholder="https://www.youtube.com/watch?v=..." disabled="@(isBusy || isUpdating)" />
+            <input id="mediaUrl" class="form-control" @bind="videoUrl" @bind:event="oninput" @bind:after="UrlChanged" placeholder="https://www.youtube.com/watch?v=..." disabled="@(isBusy || isUpdating)" />
             @if (!string.IsNullOrEmpty(videoUrl) && !isBusy && !isUpdating)
             {
                 <button class="btn btn-ghost" type="button" @onclick="ClearUrl" title="Clear">
@@ -51,12 +51,12 @@
         {
             <div class="media-preview mt-3" aria-live="polite">
                 @if (previewLoading) { <div class="preview-image placeholder-glow"><span class="placeholder col-12 h-100"></span></div><span class="spinner-border spinner-border-sm mt-2" aria-label="Loading preview"></span> }
-                else if (previewFailed) { <span class="small text-muted">Couldn't load a preview</span> }
+                else if (previewFailed) { <span class="small text-muted">Couldn't load a preview. Check the link, or download anyway.</span> }
                 else if (preview is not null)
                 {
-                    @if (preview.Thumbnail is not null) { <img class="preview-image" src="@preview.Thumbnail" loading="lazy" referrerpolicy="no-referrer" alt="" /> }
-                    <div>
-                        <strong class="d-block">@preview.Title</strong>
+                    @if (preview.Thumbnail is not null) { <img class="preview-image" src="@preview.Thumbnail" loading="lazy" referrerpolicy="no-referrer" alt="@preview.Title" /> }
+                    <div class="preview-copy">
+                        <strong class="preview-title">@preview.Title</strong>
                         <span class="small text-secondary">@preview.Channel@if (preview.Duration is { } seconds) { <text> · @TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? "h\\:mm\\:ss" : "m\\:ss")</text>}</span>
                         @if (preview.IsLive) { <div class="small text-muted">Live streams can't be downloaded yet.</div> }
                     </div>
@@ -231,7 +231,7 @@
 <!-- Real-Time Progress Component -->
 @if (isBusy)
 {
-    <div class="progress-card mb-4">
+        <div class="progress-card mb-4" role="status" aria-live="polite">
         <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
                 <div class="stage-badge">
@@ -339,7 +339,7 @@
 <!-- Inline Error Card -->
 @if (!string.IsNullOrEmpty(error))
 {
-    <div class="modern-card p-4 mb-4" id="download-error" style="border-color: rgba(255, 0, 51, 0.35); background-color: rgba(255, 0, 51, 0.04);">
+    <div class="modern-card download-error-card p-4 mb-4" id="download-error" role="alert">
         <div class="d-flex align-items-start gap-3">
             <div style="background: var(--accent-red); color: white; border-radius: 10px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
