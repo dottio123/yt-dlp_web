@@ -15,9 +15,9 @@ Updated: 2026-12-05
 
 ## Threads
 
-- S3w:P1gws:G6k0e "Download cleanup and disk guard" · Codex GPT-6 Luna medium · branch ghostex/c5399568 · DRH-224 · W7 · needs review thread (Gemini Hydrogen) before merge
-- DRH-224 review done (reports/drh-224-review.md): fix round sent to G6k0e (DriveInfo try/catch, LogInfo, Task.Yield, --no-mtime, tests, compose env + docker-setup.md, rebase on DRH-233).
-- DRH-233 merged (PR #7, 971e689). DRH-224 branch is 1 behind on DownloadService.cs: rebase before its PR. 
+- (none running)
+- DRH-233 merged PR #7 (971e689); DRH-224 merged PR #8 (55da5dd), 168 tests. Test server :7023 rebuilt at 55da5dd, healthy.
+- Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review; G09rw marked done but session stayed open. Prefer Sonnet/Codex Terra for reviews for now.
 
 ## Decisions / notes
 - 2026-12-05: CI must never block work: no required check; if Actions unavailable, run Docker test fallback locally before merge. Ghostex Quick-terminal rebuild of test server silently failed once: verify with docker ps.
