@@ -5,16 +5,14 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Snapshot
-- `master` @ da49fba (PR #14 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ da49fba, healthy.
+- `master` @ 4117e11 (PR #15 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 4117e11, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q9.
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q10.
 
 ## Threads
-- "History grouping and search" S3w:P1gws:G7tnc · OpenCode Nemotron (free pool) · worktree D:/Git/yt-dlp_web-9fef3ef1 branch ghostex/9fef3ef1
-  DRH-223 round 1 (Q8), expandable rows (Q9). Task tasks/drh-223.md. Round 2 later: multi-select delete + zip per entry.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
@@ -28,6 +26,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review; prefer Claude Sonnet / Codex Terra for reviews for now.
 
 ## Done this session (2026-12-04/05)
+- PR #15 DRH-223 History round 1 (4117e11), OpenCode Nemotron free pool, 198 tests. Mobile: table scrolls inside box (not stacked). Round 2 -> DRH-237. Visual check asked (Q10).
 - PR #14 DRH-235 scroll to result/error on finish (da49fba), OpenCode Nemotron free pool, 189 tests, Playwright viewport check.
 - PR #13 DRH-221 follow-up (556a659), Codex Luna: --write-auto-subs for EmbedSubs with en.* only (Lead review: not with "all"),
   MKV cover.jpg attachment present (player limitation), options grouped. 189 tests. Auto-captions embed unverified (429).
