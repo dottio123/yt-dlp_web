@@ -2,7 +2,7 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-05 (Lead #3: DRH-238 merged, user visual check pending)
+Updated: 2026-12-05 (Lead #3: DRH-238 merged; DRH-239 polish round 2 on Gemini)
 
 ## Snapshot
 - `master` @ a6054df (PR #18 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ a6054df, healthy.
@@ -13,12 +13,12 @@ Updated: 2026-12-05 (Lead #3: DRH-238 merged, user visual check pending)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q19 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- None running.
+- "Visual polish round 2" S3w:P1gws:G9n8l (W14), Antigravity gemini-4-hydrogen, branch ghostex/12ff6e7c, worktree D:/Git/yt-dlp_web-12ff6e7c, task docs/orchestration/tasks/drh-239.md (port 7038). Full professional design pass + 5 user findings. Plan: Lead review, then put the BRANCH on the test server :7023 for the user's visual review BEFORE merge.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- DRH-238 merged; waiting on user visual check (Q19). Then release: Q6 said no v1.3.0 tag yet, user now wants to ship after cleanup -> ask before tagging/releasing.
+- DRH-239 visual polish round 2 (Gemini full pass, user open to drastic changes; "high-quality professional look"). Then release: ask before tagging v1.3.0.
 - Then pick next Linear P-DRH-4 backlog items with the user: DRH-219, 220, 222, 225, 226, 227.
 
 ## Pools note
@@ -42,6 +42,7 @@ Updated: 2026-12-05 (Lead #3: DRH-238 merged, user visual check pending)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-05 Q19 (answered in chat): DRH-238 not ship-ready. User found 5 issues (Cookies info icon, History card corner bevel, Select all/Delete selected wrap, nav open jump, Bootstrap blue focus on tabs) and wants Gemini to do a full pass, open to drastic changes, professional look -> DRH-239.
 - 2026-12-05 Q18: DRH-238 do all 4 bundles (phone layout + History buttons, readability/focus/motion, page polish, CSS tokens/tidy).
 - 2026-12-05 Q16: DRH-218 design approved as proposed. User: after DRH-218, Codex visual cleanup (DRH-238) before shipping. User OK with two steps: Codex audit list first, user picks, then implement.
 - 2026-12-05 Q15: next = DRH-218 link preview.
@@ -58,4 +59,4 @@ Updated: 2026-12-05 (Lead #3: DRH-238 merged, user visual check pending)
 
 ## Backlog
 - Linear P-DRH-4: https://linear.app/dontrehudson/project/yt-dlp-web-features-and-qol-bb74620fb02b (DRH-217..233).
-  Done: DRH-217, 218, 221, 223, 224, 228-238. Remaining: 219, 220, 222, 225, 226, 227.
+  Done: DRH-217, 218, 221, 223, 224, 228-238. Remaining: DRH-239 (running), 219, 220, 222, 225, 226, 227.
