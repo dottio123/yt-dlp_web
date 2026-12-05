@@ -10,14 +10,14 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q13 (user answered Q11 as "Q12").
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q14 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- Waiting on user Q13 (W10): visual check of History round 2. Then next backlog pick with the user.
+- Waiting on user Q14 (W10): visual check of History round 2. Then next backlog pick with the user.
 - Then pick next Linear P-DRH-4 backlog items with the user: DRH-218..227 remaining, DRH-237 (History round 2: multi-select delete + zip).
 
 ## Pools note
