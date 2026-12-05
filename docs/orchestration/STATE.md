@@ -41,7 +41,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
-- 2026-12-05 Q16: DRH-218 design approved as proposed. User: after DRH-218, Codex visual cleanup (DRH-238) before shipping.
+- 2026-12-05 Q16: DRH-218 design approved as proposed. User: after DRH-218, Codex visual cleanup (DRH-238) before shipping. User OK with two steps: Codex audit list first, user picks, then implement.
 - 2026-12-05 Q15: next = DRH-218 link preview.
 - 2026-12-05 Q11: next = DRH-237 History round 2 (multi-select delete + zip per entry).
 - 2026-12-05 Q9: DRH-223 History grouping uses expandable rows (table row per download, chevron shows files). Q8: round 1 first (group, clean titles, search/sort/filter, disk use); round 2 = multi-select delete + zip.
