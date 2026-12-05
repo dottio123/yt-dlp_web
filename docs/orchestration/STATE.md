@@ -15,7 +15,9 @@ Updated: 2026-12-05
 
 ## Threads
 
-- (none running)
+- S3w:P1gws:G6glt "Friendlier error messages" · Codex GPT-6 Luna medium · branch ghostex/71987f0e · DRH-233 · W6
+- S3w:P1gws:G6k0e "Download cleanup and disk guard" · Codex GPT-6 Luna medium · branch ghostex/c5399568 · DRH-224 · W7 · needs review thread (Gemini Hydrogen) before merge
+- Both touch DownloadService.cs: merge one, rebase the other if it conflicts.
 
 ## Decisions / notes
 - 2026-12-05: CI must never block work: no required check; if Actions unavailable, run Docker test fallback locally before merge. Ghostex Quick-terminal rebuild of test server silently failed once: verify with docker ps.
