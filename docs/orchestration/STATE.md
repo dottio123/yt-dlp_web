@@ -10,14 +10,14 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q15 (next-tag reserves a number; user answered Q11 as "Q12").
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q16 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- Waiting on user Q15 (W11): next backlog pick (recommended DRH-218 preview).
+- Waiting on user Q16 (W12): design sign-off for DRH-218 link preview (auto lookup 0.6 s debounce, card under URL, grey out missing qualities + "Best (2160p)", live note, cookies when ticked, 10 min cache, small concurrency cap). Route: Codex gpt-6-luna (touches cookie checkout, not free pool).
 - Then pick next Linear P-DRH-4 backlog items with the user: DRH-218..227 remaining, DRH-237 (History round 2: multi-select delete + zip).
 
 ## Pools note
@@ -39,6 +39,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-05 Q15: next = DRH-218 link preview.
 - 2026-12-05 Q11: next = DRH-237 History round 2 (multi-select delete + zip per entry).
 - 2026-12-05 Q9: DRH-223 History grouping uses expandable rows (table row per download, chevron shows files). Q8: round 1 first (group, clean titles, search/sort/filter, disk use); round 2 = multi-select delete + zip.
 - 2026-12-05 user: no screenshot requirements in thread tasks; the user does visual reviews on the test server. Screenshots only if truly needed.
