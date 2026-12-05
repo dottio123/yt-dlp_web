@@ -13,6 +13,8 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q3.
 
 ## Threads
+- "Embed fixes and options layout" S3w:P1gws:G05ca · Codex gpt-6-luna medium · worktree D:/Git/yt-dlp_web-9fa80a8f branch ghostex/9fa80a8f
+  User Q2: quality + chapters work; MKV thumbnail not visible, no embedded subs in VLC, regroup options panel. Task tasks/drh-221-followup.md.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
