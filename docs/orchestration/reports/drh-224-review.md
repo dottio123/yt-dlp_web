@@ -1,0 +1,11 @@
+# drh-224 review (ghostex/c5399568 @ 98cdd03)
+Verdict: fix first (1 should-fix, small); otherwise merge. Docker fallback: 143/143 pass.
+Safety checks OK: deletes only via TryResolve + non-dir/non-reparse; List() drops reparse points; token match `_{token}.` covers .part/.fNNN/.temp/.ytdl; Register before first await, Unregister in finally, termination-unconfirmed path defers Unregister to ContinueWith (no leak, no early removal); Local vs Local times; yt-dlp 2026.11.23 defaults `--no-mtime` so finished files get fresh mtime.
+- should: DownloadService.cs:92-93 `new DriveInfo(_downloadsPath).AvailableFreeSpace` unguarded, outside try. Windows UNC path -> ArgumentException; missing/unmounted dir -> DriveNotFoundException/IOException -> every download throws (500 on /api/download, unhandled in Home). Fix: wrap in try/catch, log via `_logger.LogError(..., "Download")`, fail open (skip guard). Limiter not yet taken, so no wedge.
+- should: DownloadCleanupService.cs:93 successful sweep logged via `LogError` -> shows as Error on Logs page. No info-level method exists (`LogDownload` = file name, `LogUpdate` = Update type). Fix: add `LogInfo(string message, string? relatedType)` (Type "Info", RelatedType "Download") + include in Download filter (LoggingService.cs:88), or accept as-is and note.
+- nit: DownloadCleanupService.cs:59 first Sweep runs synchronously inside ExecuteAsync -> blocks host startup on big dirs. Fix: `await Task.Yield();` first.
+- nit: DownloadCleanupSelector:19 cap total counts protected (active/recent) files -> may delete more old files than "needed" while a big job runs. Matches spec; document or leave.
+- nit: YtDlpArguments: no explicit `--no-mtime`; relies on yt-dlp default. If a future/old yt-dlp sets mtime from Last-Modified, fresh downloads bypass the 10-min guard and retention. Fix (follow-up, out of this task's scope): add `--no-mtime`.
+- nit: DownloadCleanupTests.cs:10 one combined case; no case where cap is met early (the `break`), no DeleteRegularFile directory/symlink test. Fix: add both.
+- nit: DownloadCleanupService.cs:89 locked file (Windows, being streamed) logs "Could not clean up" every sweep. Acceptable.
+Settings: defaults 0/0/500/60, min 5 enforced (:62), documented in AGENTS.md + appsettings.json. OK.
