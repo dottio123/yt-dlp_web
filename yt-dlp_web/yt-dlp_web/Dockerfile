@@ -4,16 +4,11 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0-alpine AS build
 WORKDIR /src
 
 # Copy project files first so NuGet restore is cached independently of source changes
-COPY yt-dlp_web/yt-dlp_web.Client/yt-dlp_web.Client.csproj yt-dlp_web/yt-dlp_web.Client/
 COPY yt-dlp_web/yt-dlp_web/yt-dlp_web.csproj yt-dlp_web/yt-dlp_web/
 RUN dotnet restore "yt-dlp_web/yt-dlp_web/yt-dlp_web.csproj"
 
 # Copy remaining source and build
 COPY . .
-
-# Publish the Blazor WASM client
-RUN dotnet publish "yt-dlp_web/yt-dlp_web.Client/yt-dlp_web.Client.csproj" \
-	-c Release -o /app/clientpublish
 
 # Publish the backend (trimming disabled to avoid missing STJ source-gen metadata)
 RUN dotnet publish "yt-dlp_web/yt-dlp_web/yt-dlp_web.csproj" \
@@ -42,9 +37,6 @@ ENV ASPNETCORE_URLS=http://0.0.0.0:8080
 
 # Copy published application output
 COPY --from=build /app/publish .
-
-# Copy Blazor WASM client static assets into wwwroot
-COPY --from=build /app/clientpublish/wwwroot/. /app/wwwroot/
 
 # Copy entrypoint, fix line endings, set permissions — all in one layer
 COPY yt-dlp_web/yt-dlp_web/docker-entrypoint.sh /app/docker-entrypoint.sh

@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
-using yt_dlp_web.Client.Pages;
 using yt_dlp_web.Components;
 using yt_dlp_web.Services;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -12,8 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents()
-    .AddInteractiveWebAssemblyComponents();
+    .AddInteractiveServerComponents();
 
 builder.Services.AddHttpContextAccessor();
 
@@ -80,15 +78,8 @@ app.UseRouting();
 app.UseMiddleware<BrowserCookieMiddleware>();
 
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.UseWebAssemblyDebugging();
-}
-else
-{
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // HSTS is handled by Caddy; skip UseHsts() and UseHttpsRedirection() inside the container.
-}
+app.UseExceptionHandler("/Error", createScopeForErrors: true);
+// HSTS is handled by Caddy; skip UseHsts() and UseHttpsRedirection() inside the container.
 
 // Serve static files normally from wwwroot
 app.UseStaticFiles();
@@ -116,9 +107,7 @@ app.UseStaticFiles(new StaticFileOptions
 app.UseAntiforgery();
 
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode()
-    .AddInteractiveWebAssemblyRenderMode()
-    .AddAdditionalAssemblies(typeof(yt_dlp_web.Client._Imports).Assembly);
+    .AddInteractiveServerRenderMode();
 
 // Minimal API endpoint for /api/download — delegates to IDownloadService
 app.MapPost("/api/download", async (DownloadRequest req, IDownloadService downloadService, IClientInfoService clientInfo, HttpContext ctx) =>
