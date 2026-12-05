@@ -97,12 +97,13 @@ public static partial class YtDlpArguments
             args.Add(req.AudioFormat ?? "mp3");
         }
 
+        var subLangs = req.SubLangs == "all" ? "all" : "en.*";
         if (req.DownloadSubs || req.EmbedSubs)
         {
             args.Add("--write-subs");
             args.Add("--sub-langs");
             // "en" is a regex for yt-dlp, so match regional tracks such as en-US and en-GB too
-            args.Add(req.SubLangs == "all" ? "all" : "en.*");
+            args.Add(subLangs);
         }
 
         if (req.EmbedMetadata) args.Add("--embed-metadata");
@@ -112,6 +113,10 @@ public static partial class YtDlpArguments
             args.Add("--embed-thumbnail");
             args.Add("--convert-thumbnails");
             args.Add("jpg");
+        }
+        if (req.EmbedSubs && subLangs == "en.*")
+        {
+            args.Add("--write-auto-subs");
         }
         if (req.EmbedSubs)
         {
