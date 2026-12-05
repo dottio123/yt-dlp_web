@@ -89,8 +89,8 @@ else
                 <span class="fw-semibold small text-muted">@totalSize used</span>
             </div>
 
-            <div class="toolbar-controls d-flex align-items-center gap-2 flex-wrap">
-                <div class="d-flex align-items-center gap-2">
+            <div class="toolbar-controls d-flex flex-wrap gap-2 align-items-stretch align-items-sm-center">
+                <div class="history-toolbar-primary d-sm-flex align-items-sm-center gap-2">
                     <div class="d-flex align-items-center gap-2">
                         <input @ref="SelectAllRef" class="form-check-input" type="checkbox" id="selectAll"
                                checked="@AllSelected" @onchange="HandleSelectAllChanged" />

@@ -622,13 +622,6 @@ button:focus-visible, .btn:focus-visible, a:focus-visible, select:focus-visible,
     box-shadow: 0 0 0 4px var(--accent-red-light) !important;
 }
 
-button.btn:focus, a.btn:focus, .nav-item-link:focus, .nav-utility-btn:focus,
-.form-control:focus, .form-select:focus, .form-check-input:focus {
-    outline: 2px solid var(--accent-red) !important;
-    outline-offset: 2px;
-    box-shadow: 0 0 0 4px var(--accent-red-light) !important;
-}
-
 .text-muted { color: var(--text-muted) !important; }
 
 /* Download preview */
@@ -660,7 +653,7 @@ button.btn:focus, a.btn:focus, .nav-item-link:focus, .nav-utility-btn:focus,
     button, .btn, .nav-utility-btn { min-height: 40px; }
     .media-preview { align-items: flex-start; flex-direction: column; }
     .preview-image { width: 100%; }
-    .toolbar-controls { width: 100%; align-items: stretch; }
+    .toolbar-controls { width: 100%; }
     .toolbar-controls > div:first-child { display: grid; grid-template-columns: auto 1fr; width: 100%; }
     .toolbar-controls > div:first-child .history-search { grid-column: 1 / -1; width: 100%; }
     .toolbar-controls > div:not(:first-child) { flex: 1; }
