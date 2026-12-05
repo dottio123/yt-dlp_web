@@ -13,7 +13,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q16 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Link preview before download" S3w:P1gws:G5xmd (W13), Codex (Ghostex large-work setting picked GPT 6.2 Sol High), branch ghostex/bc02c347, worktree D:/Git/yt-dlp_web-bc02c347, task docs/orchestration/tasks/drh-218.md. Turn 2 committed 5082d10 (partial). Lead review sent 10 fixes: cookie checkout leak (blocker), per-browser cookie cache key, null height crash, stdout cap, remembered quality overwrite, parser/quality helpers + tests, Playwright via temp npm dir.
+- "Link preview before download" S3w:P1gws:G5xmd (W13), Codex (Ghostex large-work setting picked GPT 6.2 Sol High), branch ghostex/bc02c347, worktree D:/Git/yt-dlp_web-bc02c347, task docs/orchestration/tasks/drh-218.md. Turn 2 committed 5082d10 (partial). Lead review sent 10 fixes: cookie checkout leak (blocker), per-browser cookie cache key, null height crash, stdout cap, remembered quality overwrite, parser/quality helpers + tests, Playwright via temp npm dir. Round 1 fixed in 3bf339a (216 tests). Round 2 sent: no warning on page-cancelled previews, fail-fast reads, stderr discard not throw, PreviewCache + tests, real browser journey (YouTube jNQXAC9IVRw / archive.org).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
