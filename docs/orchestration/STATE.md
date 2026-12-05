@@ -10,10 +10,11 @@ Updated: 2026-12-05 (Lead #3: DRH-218 merged, DRH-238 audit dispatched)
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q17 (next-tag reserves a number; user answered Q11 as "Q12").
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q18 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Visual cleanup audit" S3w:P1gws:G1jqx (W14), Codex (large-work setting: GPT 6.2 Sol High), branch ghostex/e5806bf0, worktree D:/Git/yt-dlp_web-e5806bf0, task docs/orchestration/tasks/drh-238.md. Step 1 audit only -> reports/drh-238-audit.md; then user picks (ask), then send step 2 to the same thread. Turn 1 (22f19fe, 25 items) was source-only, skipped rendered pass; sent back for Playwright both themes 1280/390, [seen]/[source] marks, History row claim corrected.
+- "Visual cleanup audit" S3w:P1gws:G1jqx (W14), Codex (large-work setting: GPT 6.2 Sol High), branch ghostex/e5806bf0, worktree D:/Git/yt-dlp_web-e5806bf0, task docs/orchestration/tasks/drh-238.md. Step 1 audit only -> reports/drh-238-audit.md; then user picks (ask), then send step 2 to the same thread. Turn 1 (22f19fe, 25 items) was source-only, skipped rendered pass; sent back for Playwright both themes 1280/390, [seen]/[source] marks, History row claim corrected. Turn 2 (6077c8e, 27 items, rendered both themes 1280/390). Q18 asks user to pick 4 bundles (phone+History buttons, readability/focus/motion, page polish, behind-the-scenes CSS); then send step 2 to G1jqx. Report file has stray literal 
+ / `n artifacts: tell Codex to fix when implementing.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
