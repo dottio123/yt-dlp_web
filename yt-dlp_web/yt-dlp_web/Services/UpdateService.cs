@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Options;
 
 namespace yt_dlp_web.Services;
@@ -9,8 +10,41 @@ public class UpdateResult
     public bool AlreadyLatest { get; set; }
 }
 
+public sealed record UpdateStatus(string? Version, DateTimeOffset? LastUpdateUtc, string? LastResult, string? LastReason)
+{
+    public string ToDisplayText(DateTimeOffset? now = null) => UpdateStatusFormatter.Format(this, now ?? DateTimeOffset.UtcNow);
+}
+
+public static class UpdateStatusFormatter
+{
+    public static string? ParseVersionOutput(string? output) =>
+        output?.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+
+    public static string Format(UpdateStatus status, DateTimeOffset now)
+    {
+        var text = $"yt-dlp {status.Version ?? "version unavailable"}";
+        if (status.LastUpdateUtc is not { } updatedAt)
+            return $"{text} · not yet updated";
+
+        var age = now - updatedAt;
+        var elapsed = age.TotalMinutes < 1 ? "just now"
+            : age.TotalHours < 1 ? $"{(int)age.TotalMinutes} min ago"
+            : age.TotalDays < 1 ? $"{(int)age.TotalHours} h ago"
+            : $"{(int)age.TotalDays} d ago";
+
+        return status.LastResult switch
+        {
+            "failed" => $"{text} · last update failed{(string.IsNullOrWhiteSpace(status.LastReason) ? "" : $": {status.LastReason}")}",
+            "already up to date" => $"{text} · checked {elapsed}",
+            _ => $"{text} · updated {elapsed}"
+        };
+    }
+}
+
 public interface IUpdateService
 {
+    UpdateStatus Status { get; }
+    event Action? StatusChanged;
     Task<UpdateResult> RunUpdate();
 }
 
@@ -20,6 +54,10 @@ public class UpdateService : BackgroundService, IUpdateService
     private readonly ILogger<UpdateService> _log;
     private readonly YtDlpOptions _options;
     private readonly SemaphoreSlim _runLock = new(1, 1);
+    private UpdateStatus _status = new(null, null, null, null);
+
+    public UpdateStatus Status => Volatile.Read(ref _status);
+    public event Action? StatusChanged;
 
     public UpdateService(ILoggingService logger, ILogger<UpdateService> log, IOptions<YtDlpOptions> options)
     {
@@ -30,21 +68,16 @@ public class UpdateService : BackgroundService, IUpdateService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await RefreshVersionAsync();
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                // Calculate time until next midnight
                 var now = DateTime.Now;
-                var nextMidnight = now.Date.AddDays(1);
-                var delay = nextMidnight - now;
-
-                _log.LogInformation($"Next yt-dlp update scheduled in {delay.TotalHours:F1} hours");
-
-                // Wait until midnight
+                var delay = now.Date.AddDays(1) - now;
+                _log.LogInformation("Next yt-dlp update scheduled in {DelayHours:F1} hours", delay.TotalHours);
                 await Task.Delay(delay, stoppingToken);
-
-                // Run the update
                 await RunUpdate();
             }
             catch (OperationCanceledException)
@@ -53,10 +86,8 @@ public class UpdateService : BackgroundService, IUpdateService
             }
             catch (Exception ex)
             {
-                _logger.LogError($"Unexpected error in update service: {ex.Message}");
+                _logger.LogError($"Unexpected error in update service: {ex.Message}", relatedType: "Update");
                 _log.LogError(ex, "Error in update service");
-
-                // Wait 1 minute before retrying
                 try
                 {
                     await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
@@ -72,123 +103,99 @@ public class UpdateService : BackgroundService, IUpdateService
     public async Task<UpdateResult> RunUpdate()
     {
         if (!await _runLock.WaitAsync(0))
-        {
             return new UpdateResult { Success = false, Message = "An update is already running" };
-        }
 
         try
         {
-            var ytDlpPath = _options.ResolveExecutablePath();
-
-            if (!File.Exists(ytDlpPath))
-            {
-                _logger.LogUpdate($"yt-dlp not found at {ytDlpPath}", false);
-                return new UpdateResult { Success = false, Message = $"yt-dlp not found at {ytDlpPath}" };
-            }
-
-            _log.LogInformation("Starting yt-dlp update...");
-
-            var psi = new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = ytDlpPath,
-                Arguments = "-U",
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true
-            };
-
-            System.Diagnostics.Process? proc;
+            string? reason = null;
             try
             {
-                proc = System.Diagnostics.Process.Start(psi);
-            }
-            catch (System.ComponentModel.Win32Exception ex)
-            {
-                var msg = $"yt-dlp could not be started at {ytDlpPath}: {ex.Message}";
-                _logger.LogUpdate(msg, false);
-                _log.LogWarning(msg);
-                return new UpdateResult { Success = false, Message = msg };
-            }
+                var ytDlpPath = _options.ResolveExecutablePath();
+                if (!File.Exists(ytDlpPath))
+                    return await FinishUpdate(new UpdateResult { Success = false, Message = "yt-dlp executable not found" }, "failed");
 
-            if (proc is null)
-            {
-                _logger.LogUpdate("Failed to start update process", false);
-                return new UpdateResult { Success = false, Message = "Failed to start update process" };
-            }
+                _log.LogInformation("Starting yt-dlp update...");
+                var psi = new ProcessStartInfo { FileName = ytDlpPath, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+                psi.ArgumentList.Add("-U");
 
-            using (proc)
-            {
+                using var proc = Process.Start(psi);
+                if (proc is null)
+                    return await FinishUpdate(new UpdateResult { Success = false, Message = "Failed to start update process" }, "failed");
+
                 var outTask = proc.StandardOutput.ReadToEndAsync();
                 var errTask = proc.StandardError.ReadToEndAsync();
                 await Task.WhenAll(outTask, errTask);
                 await proc.WaitForExitAsync();
-
                 var stdOut = await outTask;
                 var stdErr = await errTask;
+                var output = stdOut + stdErr;
 
-                if (proc.ExitCode == 0)
+                if (proc.ExitCode != 0)
                 {
-                    var output = stdOut + stdErr;
-                    
-                    // Check for "is up to date" message
-                    bool isAlreadyLatest = output.Contains("is up to date", StringComparison.OrdinalIgnoreCase);
-                    
-                    string message;
-                    if (isAlreadyLatest)
-                    {
-                        // Extract version from "yt-dlp is up to date (stable@2026.03.17 from yt-dlp/yt-dlp)"
-                        var versionMatch = System.Text.RegularExpressions.Regex.Match(output, @"up to date\s*\(([^)]+)\)");
-                        var version = versionMatch.Success ? versionMatch.Groups[1].Value : "current version";
-                        message = $"yt-dlp is up to date ({version})";
-                    }
-                    else
-                    {
-                        // Check if it actually updated
-                        if (output.Contains("Updated yt-dlp to", StringComparison.OrdinalIgnoreCase))
-                        {
-                            // Extract version from "Updated yt-dlp to stable@2026.03.17 from yt-dlp/yt-dlp"
-                            var versionMatch = System.Text.RegularExpressions.Regex.Match(output, @"Updated yt-dlp to\s+([^\s]+)");
-                            var version = versionMatch.Success ? versionMatch.Groups[1].Value : "latest";
-                            message = $"yt-dlp updated successfully to {version}";
-                        }
-                        else
-                        {
-                            message = $"yt-dlp update completed at {DateTime.Now:g}";
-                        }
-                    }
+                    reason = $"exit code {proc.ExitCode}";
+                    _log.LogWarning("yt-dlp update failed with {ExitCode}: {Error}", proc.ExitCode, stdErr);
+                    return await FinishUpdate(new UpdateResult { Success = false, Message = reason }, "failed");
+                }
 
-                    _logger.LogUpdate(message, true);
-                    _log.LogInformation("yt-dlp update completed successfully");
-                    
-                    return new UpdateResult 
-                    { 
-                        Success = true, 
-                        Message = message,
-                        AlreadyLatest = isAlreadyLatest
-                    };
-                }
-                else
-                {
-                    var msg = $"Update failed with exit code {proc.ExitCode}. {stdErr}";
-                    _logger.LogUpdate(msg, false);
-                    _log.LogWarning($"yt-dlp update failed: {msg}");
-                    
-                    return new UpdateResult { Success = false, Message = msg };
-                }
+                var alreadyLatest = output.Contains("is up to date", StringComparison.OrdinalIgnoreCase);
+                var updated = output.Contains("Updated yt-dlp to", StringComparison.OrdinalIgnoreCase);
+                var message = alreadyLatest ? "yt-dlp is up to date" : updated ? "yt-dlp updated successfully" : "yt-dlp update completed";
+                var resultName = alreadyLatest ? "already up to date" : "updated";
+                _logger.LogUpdate(message, true);
+                _log.LogInformation("yt-dlp update completed successfully");
+                return await FinishUpdate(new UpdateResult { Success = true, Message = message, AlreadyLatest = alreadyLatest }, resultName);
             }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogUpdate($"Update error: {ex.Message}", false);
-            _log.LogError(ex, "Error running yt-dlp update");
-            
-            return new UpdateResult { Success = false, Message = $"Update error: {ex.Message}" };
+            catch (System.ComponentModel.Win32Exception)
+            {
+                reason = "yt-dlp could not be started";
+                return await FinishUpdate(new UpdateResult { Success = false, Message = reason }, "failed");
+            }
+            catch (Exception ex)
+            {
+                reason = "unexpected update error";
+                _log.LogError(ex, "Error running yt-dlp update");
+                return await FinishUpdate(new UpdateResult { Success = false, Message = reason }, "failed");
+            }
         }
         finally
         {
             _runLock.Release();
         }
     }
-}
 
+    private async Task<UpdateResult> FinishUpdate(UpdateResult result, string? resultName)
+    {
+        await RefreshVersionAsync();
+        var reason = result.Success ? null : result.Message;
+        Volatile.Write(ref _status, new UpdateStatus(_status.Version, DateTimeOffset.UtcNow, resultName, reason));
+        StatusChanged?.Invoke();
+        if (!result.Success)
+            _logger.LogError($"yt-dlp update failed: {reason}", relatedType: "Update");
+        return result;
+    }
+
+    private async Task RefreshVersionAsync()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo { FileName = _options.ResolveExecutablePath(), UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+            psi.ArgumentList.Add("--version");
+            using var proc = Process.Start(psi);
+            if (proc is null)
+                return;
+            var outTask = proc.StandardOutput.ReadToEndAsync();
+            var errTask = proc.StandardError.ReadToEndAsync();
+            await Task.WhenAll(outTask, errTask);
+            await proc.WaitForExitAsync();
+            if (proc.ExitCode == 0)
+            {
+                Volatile.Write(ref _status, _status with { Version = UpdateStatusFormatter.ParseVersionOutput(await outTask) });
+                StatusChanged?.Invoke();
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.LogDebug(ex, "Could not read yt-dlp version");
+        }
+    }
+}

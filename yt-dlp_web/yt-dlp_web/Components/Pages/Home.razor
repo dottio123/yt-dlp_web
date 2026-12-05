@@ -75,6 +75,7 @@
                     <span>Update yt-dlp</span>
                 }
             </button>
+            <span class="small text-muted">@UpdateService.Status.ToDisplayText()</span>
         </div>
 
         <button class="btn btn-ghost d-flex align-items-center gap-2" @onclick="toggleOptions" disabled="@uploadingCookies" type="button">
@@ -510,9 +511,12 @@
 
     protected override void OnInitialized()
     {
+        UpdateService.StatusChanged += UpdateStatusChanged;
         RefreshCookieStatus();
         useCookies = cookieStatus is not null;
     }
+
+    private void UpdateStatusChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void RefreshCookieStatus() =>
         cookieStatus = BrowserSession.BrowserId is { } id ? CookieStore.GetStatus(id) : null;
@@ -566,6 +570,7 @@
 
     public void Dispose()
     {
+        UpdateService.StatusChanged -= UpdateStatusChanged;
         downloadCts?.Cancel();
         downloadCts?.Dispose();
         downloadCts = null;
