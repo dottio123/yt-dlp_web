@@ -66,7 +66,8 @@ public class DownloadZipHelperTests
     [Fact]
     public void SanitizeFileName_KeepsSafeCharacters()
     {
-        Assert.Equal("My_Show", DownloadZipHelper.SanitizeFileName("My Show"));
+        // Spaces are kept (ContentDispositionHeaderValue quotes the header value).
+        Assert.Equal("My Show", DownloadZipHelper.SanitizeFileName("My Show"));
         Assert.Equal("Show.S01E01", DownloadZipHelper.SanitizeFileName("Show.S01E01"));
     }
 
@@ -78,17 +79,12 @@ public class DownloadZipHelperTests
         var input = "Café \"live\" \\ 東京 🎵;";
         var result = DownloadZipHelper.SanitizeFileName(input);
 
-        // Non-ASCII is preserved.
-        Assert.Contains("Café", result);
-        Assert.Contains("東京", result);
-        Assert.Contains("🎵", result);
+        // Non-ASCII is preserved; unsafe ASCII replaced with '_'; spaces kept.
+        Assert.Equal("Café _live_ _ 東京 🎵_", result);
 
-        // No OS-dependent unsafe char survives on any OS.
-        foreach (var c in "<>:\"/\\|?* ;")
+        // No OS-dependent unsafe char survives on any OS (space is now allowed).
+        foreach (var c in "<>:\"/\\|?*;")
             Assert.DoesNotContain(c, result);
-
-        // Unsafe ASCII replaced with '_'.
-        Assert.Contains("__", result);
     }
 
     [Fact]
@@ -104,7 +100,7 @@ public class DownloadZipHelperTests
         Assert.Equal(string.Empty, DownloadZipHelper.SanitizeFileName(string.Empty));
         Assert.Equal(string.Empty, DownloadZipHelper.SanitizeFileName("."));
         Assert.Equal(string.Empty, DownloadZipHelper.SanitizeFileName(".."));
-        // Spaces are now unsafe, so a whitespace-only name becomes underscores (not empty).
-        Assert.Equal("___", DownloadZipHelper.SanitizeFileName("   "));
+        // Spaces are kept but trailing/leading ones are trimmed; whitespace-only -> empty.
+        Assert.Equal(string.Empty, DownloadZipHelper.SanitizeFileName("   "));
     }
 }

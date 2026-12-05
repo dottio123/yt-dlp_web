@@ -11,11 +11,12 @@ public static class DownloadZipHelper
         @"^\d{8}_\d{6}_[0-9a-f]{8}\z",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    // OS-independent unsafe set: Windows forbidden chars <>:"/\|?* plus control chars,
-    // plus space/semicolon/quote that break a quoted header value on any OS.
+    // OS-independent unsafe set: Windows forbidden chars <>:"/\|?* plus control chars.
+    // Space is deliberately NOT here: ContentDispositionHeaderValue quotes the value,
+    // so "My Show" stays "My Show.zip". Tab is already caught by c < 32.
     private static readonly HashSet<char> UnsafeFileNameChars = new()
     {
-        '<', '>', ':', '"', '/', '\\', '|', '?', '*', ';', ' ', '\t'
+        '<', '>', ':', '"', '/', '\\', '|', '?', '*', ';'
     };
 
     public static bool IsValidToken(string? token) =>
