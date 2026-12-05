@@ -13,13 +13,12 @@ Updated: 2026-12-05 (Lead #3: DRH-218 merged, DRH-238 audit dispatched)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q18 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Visual cleanup audit" S3w:P1gws:G1jqx (W14), Codex (large-work setting: GPT 6.2 Sol High), branch ghostex/e5806bf0, worktree D:/Git/yt-dlp_web-e5806bf0, task docs/orchestration/tasks/drh-238.md. Step 1 audit only -> reports/drh-238-audit.md; then user picks (ask), then send step 2 to the same thread. Turn 1 (22f19fe, 25 items) was source-only, skipped rendered pass; sent back for Playwright both themes 1280/390, [seen]/[source] marks, History row claim corrected. Turn 2 (6077c8e, 27 items, rendered both themes 1280/390). Q18 asks user to pick 4 bundles (phone+History buttons, readability/focus/motion, page polish, behind-the-scenes CSS); then send step 2 to G1jqx. Report file has stray literal 
- / `n artifacts: tell Codex to fix when implementing.
+- "Visual cleanup audit" S3w:P1gws:G1jqx (W14), Codex (large-work setting: GPT 6.2 Sol High), branch ghostex/e5806bf0, worktree D:/Git/yt-dlp_web-e5806bf0, task docs/orchestration/tasks/drh-238.md. Step 1 audit only -> reports/drh-238-audit.md; then user picks (ask), then send step 2 to the same thread. Turn 1 (22f19fe, 25 items) was source-only, skipped rendered pass; sent back for Playwright both themes 1280/390, [seen]/[source] marks, History row claim corrected. Turn 2 (6077c8e, 27 items, rendered both themes 1280/390). Q18: user picked all 4 bundles. Step 2 sent (task drh-238-implement.md). Bundles were (phone+History buttons, readability/focus/motion, page polish, behind-the-scenes CSS); fix artifacts in audit report included.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- DRH-238 visual cleanup (user: "tighten up the UI/UX before we ship"): step 1 audit running; user picks; step 2 implement. No new features. Then release.
+- DRH-238 visual cleanup (user: "tighten up the UI/UX before we ship"): step 2 implementing all 4 bundles. No new features. Then release.
 - Then pick next Linear P-DRH-4 backlog items with the user: DRH-219, 220, 222, 225, 226, 227.
 
 ## Pools note
@@ -42,6 +41,7 @@ Updated: 2026-12-05 (Lead #3: DRH-218 merged, DRH-238 audit dispatched)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-05 Q18: DRH-238 do all 4 bundles (phone layout + History buttons, readability/focus/motion, page polish, CSS tokens/tidy).
 - 2026-12-05 Q16: DRH-218 design approved as proposed. User: after DRH-218, Codex visual cleanup (DRH-238) before shipping. User OK with two steps: Codex audit list first, user picks, then implement.
 - 2026-12-05 Q15: next = DRH-218 link preview.
 - 2026-12-05 Q11: next = DRH-237 History round 2 (multi-select delete + zip per entry).
