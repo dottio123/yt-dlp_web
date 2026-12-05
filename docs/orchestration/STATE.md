@@ -2,25 +2,25 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-05 (Lead #3 dispatched both)
+Updated: 2026-12-05 (Lead #3: DRH-218 merged, DRH-238 audit dispatched)
 
 ## Snapshot
-- `master` @ 5337a84 (PR #16 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 5337a84, healthy.
+- `master` @ 9393c72 (PR #17 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 9393c72, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q16 (next-tag reserves a number; user answered Q11 as "Q12").
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q17 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Link preview before download" S3w:P1gws:G5xmd (W13), Codex (Ghostex large-work setting picked GPT 6.2 Sol High), branch ghostex/bc02c347, worktree D:/Git/yt-dlp_web-bc02c347, task docs/orchestration/tasks/drh-218.md. Turn 2 committed 5082d10 (partial). Lead review sent 10 fixes: cookie checkout leak (blocker), per-browser cookie cache key, null height crash, stdout cap, remembered quality overwrite, parser/quality helpers + tests, Playwright via temp npm dir. Round 1 fixed in 3bf339a (216 tests). Round 2 sent: no warning on page-cancelled previews, fail-fast reads, stderr discard not throw, PreviewCache + tests, real browser journey (YouTube jNQXAC9IVRw / archive.org).
+- "Visual cleanup audit" S3w:P1gws:G1jqx (W14), Codex (large-work setting: GPT 6.2 Sol High), branch ghostex/e5806bf0, worktree D:/Git/yt-dlp_web-e5806bf0, task docs/orchestration/tasks/drh-238.md. Step 1 audit only -> reports/drh-238-audit.md; then user picks (ask), then send step 2 to the same thread.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- DRH-218 in build (thread above).
-- Then DRH-238 visual cleanup with Codex (user 2026-12-05: "tighten up the UI/UX before we ship"): audit first, user picks, then implement. No new features. Then release.
-- Then pick next Linear P-DRH-4 backlog items with the user: DRH-218..227 remaining, DRH-237 (History round 2: multi-select delete + zip).
+- W13 waits on Q17: user visual check of DRH-218 preview on test server (quality greying only unit-tested).
+- DRH-238 visual cleanup (user: "tighten up the UI/UX before we ship"): step 1 audit running; user picks; step 2 implement. No new features. Then release.
+- Then pick next Linear P-DRH-4 backlog items with the user: DRH-219, 220, 222, 225, 226, 227.
 
 ## Pools note
 - 2026-12-05 user: new OpenRouter skill/update; OpenRouter free models are available in OpenCode with API access ($10 credit → 1,000/day, 20/min).
@@ -28,6 +28,7 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review; prefer Claude Sonnet / Codex Terra for reviews for now.
 
 ## Done this session (2026-12-04/05)
+- PR #17 DRH-218 link preview (9393c72), Codex Sol High, 3 Lead review rounds (cookie checkout leak blocker, per-browser cookie cache, null-height crash, fail-fast pipes, saved quality kept). 217 tests, Playwright YouTube jNQXAC9IVRw. Quality greying unit-tested only. User check asked (Q17).
 - PR #16 DRH-237 History round 2 (5337a84): multi-select delete + /download-zip/{token}, OpenCode Nemotron free pool, 2 Lead review rounds (non-ASCII Content-Disposition, Results.Ok after body, select-all state, spaces in names). 206 tests, curl + Playwright. User confirmed (Q14).
 - PR #15 DRH-223 History round 1 (4117e11), OpenCode Nemotron free pool, 198 tests. Mobile: table scrolls inside box (not stacked). Round 2 -> DRH-237. User confirmed (Q10).
 - PR #14 DRH-235 scroll to result/error on finish (da49fba), OpenCode Nemotron free pool, 189 tests, Playwright viewport check.
@@ -56,4 +57,4 @@ Updated: 2026-12-05 (Lead #3 dispatched both)
 
 ## Backlog
 - Linear P-DRH-4: https://linear.app/dontrehudson/project/yt-dlp-web-features-and-qol-bb74620fb02b (DRH-217..233).
-  Done: DRH-217, 221, 223, 224, 228-236. Remaining: DRH-218 (in build), DRH-238 (next), 219, 220, 222, 225, 226, 227. DRH-237 done.
+  Done: DRH-217, 218, 221, 223, 224, 228-237. Remaining: DRH-238 (audit running), 219, 220, 222, 225, 226, 227.
