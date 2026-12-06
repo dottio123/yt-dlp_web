@@ -18,7 +18,8 @@ public class DownloadGroupsTests
         var g = groups[0];
         Assert.Equal("Show", g.Title);
         Assert.Equal("20261205_201616_5a3ebf16", g.Token);
-        Assert.Equal(new DateTime(2026, 12, 5, 20, 16, 16), g.Date);
+        Assert.Equal(new DateTime(2026, 12, 5, 20, 16, 16, DateTimeKind.Utc).ToLocalTime(), g.Date);
+        Assert.Equal(DateTimeKind.Local, g.Date.Kind);
         Assert.Equal(1000, g.TotalSize);
         Assert.Equal("Show_20261205_201616_5a3ebf16.mp4", g.MainFile.Name);
         Assert.Single(g.Files);

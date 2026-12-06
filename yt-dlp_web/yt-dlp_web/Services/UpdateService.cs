@@ -122,10 +122,22 @@ public class UpdateService : BackgroundService, IUpdateService
                 if (proc is null)
                     return await FinishUpdate(new UpdateResult { Success = false, Message = "Failed to start update process" }, "failed");
 
-                var outTask = proc.StandardOutput.ReadToEndAsync();
-                var errTask = proc.StandardError.ReadToEndAsync();
-                await Task.WhenAll(outTask, errTask);
-                await proc.WaitForExitAsync();
+                using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+                Task<string> outTask, errTask;
+                try
+                {
+                    outTask = proc.StandardOutput.ReadToEndAsync(timeout.Token);
+                    errTask = proc.StandardError.ReadToEndAsync(timeout.Token);
+                    await Task.WhenAll(outTask, errTask);
+                    await proc.WaitForExitAsync(timeout.Token);
+                }
+                catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+                {
+                    try { proc.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                    using var killTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    try { await proc.WaitForExitAsync(killTimeout.Token); } catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException) { }
+                    return await FinishUpdate(new UpdateResult { Success = false, Message = "yt-dlp update timed out" }, "failed");
+                }
                 var stdOut = await outTask;
                 var stdErr = await errTask;
                 var output = stdOut + stdErr;
@@ -168,7 +180,7 @@ public class UpdateService : BackgroundService, IUpdateService
         await RefreshVersionAsync();
         var reason = result.Success ? null : result.Message;
         Volatile.Write(ref _status, new UpdateStatus(_status.Version, DateTimeOffset.UtcNow, resultName, reason));
-        StatusChanged?.Invoke();
+        NotifyStatusChanged();
         if (!result.Success)
             _logger.LogError($"yt-dlp update failed: {reason}", relatedType: "Update");
         return result;
@@ -183,19 +195,41 @@ public class UpdateService : BackgroundService, IUpdateService
             using var proc = Process.Start(psi);
             if (proc is null)
                 return;
-            var outTask = proc.StandardOutput.ReadToEndAsync();
-            var errTask = proc.StandardError.ReadToEndAsync();
-            await Task.WhenAll(outTask, errTask);
-            await proc.WaitForExitAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            Task<string> outTask;
+            try
+            {
+                outTask = proc.StandardOutput.ReadToEndAsync(timeout.Token);
+                var errTask = proc.StandardError.ReadToEndAsync(timeout.Token);
+                await Task.WhenAll(outTask, errTask);
+                await proc.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                using var killTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                try { await proc.WaitForExitAsync(killTimeout.Token); } catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException) { }
+                return;
+            }
             if (proc.ExitCode == 0)
             {
                 Volatile.Write(ref _status, _status with { Version = UpdateStatusFormatter.ParseVersionOutput(await outTask) });
-                StatusChanged?.Invoke();
+                NotifyStatusChanged();
             }
+        }
+        catch (OperationCanceledException)
+        {
+            // A stuck version command must not hold startup or update completion indefinitely.
         }
         catch (Exception ex)
         {
             _log.LogDebug(ex, "Could not read yt-dlp version");
         }
+    }
+
+    private void NotifyStatusChanged()
+    {
+        foreach (Action subscriber in StatusChanged?.GetInvocationList() ?? [])
+            try { subscriber(); } catch (Exception ex) { _log.LogDebug(ex, "Update status subscriber failed"); }
     }
 }

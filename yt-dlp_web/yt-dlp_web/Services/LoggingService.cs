@@ -29,6 +29,7 @@ public class LoggingService : ILoggingService
     private readonly string _logsPath;
     private readonly long _maxFileBytes;
     private readonly object _lockObj = new();
+    private List<LogEntry>? _cachedLogs;
 
     public LoggingService(string logsPath, long maxFileBytes = 5 * 1024 * 1024)
     {
@@ -41,7 +42,7 @@ public class LoggingService : ILoggingService
     {
         var entry = new LogEntry
         {
-            Timestamp = DateTime.Now,
+            Timestamp = DateTimeOffset.Now.DateTime,
             Type = "Download",
             Message = $"Downloaded: {fileName}",
             ClientIp = clientIp,
@@ -54,7 +55,7 @@ public class LoggingService : ILoggingService
     {
         SaveEntry(new LogEntry
         {
-            Timestamp = DateTime.Now,
+            Timestamp = DateTimeOffset.Now.DateTime,
             Type = "Info",
             Message = message,
             RelatedType = relatedType
@@ -65,7 +66,7 @@ public class LoggingService : ILoggingService
     {
         SaveEntry(new LogEntry
         {
-            Timestamp = DateTime.Now,
+            Timestamp = DateTimeOffset.Now.DateTime,
             Type = "Warning",
             Message = message,
             ClientIp = clientIp,
@@ -77,7 +78,7 @@ public class LoggingService : ILoggingService
     {
         var entry = new LogEntry
         {
-            Timestamp = DateTime.Now,
+            Timestamp = DateTimeOffset.Now.DateTime,
             Type = "Update",
             Message = success ? $"✓ Update successful: {message}" : $"✗ Update failed: {message}"
         };
@@ -88,7 +89,7 @@ public class LoggingService : ILoggingService
     {
         var entry = new LogEntry
         {
-            Timestamp = DateTime.Now,
+            Timestamp = DateTimeOffset.Now.DateTime,
             Type = "Error",
             Message = message,
             ClientIp = clientIp,
@@ -140,16 +141,20 @@ public class LoggingService : ILoggingService
                 if (fileInfo.Length >= _maxFileBytes)
                 {
                     File.Move(current, previous, overwrite: true);
+                    _cachedLogs = null;
                 }
             }
 
             var json = JsonSerializer.Serialize(entry);
             File.AppendAllText(current, json + Environment.NewLine);
+            _cachedLogs?.Add(entry);
         }
     }
 
     private List<LogEntry> ReadLogs()
     {
+        if (_cachedLogs is not null)
+            return _cachedLogs;
         var entries = new List<LogEntry>();
         var previous = Path.Combine(_logsPath, "logs.1.jsonl");
         var current = Path.Combine(_logsPath, "logs.jsonl");
@@ -157,7 +162,7 @@ public class LoggingService : ILoggingService
         ReadLinesInto(previous, entries);
         ReadLinesInto(current, entries);
 
-        return entries;
+        return _cachedLogs = entries;
     }
 
     private static void ReadLinesInto(string filePath, List<LogEntry> entries)

@@ -402,7 +402,7 @@ public sealed class CookieStore : ICookieStore
         try
         {
             using var stream = File.OpenRead(temp);
-            var (data, _) = ReadCookiesAsync(stream, original.Data.UploadedAt, CancellationToken.None).GetAwaiter().GetResult();
+            var (data, _) = ReadCookiesSync(stream, original.Data.UploadedAt);
             if (data == null || data == original.Data)
                 return;
 
@@ -572,10 +572,28 @@ public sealed class CookieStore : ICookieStore
             buffer.Write(chunk, 0, read);
         }
 
+        return ParseCookies(buffer.GetBuffer(), (int)buffer.Length, uploadedAt);
+    }
+
+    private static (CookieData? Data, int Dropped) ReadCookiesSync(Stream stream, DateTimeOffset uploadedAt)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int read;
+        while ((read = stream.Read(chunk, 0, (int)Math.Min(chunk.Length, MaxUploadBytes + 1 - buffer.Length))) > 0)
+        {
+            if (buffer.Length + read > MaxUploadBytes) return (null, 0);
+            buffer.Write(chunk, 0, read);
+        }
+        return ParseCookies(buffer.GetBuffer(), (int)buffer.Length, uploadedAt);
+    }
+
+    private static (CookieData? Data, int Dropped) ParseCookies(byte[] bytes, int length, DateTimeOffset uploadedAt)
+    {
         string text;
         try
         {
-            text = Utf8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length).TrimStart('\uFEFF');
+            text = Utf8.GetString(bytes, 0, length).TrimStart('\uFEFF');
         }
         catch (DecoderFallbackException)
         {

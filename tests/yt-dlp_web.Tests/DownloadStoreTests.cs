@@ -123,6 +123,22 @@ public class DownloadStoreTests : IDisposable
     }
 
     [Fact]
+    public void DeleteAndDeleteAll_RejectReparsePoints()
+    {
+        var target = Path.Combine(Path.GetTempPath(), "yt-dlp_link_target_" + Guid.NewGuid().ToString("N"));
+        var link = Path.Combine(_tempDir, "link.mp4");
+        File.WriteAllText(target, "content");
+        try { File.CreateSymbolicLink(link, target); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { return; }
+
+        Assert.False(_store.Delete("link.mp4"));
+        Assert.Equal(0, _store.DeleteAll());
+        Assert.True(File.Exists(target));
+        Assert.True(File.GetAttributes(link).HasFlag(FileAttributes.ReparsePoint));
+        File.Delete(target);
+    }
+
+    [Fact]
     public void List_ReturnsNewestFirstWithEscapedDownloadUrl()
     {
         var olderFile = Path.Combine(_tempDir, "older.mp4");

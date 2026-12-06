@@ -99,7 +99,7 @@ public class DownloadService : IDownloadService
     {
         var clientIp = req.ClientIp ?? "Unknown";
 
-        var validationError = YtDlpArguments.Validate(req, out var uri);
+        var validationError = YtDlpArguments.Validate(req, out var uri, _options.AllowPrivateNetworkUrls);
         if (validationError != null || uri == null)
         {
             _logger.LogError(validationError ?? "Invalid request", clientIp, "Download");
@@ -189,7 +189,7 @@ public class DownloadService : IDownloadService
             try
             {
                 var result = await RunAttemptAsync(uri, jobToken, checkout, attemptCts?.Token ?? linkedCts.Token).ConfigureAwait(false);
-                if (checkout != null && !result.Success)
+                if (!result.Success)
                     DeleteJobFiles(jobToken);
                 return result;
             }
@@ -260,7 +260,7 @@ public class DownloadService : IDownloadService
             {
                 var msg = $"yt-dlp could not be started at {ytDlpPath}: {ex.Message}";
                 _logger.LogError(msg, clientIp, "Download");
-                return new DownloadResult { Success = false, ErrorMessage = msg };
+                return new DownloadResult { Success = false, ErrorMessage = "yt-dlp could not be started" };
             }
 
             bool monitorOwnsProcess = false;
@@ -393,7 +393,7 @@ public class DownloadService : IDownloadService
                     {
                         var live = YtDlpErrorClassifier.Classify("no file found");
                         _logger.LogError(live.Message, clientIp, "Download");
-                        return new DownloadResult { Success = false, ErrorMessage = live.Message, ErrorDetails = $"{stdErr}\n{stdOut}", FriendlyError = live.Message, ErrorCategory = live.Category, ErrorHint = live.Hint };
+                        return new DownloadResult { Success = false, ErrorMessage = live.Message, FriendlyError = live.Message, ErrorCategory = live.Category, ErrorHint = live.Hint };
                     }
 
                     // yt-dlp can include cookie data in diagnostics, so keep retry output private.
@@ -404,8 +404,7 @@ public class DownloadService : IDownloadService
                     _logger.LogError(cookiesPath == null ? $"yt-dlp failed: {stdErr}" : error, clientIp, "Download");
                     return new DownloadResult
                     {
-                        ErrorMessage = classified?.Message ?? error,
-                        ErrorDetails = classified is null ? null : error,
+                        ErrorMessage = classified?.Message ?? "yt-dlp failed to download this media",
                         ErrorCategory = classified?.Category,
                         FriendlyError = classified?.Message,
                         ErrorHint = classified?.Hint,
@@ -443,7 +442,7 @@ public class DownloadService : IDownloadService
                     {
                         var live = YtDlpErrorClassifier.Classify("no file found");
                         _logger.LogError(live.Message, clientIp, "Download");
-                        return new DownloadResult { Success = false, ErrorMessage = live.Message, ErrorDetails = $"{stdErr}\n{stdOut}", FriendlyError = live.Message, ErrorCategory = live.Category, ErrorHint = live.Hint };
+                        return new DownloadResult { Success = false, ErrorMessage = live.Message, FriendlyError = live.Message, ErrorCategory = live.Category, ErrorHint = live.Hint };
                     }
 
                     var tokenPattern = $"_{jobToken}.";
@@ -453,7 +452,7 @@ public class DownloadService : IDownloadService
                     var msg = $"Could not find downloaded file with job token {jobToken}. Files in folder: {string.Join(" | ", filesInFolder)}";
                     _logger.LogError(msg, clientIp, "Download");
                     var classified = YtDlpErrorClassifier.Classify($"{stdErr}\n{stdOut}", signIn);
-                    return new DownloadResult { Success = false, ErrorMessage = classified.Message, ErrorDetails = msg, ErrorCategory = classified.Category, FriendlyError = classified.Message, ErrorHint = classified.Hint };
+                    return new DownloadResult { Success = false, ErrorMessage = classified.Message, ErrorCategory = classified.Category, FriendlyError = classified.Message, ErrorHint = classified.Hint };
                 }
 
                 // Verify file exists (with brief retry)
@@ -468,7 +467,7 @@ public class DownloadService : IDownloadService
                     var filesInDir = string.Join(" | ", Directory.GetFiles(_downloadsPath).Select(f => Path.GetFileName(f)));
                     var msg = $"File path returned by yt-dlp does not exist: {matchingFile}. Files in downloads folder: {filesInDir}";
                     _logger.LogError(msg, clientIp, "Download");
-                    return new DownloadResult { Success = false, ErrorMessage = msg };
+                    return new DownloadResult { Success = false, ErrorMessage = "The downloaded file could not be found" };
                 }
 
                 var fileName = Path.GetFileName(matchingFile);
