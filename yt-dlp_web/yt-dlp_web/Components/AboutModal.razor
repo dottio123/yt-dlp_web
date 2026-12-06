@@ -1,7 +1,8 @@
 @rendermode InteractiveServer
-@implements IDisposable
+@implements IAsyncDisposable
 @using yt_dlp_web.Services
 @inject IUpdateService UpdateService
+@inject IJSRuntime JS
 
 <button class="nav-utility-btn" type="button" @onclick="ShowAbout" @onclick:stopPropagation title="About & Changelog">
     <span class="nav-icon" aria-hidden="true">
@@ -14,10 +15,10 @@
     <span class="nav-label">About &amp; Changelog</span>
 </button>
 
-@if (IsOpen)
-{
-    <div class="modal-backdrop-custom" @onclick="HideAbout" @onclick:stopPropagation>
-        <div class="modal-content-custom p-4 about-modal" role="dialog" aria-modal="true" aria-labelledby="about-modal-title" @onclick:stopPropagation>
+<dialog @ref="dialogRef" class="modal-dialog-custom about-modal" aria-labelledby="about-modal-title">
+    @if (IsOpen)
+    {
+        <div class="modal-dialog-inner p-4">
             <div class="modal-header-custom">
                 <div class="d-flex align-items-center gap-2">
                     <div class="modal-brand-mark" aria-hidden="true">
@@ -42,7 +43,7 @@
                 </button>
                 <button type="button" class="btn btn-sm log-filter-tab @(activeTab == "changelog" ? "active" : "")" @onclick="@(() => activeTab = "changelog")">
                     <span>Changelog</span>
-                    <span class="badge rounded-pill tabular-nums ms-1" style="background-color: rgba(255,255,255,0.18); color: inherit; font-size: 0.68rem;">v1.4.0</span>
+                    <span class="badge rounded-pill tabular-nums ms-1 about-version-badge">v1.4.0</span>
                 </button>
             </div>
 
@@ -167,16 +168,42 @@
                 <button type="button" class="btn btn-youtube btn-sm" @onclick="HideAbout">Got it</button>
             </div>
         </div>
-    </div>
-}
+    }
+</dialog>
 
 @code {
     private string activeTab = "overview";
     private bool showAboutModal;
+    private bool _wasOpen;
+    private ElementReference dialogRef;
+    private DotNetObjectReference<AboutModal>? _dotNetRef;
 
     protected override void OnInitialized() => UpdateService.StatusChanged += UpdateStatusChanged;
 
     private bool IsOpen => showAboutModal;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsOpen && !_wasOpen)
+        {
+            _wasOpen = true;
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            try
+            {
+                await JS.InvokeVoidAsync("ytDialog.open", dialogRef, _dotNetRef);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+        else if (!IsOpen && _wasOpen)
+        {
+            _wasOpen = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytDialog.close", dialogRef);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+    }
 
     private void ShowAbout()
     {
@@ -188,5 +215,27 @@
 
     private void HideAbout() => showAboutModal = false;
 
-    public void Dispose() => UpdateService.StatusChanged -= UpdateStatusChanged;
+    [JSInvokable]
+    public Task RequestClose()
+    {
+        HideAbout();
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        UpdateService.StatusChanged -= UpdateStatusChanged;
+        if (_wasOpen)
+        {
+            _wasOpen = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytDialog.close", dialogRef);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+        _dotNetRef?.Dispose();
+        _dotNetRef = null;
+    }
 }

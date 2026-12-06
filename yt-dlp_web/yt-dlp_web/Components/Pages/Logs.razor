@@ -150,9 +150,9 @@ else
     {
         var logs = currentFilter switch
         {
-            "download" => Logger.GetDownloadLogs(100),
-            "update" => Logger.GetUpdateLogs(100),
-            "error" => allLogs.Where(l => l.Type == "Error").ToList(),
+            "download" => allLogs.Where(l => l.Type == "Download" || (l.RelatedType == "Download" && l.Type is "Error" or "Info" or "Warning")),
+            "update" => allLogs.Where(l => l.Type == "Update" || (l.Type == "Error" && l.RelatedType == "Update")),
+            "error" => allLogs.Where(l => l.Type == "Error"),
             _ => allLogs
         };
         filteredLogs = logs.OrderByDescending(l => l.Timestamp).ToList();

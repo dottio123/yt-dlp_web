@@ -17,7 +17,7 @@
     </div>
     <div class="page-actions">
         <button type="button" class="btn btn-secondary btn-sm" @onclick="RefreshList" disabled="@isLoading">
-            <svg class="icon-sm @(isLoading ? "spinner-border spinner-border-sm" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="icon-sm @(isLoading ? "icon-spin" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="23 4 23 10 17 10"></polyline>
                 <polyline points="1 20 1 14 7 14"></polyline>
                 <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
@@ -149,7 +149,7 @@ else
                             </td>
                             <td class="history-col-main">
                                 <div class="d-flex align-items-center gap-2">
-                                    <button type="button" class="btn btn-ghost btn-sm history-expand" @onclick="() => ToggleGroup(group)" @onclick:stopPropagation aria-label="@(groupExpanded[group] ? "Collapse " + group.Title : "Expand " + group.Title)" aria-expanded="@(groupExpanded[group] ? "true" : "false")" aria-controls="group-@group.Token" title="@(groupExpanded[group] ? "Collapse" : "Expand")">
+                                    <button type="button" class="btn btn-ghost btn-sm history-expand" @onclick="() => ToggleGroup(group)" @onclick:stopPropagation aria-label="@(groupExpanded[group] ? "Collapse " + group.Title : "Expand " + group.Title)" aria-expanded="@(groupExpanded[group] ? "true" : "false")" aria-controls="@GroupDomId(group)" title="@(groupExpanded[group] ? "Collapse" : "Expand")">
                                         <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <polyline points="6 9 12 15 18 9"></polyline>
                                         </svg>
@@ -228,7 +228,7 @@ else
                                      inert="@(!groupExpanded[group])"
                                      aria-hidden="@(groupExpanded[group] ? "false" : "true")">
                                     <div class="collapsible-reveal-inner">
-                                        <div class="history-files-list" id="group-@group.Token">
+                                        <div class="history-files-list" id="@GroupDomId(group)">
                                             <table class="modern-table">
                                             <thead>
                                                 <tr>
@@ -383,6 +383,11 @@ else
 
     private string GroupKey(DownloadGroup group) => group.Token ?? group.MainFile.Name;
 
+    private string GroupDomId(DownloadGroup group) =>
+        group.Token is not null
+            ? $"group-{group.Token}"
+            : $"group-file-{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(group.MainFile.Name)))[..12].ToLowerInvariant()}";
+
     private bool IsSelected(DownloadGroup group) => selectedGroupKeys.Contains(GroupKey(group));
 
     private void ToggleSelection(DownloadGroup group)
@@ -522,7 +527,7 @@ else
     private async Task DeleteGroup(DownloadGroup group)
     {
         var names = string.Join(", ", group.Files.Select(f => $"\"{f.Name}\""));
-        if (!await JSRuntime.InvokeAsync<bool>("confirm", $"Are you sure you want to delete {group.Files.Count} file(s) in \"{group.Title}\"?\n{names}"))
+        if (!await ConfirmAsync($"Are you sure you want to delete {group.Files.Count} file(s) in \"{group.Title}\"?\n{names}"))
             return;
 
         actionError = null;
@@ -552,7 +557,7 @@ else
         var selected = filteredGroups.Where(g => selectedGroupKeys.Contains(GroupKey(g))).ToList();
         var totalFiles = selected.Sum(g => g.Files.Count);
         var names = string.Join(", ", selected.SelectMany(g => g.Files).Select(f => $"\"{f.Name}\""));
-        if (!await JSRuntime.InvokeAsync<bool>("confirm", $"Delete {selected.Count} downloads ({totalFiles} files)?\n{names}"))
+        if (!await ConfirmAsync($"Delete {selected.Count} downloads ({totalFiles} files)?\n{names}"))
             return;
 
         actionError = null;
@@ -580,7 +585,7 @@ else
 
     private async Task DeleteFile(string fileName)
     {
-        if (!await ConfirmDelete(fileName))
+        if (!await ConfirmAsync($"Are you sure you want to delete {fileName}?"))
             return;
 
         actionError = null;
@@ -601,7 +606,7 @@ else
 
     private async Task DeleteAll()
     {
-        if (!await JSRuntime.InvokeAsync<bool>("confirm", "Are you sure you want to delete all downloaded files?"))
+        if (!await ConfirmAsync("Are you sure you want to delete all downloaded files?"))
             return;
 
         actionError = null;
@@ -616,9 +621,17 @@ else
         }
     }
 
-    private async Task<bool> ConfirmDelete(string fileName)
+    private async Task<bool> ConfirmAsync(string message)
     {
-        return await JSRuntime.InvokeAsync<bool>("confirm", $"Are you sure you want to delete {fileName}?");
+        try
+        {
+            return await JSRuntime.InvokeAsync<bool>("confirm", message);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "JS confirm failed or browser disconnected.");
+            return false;
+        }
     }
 
     private string FormatFileSize(long bytes)

@@ -1,0 +1,162 @@
+@using yt_dlp_web.Services
+
+<div id="download-options-panel" class="collapsible-reveal @(Options.ShowOptions ? "is-open" : "")"
+     inert="@(!Options.ShowOptions)" aria-hidden="@(Options.ShowOptions ? "false" : "true")">
+    <div class="collapsible-reveal-inner">
+        <div class="options-panel">
+            <div class="options-section">
+                <label class="options-section-label" for="quality">Quality</label>
+                <div class="row g-3 align-items-center">
+                    <div class="col-md-6">
+                        <select class="form-select form-select-sm" id="quality" @bind="Options.Quality" @bind:after="HandleQualityChanged" disabled="@Options.ExtractAudio">
+                            <option value="best">@(MaxHeight is { } max ? $"Best ({max}p)" : "Best")</option>
+                            <option value="1080" disabled="@(!PreviewQuality.IsEnabled("1080", MaxHeight))">1080p</option>
+                            <option value="720" disabled="@(!PreviewQuality.IsEnabled("720", MaxHeight))">720p</option>
+                            <option value="480" disabled="@(!PreviewQuality.IsEnabled("480", MaxHeight))">480p</option>
+                            <option value="smallest">Smallest file</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="preferMp4" @bind="Options.PreferMp4" @bind:after="HandleOptionsChanged" disabled="@Options.ExtractAudio" />
+                            <label class="form-check-label" for="preferMp4">Prefer MP4</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="options-section">
+                <span class="options-section-label">Audio</span>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="extractAudio" @bind="Options.ExtractAudio" @bind:after="HandleOptionsChanged" />
+                            <label class="form-check-label" for="extractAudio">Extract Audio Only</label>
+                        </div>
+                        <div class="collapsible-reveal @(Options.ExtractAudio ? "is-open" : "")"
+                             inert="@(!Options.ExtractAudio)" aria-hidden="@(Options.ExtractAudio ? "false" : "true")">
+                            <div class="collapsible-reveal-inner">
+                                <div class="mt-2 ms-4">
+                                    <label class="form-label small text-muted mb-1" for="audioFormatSelect">Audio Format</label>
+                                    <select id="audioFormatSelect" class="form-select form-select-sm" @bind="Options.AudioFormat" @bind:after="HandleOptionsChanged">
+                                        <option value="mp3">MP3</option>
+                                        <option value="m4a">M4A</option>
+                                        <option value="aac">AAC</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="options-section">
+                <span class="options-section-label">Embed in file</span>
+                <div class="row g-2">
+                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedMetadata" @bind="Options.EmbedMetadata" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedMetadata">Metadata</label></div></div>
+                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedChapters" @bind="Options.EmbedChapters" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedChapters">Chapters</label></div></div>
+                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedThumbnail" @bind="Options.EmbedThumbnail" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedThumbnail">Thumbnail</label></div></div>
+                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedSubs" @bind="Options.EmbedSubs" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedSubs">Subtitles</label></div></div>
+                </div>
+            </div>
+
+            <div class="options-section">
+                <span class="options-section-label">Extra files</span>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="Options.DownloadSubs" @bind:after="HandleOptionsChanged" />
+                            <label class="form-check-label" for="downloadSubs">Download Subtitles</label>
+                        </div>
+                        <div class="collapsible-reveal @(Options.DownloadSubs ? "is-open" : "")"
+                             inert="@(!Options.DownloadSubs)" aria-hidden="@(Options.DownloadSubs ? "false" : "true")">
+                            <div class="collapsible-reveal-inner">
+                                <div class="mt-2 ms-4">
+                                    <label class="form-label small text-muted mb-1" for="subLangsSelect">Subtitle Languages</label>
+                                    <select id="subLangsSelect" class="form-select form-select-sm" @bind="Options.SubLangs" @bind:after="HandleOptionsChanged">
+                                        <option value="en">English Only</option>
+                                        <option value="all">All Available</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="includeThumbnail" @bind="Options.IncludeThumbnail" @bind:after="HandleOptionsChanged" />
+                            <label class="form-check-label" for="includeThumbnail">Download Thumbnail Image</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="options-section">
+                <span class="options-section-label">Access</span>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="useCookies"
+                           checked="@UseCookies"
+                           @onchange="HandleUseCookiesChanged"
+                           aria-describedby="use-cookies-description"
+                           disabled="@(BrowserId is null || IsBusy || IsUpdating || UploadingCookies)" />
+                    <label class="form-check-label" for="useCookies">Use cookies</label>
+                </div>
+                <div class="ms-4">
+                    <p id="use-cookies-description" class="small text-secondary mt-1 mb-2">
+                        @(BrowserId is null ? "Cookie upload needs HTTPS." : "Use this browser’s saved cookies for YouTube downloads.")
+                    </p>
+                    @if (UseCookies && BrowserId is not null)
+                    {
+                        @if (CookieStatus is not null)
+                        {
+                            <p class="small text-secondary mb-2 tabular-nums">Saved cookies: @(CookieStatus.Count). Uploaded @(CookieStatus.UploadedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture)).</p>
+                        }
+                        @if (HasCookieRetry)
+                        {
+                            <p class="small fw-medium mb-2" role="status">@(SavedCookiesRejected ? "Your saved cookies didn't work (expired or signed out). Upload fresh ones." : "YouTube needs you to be signed in for this video")</p>
+                        }
+                        @if (CookieStatus is null || HasCookieRetry)
+                        {
+                            <a class="small d-inline-block mb-2" href="cookies#export">How to export cookies</a>
+                            <CookieUpload InputId="download-cookies-file" SubmitLabel="@(HasCookieRetry ? "Try again" : null)"
+                                          AllowExisting="@(CookieStatus is not null)" Disabled="@(IsBusy || IsUpdating)"
+                                          UploadingChanged="UploadingChanged" Submitted="CookiesSubmitted" />
+                        }
+                    }
+                    @if (CookieUploadSummary is not null)
+                    {
+                        <p class="small text-secondary mt-2 mb-0" role="status">@CookieUploadSummary</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DownloadOptionsState Options { get; set; } = default!;
+    [Parameter] public int? MaxHeight { get; set; }
+    [Parameter] public bool UseCookies { get; set; }
+    [Parameter] public EventCallback<bool> UseCookiesChanged { get; set; }
+    [Parameter] public string? BrowserId { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public bool IsUpdating { get; set; }
+    [Parameter] public bool UploadingCookies { get; set; }
+    [Parameter] public CookieStatus? CookieStatus { get; set; }
+    [Parameter] public bool HasCookieRetry { get; set; }
+    [Parameter] public bool SavedCookiesRejected { get; set; }
+    [Parameter] public string? CookieUploadSummary { get; set; }
+    [Parameter] public EventCallback OnOptionsChanged { get; set; }
+    [Parameter] public EventCallback OnQualityChanged { get; set; }
+    [Parameter] public EventCallback<bool> UploadingChanged { get; set; }
+    [Parameter] public EventCallback<string?> CookiesSubmitted { get; set; }
+
+    private Task HandleOptionsChanged() => OnOptionsChanged.InvokeAsync();
+
+    private Task HandleQualityChanged() => OnQualityChanged.InvokeAsync();
+
+    private Task HandleUseCookiesChanged(ChangeEventArgs e)
+    {
+        var value = e.Value is bool b && b;
+        return UseCookiesChanged.InvokeAsync(value);
+    }
+}
