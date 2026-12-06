@@ -11,15 +11,17 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 217 tests in tests/yt-dlp_web.Tests.
 - Releases: v1.3.0 (2026-12-06) https://github.com/dottio123/yt-dlp_web/releases/tag/v1.3.0; image ghcr.io/dottio123/yt-dlp_web:1.3.0 + latest (image.yml run 47662737735 success, first run). Next release: bump csproj <Version> + About badge/changelog card first.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q25 (next-tag reserves a number; user answered Q11 as "Q12").
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q26 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Logs wrap and History width fix" S3w:P1gws:G7ld2 (W17), OpenCode Nemotron 3.5 Super (free pool), branch ghostex/e2bd0090, worktree D:/Git/yt-dlp_web-e2bd0090, task tasks/logs-history-width.md. User report 2026-12-06: Logs details not wrapping on desktop; History table side-scrolls; + fix 3 (follow-up): History actions misalign when a zip button exists -> fixed slots Play|Save|Zip|Delete with invisible placeholders, distinct archive icon for zip.
+- "Logs History layout fixes" S3w:P1gws:G7ld2 (W17), OpenCode Nemotron (free pool), branch ghostex/logs-history-layout-fixes, worktree D:/Git/yt-dlp_web-e2bd0090, task tasks/logs-history-width.md + follow-ups (fix 3 action slots). Commits bd954e6, e6e1c7d. Lead review round 1 sent: BLOCKER title/file cell rules landed inside @media 575.98px; placeholders -> invisible copies of real buttons; Lucide archive icon; IsWidePage case-insensitive.
+- "PWA install and share-to-app" S3w:P1gws:G9cro (W18, DRH-227 In Progress), OpenCode Nemotron (free pool), branch ghostex/b32f1268, worktree D:/Git/yt-dlp_web-b32f1268, task tasks/pwa-1.md, design designs/pwa.md (approved Q25).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- 2026-12-06 Q24: user picked PWA (DRH-227) for the next release (v1.4.0 with W17 layout fixes). W18 Q25 asked: design sign-off (manifest + icons from favicon.svg + apple-touch-icon; GET share_target -> /?url=&text=&title=, Home picks first http(s) link, fills box + preview, user taps Download; no service worker; HTTPS needed).
+- v1.4.0 = W17 layout fixes + PWA (DRH-227). Bump csproj + About card before tagging.
+- W20 Q26: new logo + maybe new name via elephant/goldfish brainstorm (egm-brainstorm skill, D:/Git-other/elephant-goldfish-model/skills/egm-brainstorm/SKILL.md). Step 1 = open questions to user (asked), then readiness gate, then Goldfish lenses -> concepts_brief.md in docs/orchestration/designs/. Then swap PWA icons/name.
 
 ## Pools note
 - 2026-12-05 user: new OpenRouter skill/update; OpenRouter free models are available in OpenCode with API access ($10 credit → 1,000/day, 20/min).
@@ -44,6 +46,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-06 Q25: PWA design approved; make the logo more distinct from YouTube (current = red rounded square + white play triangle) and consider a new name; run an elephant/goldfish brainstorm. User asked to check skill repos for updates: pulled elephant-goldfish-model (+20), ui-ux-pro-max (+14), emilkowalski (+2).
 - 2026-12-06 Q23: tag v1.3.0 (done).
 - 2026-12-06 Q21: collapsibles/cards should slide open (height), not snap. Q22: DRH-239 Ship it.
 - 2026-12-05 Q20: DRH-239 new look approved ("Looks very cleaned up. Nice."); fix collapsed-rail icons + one final polish pass.
