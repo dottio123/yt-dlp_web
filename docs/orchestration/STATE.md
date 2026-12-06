@@ -14,7 +14,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q24 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- None running.
+- "Logs wrap and History width fix" S3w:P1gws:G7ld2 (W17), OpenCode Nemotron 3.5 Super (free pool), branch ghostex/e2bd0090, worktree D:/Git/yt-dlp_web-e2bd0090, task tasks/logs-history-width.md. User report 2026-12-06: Logs details not wrapping on desktop; History table side-scrolls.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
