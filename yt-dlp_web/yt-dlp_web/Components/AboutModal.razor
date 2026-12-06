@@ -42,7 +42,7 @@
                 </button>
                 <button type="button" class="btn btn-sm log-filter-tab @(activeTab == "changelog" ? "active" : "")" @onclick="@(() => activeTab = "changelog")">
                     <span>Changelog</span>
-                    <span class="badge rounded-pill tabular-nums ms-1" style="background-color: rgba(255,255,255,0.18); color: inherit; font-size: 0.68rem;">v1.3.0</span>
+                    <span class="badge rounded-pill tabular-nums ms-1" style="background-color: rgba(255,255,255,0.18); color: inherit; font-size: 0.68rem;">v1.4.0</span>
                 </button>
             </div>
 
@@ -71,11 +71,24 @@
                 {
                     <!-- Changelog Timeline -->
                     <div class="d-flex flex-column gap-3">
+                        <!-- v1.4.0 -->
+                        <div class="modern-card-inner p-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="status-pill status-pill-error tabular-nums">v1.4.0</span>
+                                <small class="text-muted">Latest Release</small>
+                            </div>
+                            <h6 class="fw-semibold mb-2">Install as an App &amp; History Fixes</h6>
+                            <ul class="small text-secondary mb-0 ps-3">
+                                <li><strong>Install as an App:</strong> add it to your phone's home screen or install it from the browser; share a link from another app straight into the download form.</li>
+                                <li><strong>History:</strong> fits laptop screens without side-scrolling; long titles and file names shorten cleanly; dates and sizes stay on one line.</li>
+                                <li><strong>Fixes:</strong> the Choose File button sits flush in its box on the Cookies page, the Cookies warning card is aligned, and browsers load the newest styles right after an update.</li>
+                            </ul>
+                        </div>
+
                         <!-- v1.3.0 -->
                         <div class="modern-card-inner p-3">
                             <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="status-pill status-pill-error tabular-nums">v1.3.0</span>
-                                <small class="text-muted">Latest Release</small>
+                                <span class="status-pill status-pill-neutral tabular-nums">v1.3.0</span>
                             </div>
                             <h6 class="fw-semibold mb-2">Quality Picker, History &amp; New Look</h6>
                             <ul class="small text-secondary mb-0 ps-3">

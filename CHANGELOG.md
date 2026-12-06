@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.4.0 — 2026-12-06
+
+Install as an App and History fixes.
+
+- **Install as an App:** add it to your phone's home screen or install it from the browser; share a link from another app straight into the download form.
+- **History:** fits laptop screens without side-scrolling; long titles and file names shorten cleanly; dates and sizes stay on one line.
+- **Fixes:** the Choose File button sits flush in its box on the Cookies page, the Cookies warning card is aligned, and browsers load the newest styles right after an update.
+
+## v1.3.0 — 2026-12-06
+
+Quality picker and audio format; embed thumbnail/metadata/chapters/subtitles; link preview before downloading; History grouped per item with search, sort, filter, disk use, multi-select delete and zip download; optional cleanup by age or total size plus a free-disk-space guard (`YtDlp__DownloadRetentionDays`, `YtDlp__MaxDownloadsSizeGB`, `YtDlp__MinFreeDiskMB`); friendlier errors and scroll to the result; new look (icon-rail sidebar, System theme, animations, keyboard and screen-reader support).
+
 ## v1.2.1 — 2026-10-05
 
 Security, reliability and subtitle fixes from a full code review.
