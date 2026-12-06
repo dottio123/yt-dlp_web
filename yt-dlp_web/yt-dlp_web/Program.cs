@@ -103,6 +103,7 @@ contentTypeProvider.Mappings[".aac"] = "audio/aac";
 contentTypeProvider.Mappings[".vtt"] = "text/vtt";
 contentTypeProvider.Mappings[".srt"] = "text/plain";
 contentTypeProvider.Mappings[".webp"] = "image/webp";
+contentTypeProvider.Mappings[".webmanifest"] = "application/manifest+json";
 
 // Serve files from the downloads folder under the request path /downloads
 app.UseStaticFiles(new StaticFileOptions
