@@ -589,8 +589,7 @@ a:focus {
 }
 
 .collapsible-reveal.is-open > .collapsible-reveal-inner {
-    overflow: visible;
-    transition: overflow 0s linear var(--dur-reveal);
+    animation: revealClip var(--dur-reveal) linear both;
 }
 
 .arrive-reveal {
@@ -1548,6 +1547,7 @@ a:focus {
         animation: fadeIn var(--dur-fast) linear both !important;
     }
 
+    .collapsible-reveal.is-open > .collapsible-reveal-inner,
     .arrive-reveal-inner {
         animation: none !important;
         overflow: visible !important;
