@@ -9,7 +9,7 @@ services:
       # Time zone for log timestamps and the nightly yt-dlp update, which runs at local midnight.
       - TZ=${TZ:-UTC}
       - ASPNETCORE_ENVIRONMENT=Production
-      - UPDATE_YTDLP=1
+      - UPDATE_YTDLP=${UPDATE_YTDLP:-1}
       - YTDLP_URL=https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp
       # Max yt-dlp downloads running at once; extra requests wait. 0 = no limit.
       - YtDlp__MaxConcurrentDownloads=${MAX_CONCURRENT_DOWNLOADS:-4}
@@ -42,7 +42,3 @@ services:
 networks:
   yt-net:
     driver: bridge
-
-volumes:
-  yt-dlp-web_data:
-    name: yt-dlp-web_data
