@@ -2,10 +2,10 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
+Updated: 2026-12-06 (Lead #3: W20 name/logo shortlist out as Q35/Q36; v1.4.0 waits for the rename)
 
 ## Snapshot
-- `master` @ 753b903 (PR #22 PWA merged, PR #21 layout fixes merged; last tag v1.3.0 @ 47c9617). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master 753b903, healthy.
+- `master` @ 867443f (PR #24 Choose File, PR #23 History fit, PR #22 PWA; last tag v1.3.0 @ 47c9617). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master 867443f, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 217 tests in tests/yt-dlp_web.Tests.
@@ -14,14 +14,15 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q30 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "History fit at laptop widths and CSS versioning" S3w:P1gws:G0q4o (W17 round 4 -> follow-up: date column wrapped to 4 lines at >=1200px, files sub-table size wraps; user on aa0a2b9: "It's better"). Extra unrequested commit db9a3f0 (Cookies warning box align center): user keeps it (Q31: user sent that request to the thread directly). Fix 633314c on test server; waiting on user visual check W17 Q32. Round 4, OpenCode Nemotron (free pool), branch ghostex/10c3699b, worktree D:/Git/yt-dlp_web-10c3699b, task tasks/history-fit-2.md. Why: user Q28 still saw side-scroll; Lead Playwright: fits >=1280 but at 1024 viewport needs ~811px in a 714px box; user browser also had stale app.css (no ?v, no Cache-Control).
+- None running (G0q4o and G4ats resolved).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- W20 Goldfish brainstorm running: 7 Claude general-purpose subagents (BRAINSTORM, lenses from D:/Git-other/elephant-goldfish-model/agents), context docs/orchestration/designs/name-logo-context.md -> write docs/orchestration/designs/name-logo-brief.md (concepts_brief).
-- v1.4.0 = W17 layout fixes + PWA (DRH-227). Bump csproj + About card before tagging.
-- W20 Q26: new logo + maybe new name via elephant/goldfish brainstorm (egm-brainstorm skill, D:/Git-other/elephant-goldfish-model/skills/egm-brainstorm/SKILL.md). Step 1 = open questions to user (asked), then readiness gate, then Goldfish lenses -> concepts_brief.md in docs/orchestration/designs/. Then swap PWA icons/name.
+- W20 waiting on Q35 (names to check) + Q36 (logo directions to draw), Live page designs/name-logo.html. Brief: designs/name-logo-brief.md (7 Goldfish lenses done).
+  After answers: clash + trademark checks (GitHub, GHCR, Docker Hub) -> one final-pick question (EGM handoff gate) -> implementation thread (logo master/16px/maskable + render script, Brand class + BrandMark, strings, drop WEB badge, delete wwwroot/index.html, OG tags, README, pin tests for frozen identifiers).
+  Then ask separately: repo rename (repo setting) and image.yml dual-publish to old+new GHCR paths (workflow change).
+- W21 v1.4.0 waits for the rename (Q33). Contents: W17 layout fixes, Choose File fix, PWA (DRH-227), new identity. Bump csproj <Version> + About badge/changelog card (CHANGELOG.md stale at v1.2.1), tag, image.yml, GitHub release.
 
 ## Pools note
 - 2026-12-05 user: new OpenRouter skill/update; OpenRouter free models are available in OpenCode with API access ($10 credit → 1,000/day, 20/min).
@@ -29,6 +30,9 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review, but after the 2026-12-05 reset it reviewed DRH-238 cleanly and found 2 real blockers. Antigravity has no --read-only mode: start it in the worktree and tell it not to edit.
 
 ## Done this session (2026-12-04/06)
+- PR #24 W23 Choose File button flush in its input (867443f), OpenCode Nemotron free pool, 2 rounds (round 1 margin:0 floated the button inside the padding). Docker build pass. User confirmed (Q34).
+- PR #23 W17 History fit at laptop widths + CSS versioning (d299920), OpenCode Nemotron free pool, round 4 + follow-up. User confirmed (Q32); keeps db9a3f0 (Q31).
+- W20 EGM brainstorm: 7 Goldfish lenses -> designs/name-logo-brief.md + Live page Q35/Q36.
 - PR #22 DRH-227 PWA (753b903), OpenCode Nemotron free pool, 2 Lead review rounds (icons rendered blank: rsvg dropped feDropShadow rect; maskable==regular; url->text fallback). 233 tests, CI pass. Linear Done. Icons to be swapped after W20.
 - PR #21 W17 layout fixes (0aaf3a3), OpenCode Nemotron free pool, 3 Lead review rounds (title-cell CSS inside phone media query; placeholders = invisible copies of real buttons; Lucide archive zip icon; files sub-table file cell widened outer table). History/Logs container 1280px. 217 tests, CI pass. User visual check asked (W17 Q28).
 - v1.3.0 released: PR #20 version bump + changelog (47c9617), OpenCode Nemotron free pool, 217 tests, CI pass; tag v1.3.0, image.yml pushed GHCR 1.3.0 + latest, GitHub release created. Annotation: Node.js 20 actions deprecated (forced to Node 24), not failing.
@@ -48,6 +52,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-06 Q33: hold v1.4.0 until the rename. Q32/Q34: History fit and Choose File look good.
 - 2026-12-06 Q31: keep db9a3f0 Cookies warning box align center (user asked the thread directly).
 - 2026-12-06 W20 answers: logo looks basic/derivative ("early AI quality"); rename the app AND the repo; name can stand alone (no yt-dlp hint); tone open; keep red; no likes/dislikes. Repo rename = repo setting -> ask before doing; GHCR path changes too.
 - 2026-12-06 Q29 (W20): users = me + people I share with, anyone can self-host from the repo; logo must work everywhere; OK that repo rename changes the image path. Q30 = EGM readiness gate.

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ghostex-page" content="v2">
+<title>New name and logo: first shortlist</title>
+<style>
+  .sizes { display: flex; align-items: flex-end; gap: 14px; padding: 12px; border-radius: 12px;
+    background: var(--gx-surface); border: 1px solid var(--gx-line); flex-wrap: wrap; }
+  .sizes figure { margin: 0; display: grid; justify-items: center; gap: 4px; }
+  .sizes figcaption { font-size: 10px; color: var(--gx-muted); font-variant-numeric: tabular-nums; }
+  .sizes svg { display: block; }
+  .rail { display: flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 12px;
+    border-left: 1px solid var(--gx-line); }
+  .rail b { font: 600 15px var(--font-sans); color: var(--gx-fg); }
+  .how { margin: 0; font-size: 13px; line-height: 1.45; color: var(--gx-muted); }
+  .how b { color: var(--gx-fg); font-weight: 600; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="tray" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#d90429"/>
+      <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M32 14 V38"/><path d="M22 28 L32 38 L42 28"/>
+        <path d="M16 36 V46 Q16 50 20 50 H44 Q48 50 48 46 V36"/>
+      </g>
+    </symbol>
+    <symbol id="sluice" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#d90429"/>
+      <g fill="#fff">
+        <rect x="14" y="12" width="8" height="40" rx="1"/><rect x="42" y="12" width="8" height="40" rx="1"/>
+        <rect x="22" y="16" width="20" height="8"/><path d="M24 36 h16 l-8 12 z"/>
+      </g>
+    </symbol>
+    <symbol id="seal" viewBox="0 0 64 64">
+      <rect x="0.5" y="0.5" width="63" height="63" rx="14" fill="#f6f7f9" stroke="#d9dce1"/>
+      <g fill="#d90429">
+        <circle cx="32" cy="32" r="21"/>
+        <circle cx="51" cy="32" r="5.5"/><circle cx="47.37" cy="43.17" r="5.5"/><circle cx="37.87" cy="50.07" r="5.5"/>
+        <circle cx="26.13" cy="50.07" r="5.5"/><circle cx="16.63" cy="43.17" r="5.5"/><circle cx="13" cy="32" r="5.5"/>
+        <circle cx="16.63" cy="20.83" r="5.5"/><circle cx="26.13" cy="13.93" r="5.5"/><circle cx="37.87" cy="13.93" r="5.5"/>
+        <circle cx="47.37" cy="20.83" r="5.5"/>
+        <ellipse cx="49" cy="51" rx="5" ry="3.8" transform="rotate(40 49 51)"/>
+      </g>
+      <circle cx="32" cy="32" r="12.5" fill="none" stroke="#9e0220" stroke-width="3"/>
+      <path d="M26.5 29 L32 34.5 L37.5 29" fill="none" stroke="#9e0220" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="cup" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#d90429"/>
+      <circle cx="32" cy="20" r="8" fill="#fff"/>
+      <path d="M14 30 V42 Q14 52 24 52 H40 Q50 52 50 42 V30" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+<gx-questions submit="Send to the agent">
+  <header>
+    <span class="gx-eyebrow">Name and logo · first review</span>
+    <h1>New name and logo: first shortlist</h1>
+    <p class="gx-lede">Seven reviewers looked at names, logos and what a rename breaks. Pick the names worth a
+      proper clash check and the logo directions worth drawing properly. Full brief:
+      docs/orchestration/designs/name-logo-brief.md.</p>
+    <div class="gx-chips">
+      <span class="gx-chip"><b>8</b> names left after clash checks</span>
+      <span class="gx-chip"><b>4</b> logo directions</span>
+      <span class="gx-chip">"yt-dlp" stays in the description</span>
+    </div>
+  </header>
+
+  <h2>Three things the reviewers pushed back on</h2>
+  <div class="gx-callout" data-tone="warn">
+    <p><b>The clearest logo is the wrong one.</b> An arrow into a tray says "download" best, but it is the same
+      picture as the Download button right under it in the collapsed sidebar, and it is what ad-heavy downloader
+      sites use. A red rounded square also still reads as YouTube, even without the triangle.</p>
+    <p><b>The rename only touches what people see.</b> Some "yt-dlp" names inside the app are keys to stored
+      cookies and settings; renaming them would quietly wipe them, so they stay. The Docker image gets published
+      under both the old and new names for a while, because the old path doesn't redirect. Both the repo rename and
+      that workflow change will come to you for approval first.</p>
+    <p><b>Most good names are taken in this exact niche.</b> Out: Haul, Spool, Snag, Siphon, Stash, Pullbox,
+      anything with Tube, YT or Fetch-ly. The ones below passed a GitHub and web check only, not a trademark search.</p>
+  </div>
+
+  <h2>Names</h2>
+  <div data-question="Q35">
+    <gx-pick value="Sluice" recommended>
+      ##### Sluice
+      A gate that lets the stream through, onto your disk. Short image path (`ghcr.io/dottio123/sluice`).
+      Risk: low; people may misspell it, so the README spells it once.
+    </gx-pick>
+    <gx-pick value="Redwax" recommended>
+      ##### Redwax
+      Records were "on wax", and a wax seal means kept safe. The red is built into the name and pairs with the seal
+      logo. Risk: some record shops use "Red Wax"; GitHub not checked yet.
+    </gx-pick>
+    <gx-pick value="Pluck">
+      ##### Pluck
+      You pluck media off the web. A short verb. Risk: low, only small code libraries use it.
+    </gx-pick>
+    <gx-pick value="Redwing">
+      ##### Redwing
+      Red in the name, with a wing for a logo. Risk: low on GitHub; Red Wing Shoes is a different field. A wing is
+      the hardest logo to draw well.
+    </gx-pick>
+    <gx-pick value="Corral">
+      ##### Corral
+      Rounds up media from 1,800 sites into one pen. Easy to spell. Risk: low as far as checked.
+    </gx-pick>
+    <gx-pick value="Ferry">
+      ##### Ferry
+      Carries media from the web across to your server. Calm tone. Risk: a common word, so it is hard to search for.
+    </gx-pick>
+    <gx-pick value="Jackdaw">
+      ##### Jackdaw
+      A crow that hoards shiny things. Risk: a Kafka library uses it, and a bird is hard to read at 16px.
+    </gx-pick>
+    <gx-pick value="Fetchbox">
+      ##### Fetchbox
+      Fetch it into a box: the easiest to guess for friends. Risk: "Fetch" names are crowded (MediaFetch, Fetchly).
+    </gx-pick>
+  </div>
+  <gx-question tag="Q35" multiple title="Which names should I check properly?">
+    <p>I'll run trademark and Docker Hub checks on the ones you pick, then bring back a final pick. Add your own in
+      the note.</p>
+  </gx-question>
+
+  <h2>Logo directions</h2>
+  <p class="how">Each one at app size, sidebar size and browser-tab size, plus how it sits next to a name in the sidebar.
+    Flat colour only; the final drawing gets a hand-tuned 16px version.</p>
+  <gx-wide><div class="gx-options">
+    <section data-question="Q36" data-choice="seal">
+      <span class="gx-ribbon">Recommended</span>
+      <h3>A. Wax seal</h3>
+      <div class="sizes">
+        <figure><svg width="64" height="64"><use href="#seal"/></svg><figcaption>64</figcaption></figure>
+        <figure><svg width="32" height="32"><use href="#seal"/></svg><figcaption>32</figcaption></figure>
+        <figure><svg width="16" height="16"><use href="#seal"/></svg><figcaption>16</figcaption></figure>
+        <div class="rail"><svg width="28" height="28"><use href="#seal"/></svg><b>Redwax</b></div>
+      </div>
+      <p class="how"><b>Most distinctive.</b> Red is the shape, not the square, so it stops reading as YouTube. At 16px it
+        becomes a red disc with a ring. Best with Redwax, works with any name.</p>
+    </section>
+    <section data-question="Q36" data-choice="sluice">
+      <h3>B. Sluice gate</h3>
+      <div class="sizes">
+        <figure><svg width="64" height="64"><use href="#sluice"/></svg><figcaption>64</figcaption></figure>
+        <figure><svg width="32" height="32"><use href="#sluice"/></svg><figcaption>32</figcaption></figure>
+        <figure><svg width="16" height="16"><use href="#sluice"/></svg><figcaption>16</figcaption></figure>
+        <div class="rail"><svg width="28" height="28"><use href="#sluice"/></svg><b>Sluice</b></div>
+      </div>
+      <p class="how"><b>Fits Sluice.</b> Two posts and a raised gate, with the stream flowing out. Sharp at 16px. The small
+        triangle alone would look like a download icon, so the posts carry it.</p>
+    </section>
+    <section data-question="Q36" data-choice="cup">
+      <h3>C. Captured dot</h3>
+      <div class="sizes">
+        <figure><svg width="64" height="64"><use href="#cup"/></svg><figcaption>64</figcaption></figure>
+        <figure><svg width="32" height="32"><use href="#cup"/></svg><figcaption>32</figcaption></figure>
+        <figure><svg width="16" height="16"><use href="#cup"/></svg><figcaption>16</figcaption></figure>
+        <div class="rail"><svg width="28" height="28"><use href="#cup"/></svg><b>Corral</b></div>
+      </div>
+      <p class="how"><b>Abstract.</b> Something dropping into a cup you keep. No arrow, so it doesn't clash with the
+        Download button, and it survives any name.</p>
+    </section>
+    <section data-question="Q36" data-choice="tray">
+      <h3>D. Arrow into tray</h3>
+      <div class="sizes">
+        <figure><svg width="64" height="64"><use href="#tray"/></svg><figcaption>64</figcaption></figure>
+        <figure><svg width="32" height="32"><use href="#tray"/></svg><figcaption>32</figcaption></figure>
+        <figure><svg width="16" height="16"><use href="#tray"/></svg><figcaption>16</figcaption></figure>
+        <div class="rail"><svg width="28" height="28"><use href="#tray"/></svg><b>Pluck</b></div>
+      </div>
+      <p class="how"><b>Clearest, least distinct.</b> Everyone reads "download", but it repeats the sidebar's Download
+        icon and looks like every downloader site.</p>
+    </section>
+  </div></gx-wide>
+  <gx-question tag="Q36" multiple title="Which logo directions should be drawn properly?">
+    <p>These are quick sketches. Pick one or two to have a designer thread draw properly (with the 16px and phone-icon
+      versions). A mix is welcome in the note, such as the seal shape on a red square.</p>
+    <gx-choice value="seal" recommended>A. Wax seal</gx-choice>
+    <gx-choice value="sluice">B. Sluice gate</gx-choice>
+    <gx-choice value="cup">C. Captured dot</gx-choice>
+    <gx-choice value="tray">D. Arrow into tray</gx-choice>
+  </gx-question>
+</gx-questions>
+</body>
+</html>
