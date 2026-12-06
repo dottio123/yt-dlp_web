@@ -13,12 +13,12 @@ Updated: 2026-12-06 (Lead #3: DRH-238 + DRH-239 merged; next: release question)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q23 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- None running.
+- "Release 1.3.0 version bump" S3w:P1gws:G9scz (W15), OpenCode Nemotron 3.5 Super (free pool), branch ghostex/fc5bc3cb, worktree D:/Git/yt-dlp_web-fc5bc3cb, task tasks/release-1.3.0.md (csproj 1.2.1->1.3.0, About badge + v1.3.0 changelog card). Then PR, merge, tag v1.3.0 (image.yml builds GHCR on v* tags), gh release create.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- Release: asked user (Q23) whether to tag v1.3.0 now (UI/UX tightening done).
+- Release v1.3.0: user said tag it (Q23, 2026-12-06). Version bump thread running; no tags or GitHub releases exist yet (this is the first).
 - Then pick next Linear P-DRH-4 backlog items with the user: DRH-219, 220, 222, 225, 226, 227.
 
 ## Pools note
