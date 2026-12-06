@@ -14,6 +14,7 @@ if [ "${UPDATE_YTDLP:-0}" = "1" ]; then
       exit 1
     fi
     chmod +x "$tmp"
+    "$tmp" --version >/dev/null 2>&1
     mv "$tmp" /usr/local/bin/yt-dlp
     trap - EXIT
     echo "yt-dlp updated"

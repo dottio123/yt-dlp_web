@@ -34,6 +34,7 @@ RUN apk add --no-cache curl ffmpeg nodejs python3 py3-mutagen icu-libs libstdc++
 	&& test -s "$tmp" \
 	&& ! head -c 512 "$tmp" | grep -Eiq '<!doctype html|<html' \
 	&& chmod +x "$tmp" \
+	&& "$tmp" --version >/dev/null 2>&1 \
 	&& mv "$tmp" /usr/local/bin/yt-dlp
 
 # Tell the .NET runtime to use the system ICU instead of the invariant mode

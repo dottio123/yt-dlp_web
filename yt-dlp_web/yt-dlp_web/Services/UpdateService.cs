@@ -134,7 +134,8 @@ public class UpdateService : BackgroundService, IUpdateService
                 catch (OperationCanceledException) when (timeout.IsCancellationRequested)
                 {
                     try { proc.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-                    try { await proc.WaitForExitAsync(); } catch (InvalidOperationException) { }
+                    using var killTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    try { await proc.WaitForExitAsync(killTimeout.Token); } catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException) { }
                     return await FinishUpdate(new UpdateResult { Success = false, Message = "yt-dlp update timed out" }, "failed");
                 }
                 var stdOut = await outTask;
@@ -206,7 +207,8 @@ public class UpdateService : BackgroundService, IUpdateService
             catch (OperationCanceledException) when (timeout.IsCancellationRequested)
             {
                 try { proc.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-                try { await proc.WaitForExitAsync(); } catch (InvalidOperationException) { }
+                using var killTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                try { await proc.WaitForExitAsync(killTimeout.Token); } catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException) { }
                 return;
             }
             if (proc.ExitCode == 0)

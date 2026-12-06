@@ -62,6 +62,9 @@ public class YtDlpArgumentsTests
     [InlineData("http://[fc00::1]/video")]
     [InlineData("http://[::ffff:127.0.0.1]/video")]
     [InlineData("http://localhost/video")]
+    [InlineData("http://0.1.2.3/video")]
+    [InlineData("http://metadata.google.internal/computeMetadata/v1/")]
+    [InlineData("http://service.internal/video")]
     public void Validate_RejectsPrivateNetworkUrlsUnlessEnabled(string url)
     {
         var request = new DownloadRequest { Url = url };

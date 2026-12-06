@@ -76,7 +76,7 @@ public static class DownloadGroups
 
             try
             {
-                var date = new DateTime(year, month, day, hour, minute, second);
+                var date = new DateTime(year, month, day, hour, minute, second, DateTimeKind.Utc).ToLocalTime();
                 return new TokenInfo(token, title, date);
             }
             catch (ArgumentOutOfRangeException)
