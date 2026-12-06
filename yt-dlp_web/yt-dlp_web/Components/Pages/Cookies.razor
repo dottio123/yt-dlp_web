@@ -8,56 +8,114 @@
 
 <PageTitle>YT-DLP Web | Cookies</PageTitle>
 
-<div class="mb-4">
-    <h1 class="h2 mb-1 fw-bold">YouTube Cookies</h1>
-    <p class="text-secondary mb-0">Use your browser's cookies for videos that require sign-in.</p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">YouTube Cookies</h1>
+        <p class="page-subtitle">Use your browser's cookies for videos that require sign-in.</p>
+    </div>
 </div>
 
 <div class="modern-card p-4 mb-4">
-    <h2 class="h5 fw-bold">Your cookies</h2>
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <h2 class="h5 fw-semibold mb-0">Your cookies</h2>
+        @if (status is not null)
+        {
+            <span class="status-pill status-pill-success">Active</span>
+        }
+        else if (!CookieActionsAvailable)
+        {
+            <span class="status-pill status-pill-warning">HTTPS required</span>
+        }
+        else
+        {
+            <span class="status-pill status-pill-neutral">Not configured</span>
+        }
+    </div>
+
     @if (!CookieActionsAvailable)
     {
-        <p class="text-secondary">@CookieUpload.HttpsRequiredMessage</p>
+        <div class="cookie-warning-box mt-3 mb-3">
+            <div class="callout-icon callout-icon-warning" style="width: 28px; height: 28px;" aria-hidden="true">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9.5"></circle>
+                    <line x1="12" y1="11.5" x2="12" y2="16.5"></line>
+                    <circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"></circle>
+                </svg>
+            </div>
+            <p class="mb-0 text-secondary">@CookieUpload.HttpsRequiredMessage</p>
+        </div>
     }
     else if (status is null)
     {
-        <p class="text-secondary">No cookies uploaded for this browser.</p>
+        <p class="text-secondary small mt-2 mb-3">No cookies uploaded for this browser.</p>
     }
     else
     {
-        <p class="text-secondary mb-1">Uploaded: @FormatTime(status.UploadedAt)</p>
-        <p class="text-secondary mb-1">Cookie count: @status.Count</p>
-        <p class="text-secondary mb-1">Earliest cookie expiry: @(status.EarliestExpiry is { } expiry ? FormatTime(expiry) : "Session cookies only")</p>
-        <p class="text-secondary">Idle expiry: @FormatTime(status.IdleExpiresAt)</p>
+        <div class="kv-list">
+            <div class="kv-item">
+                <div class="kv-label">Uploaded</div>
+                <div class="kv-value">@FormatTime(status.UploadedAt)</div>
+            </div>
+            <div class="kv-item">
+                <div class="kv-label">Cookie count</div>
+                <div class="kv-value">@status.Count</div>
+            </div>
+            <div class="kv-item">
+                <div class="kv-label">Earliest cookie expiry</div>
+                <div class="kv-value">@(status.EarliestExpiry is { } expiry ? FormatTime(expiry) : "Session cookies only")</div>
+            </div>
+            <div class="kv-item">
+                <div class="kv-label">Idle expiry</div>
+                <div class="kv-value">@FormatTime(status.IdleExpiresAt)</div>
+            </div>
+        </div>
     }
+
     @if (status is not null || !CookieActionsAvailable || deleting)
     {
-        <button class="btn btn-secondary mb-3" @onclick="DeleteCookies" disabled="@(!CookieActionsAvailable || uploading || deleting)">@(deleting ? "Deleting cookies…" : "Delete my cookies now")</button>
+        <div class="mb-3">
+            <button type="button" class="btn btn-secondary btn-sm" @onclick="DeleteCookies" disabled="@(!CookieActionsAvailable || uploading || deleting)">@(deleting ? "Deleting cookies…" : "Delete my cookies now")</button>
+        </div>
     }
-    <p class="text-secondary small mb-0">Cookies are deleted after @Math.Max(1, Options.Value.CookieIdleHours) h idle.</p>
+    <p class="text-muted small mb-0 tabular-nums">Cookies are deleted after @Math.Max(1, Options.Value.CookieIdleHours) h idle.</p>
 </div>
 
 <div class="modern-card p-4 mb-4">
-    <h2 class="h5 fw-bold">Upload cookies</h2>
+    <h2 class="h5 fw-semibold mb-2">Upload cookies</h2>
     <CookieUpload @key="uploadVersion" Disabled="@deleting" UploadingChanged="SetUploading" Submitted="@(_ => RefreshStatus())" />
     @if (message is not null)
     {
-        <p class="cookie-status mt-3 mb-0 @(hasError ? "cookie-status-error" : "cookie-status-success")" role="status">@message</p>
+        <div class="arrive-reveal">
+            <div class="arrive-reveal-inner">
+                <p class="cookie-status mt-3 mb-0 @(hasError ? "cookie-status-error" : "cookie-status-success")" role="status">@message</p>
+            </div>
+        </div>
     }
 </div>
 
 <div class="modern-card p-4 mb-4">
-    <h2 id="export" class="h5 fw-bold">How to export cookies</h2>
-    <p class="text-secondary">Use <strong>Get cookies.txt LOCALLY</strong> for Chrome or Edge, or <strong>cookies.txt</strong> for Firefox.</p>
-    <ol class="text-secondary">
+    <h2 id="export" class="h5 fw-semibold mb-2">How to export cookies</h2>
+    <p class="text-secondary small mb-3">Use <strong>Get cookies.txt LOCALLY</strong> for Chrome or Edge, or <strong>cookies.txt</strong> for Firefox.</p>
+    <ol class="text-secondary small mb-3 ps-3" style="line-height: 1.7;">
         <li>Open a private or incognito window.</li>
         <li>Sign in to YouTube.</li>
         <li>Export cookies for youtube.com.</li>
         <li>Close the private window.</li>
         <li>Upload the exported file here.</li>
     </ol>
-    <p class="text-secondary"><strong>Warning:</strong> Do not use the old "Get cookies.txt" extension without "LOCALLY"; it was removed for stealing data.</p>
-    <p class="text-secondary mb-0">Manage cookies here and turn on Use cookies in Download Options to send them with YouTube downloads. Cookies are stored encrypted. API downloads run without them.</p>
+    <div class="cookie-warning-box mb-3">
+        <div class="callout-icon callout-icon-warning" style="width: 28px; height: 28px;" aria-hidden="true">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"></circle>
+            </svg>
+        </div>
+        <div class="text-secondary">
+            <strong class="text-main">Warning:</strong> Do not use the old "Get cookies.txt" extension without "LOCALLY"; it was removed for stealing data.
+        </div>
+    </div>
+    <p class="text-muted small mb-0">Manage cookies here and turn on Use cookies in Download Options to send them with YouTube downloads. Cookies are stored encrypted. API downloads run without them.</p>
 </div>
 
 @code {

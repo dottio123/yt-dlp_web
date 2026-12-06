@@ -10,14 +10,14 @@
 
 <PageTitle>YT-DLP Web | History</PageTitle>
 
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+<div class="page-header">
     <div>
-        <h1 class="h2 mb-1 fw-bold">Download History</h1>
-        <p class="text-secondary mb-0">Browse, play, and manage previously downloaded media files.</p>
+        <h1 class="page-title">Download History</h1>
+        <p class="page-subtitle">Browse, play, and manage previously downloaded media files.</p>
     </div>
-    <div class="d-flex align-items-center gap-2">
-        <button class="btn btn-secondary btn-sm" @onclick="RefreshList" disabled="@isLoading">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="@(isLoading ? "spinner-border spinner-border-sm" : "")">
+    <div class="page-actions">
+        <button type="button" class="btn btn-secondary btn-sm" @onclick="RefreshList" disabled="@isLoading">
+            <svg class="icon-sm @(isLoading ? "spinner-border spinner-border-sm" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="23 4 23 10 17 10"></polyline>
                 <polyline points="1 20 1 14 7 14"></polyline>
                 <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
@@ -25,8 +25,8 @@
             <span>Refresh</span>
         </button>
 
-        <button class="btn btn-sm btn-ghost text-danger" @onclick="DeleteAll" disabled="@(groups.Count == 0 || isLoading)">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <button type="button" class="btn btn-sm btn-ghost btn-danger-ghost" @onclick="DeleteAll" disabled="@(groups.Count == 0 || isLoading)">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
             </svg>
@@ -37,17 +37,17 @@
 
 @if (!string.IsNullOrEmpty(actionError))
 {
-    <div class="modern-card p-3 mb-4 d-flex align-items-center justify-content-between gap-3" style="background-color: var(--accent-red-light); border: 1px solid rgba(255, 0, 51, 0.2);">
-        <div class="d-flex align-items-center gap-2" style="color: var(--accent-red);">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+    <div class="callout-card download-error-card mb-4 d-flex align-items-center justify-content-between gap-3" role="alert">
+        <div class="d-flex align-items-center gap-2" style="color: var(--status-error-text);">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5"></circle>
+                <line x1="12" y1="7.5" x2="12" y2="12.5"></line>
+                <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none"></circle>
             </svg>
             <span class="small fw-semibold">@actionError</span>
         </div>
-        <button class="btn btn-ghost btn-sm p-1" @onclick="() => actionError = null" title="Dismiss">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <button type="button" class="btn btn-ghost btn-sm p-1" @onclick="() => actionError = null" title="Dismiss" aria-label="Dismiss error">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
@@ -57,24 +57,24 @@
 
 @if (isLoading)
 {
-    <div class="modern-card p-5 text-center">
+    <div class="modern-card empty-state">
         <div class="spinner-border text-danger mb-3" role="status"></div>
         <p class="text-secondary mb-0">Loading downloaded files...</p>
     </div>
 }
 else if (groups.Count == 0)
 {
-    <div class="modern-card p-5 text-center">
-        <div style="width: 64px; height: 64px; background: var(--bg-card-secondary); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; color: var(--text-muted);">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <div class="modern-card empty-state">
+        <div class="empty-state-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="7 10 12 15 17 10"></polyline>
                 <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
         </div>
-        <h5 class="fw-bold mb-1">No Downloads Yet</h5>
-        <p class="text-secondary mb-3">Videos you download will be archived here for easy preview and downloading.</p>
-        <a href="" class="btn btn-youtube">
+        <h5 class="fw-semibold mb-1">No Downloads Yet</h5>
+        <p class="text-secondary small mb-3">Videos you download will be archived here for easy preview and downloading.</p>
+        <a href="" class="btn btn-youtube btn-sm">
             <span>Download a Video</span>
         </a>
     </div>
@@ -82,40 +82,38 @@ else if (groups.Count == 0)
 else
 {
     <div class="modern-card overflow-hidden mb-3">
-        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 p-3 border-bottom" style="border-color: var(--border-color) !important;">
-            <div class="d-flex align-items-center gap-3 flex-wrap">
-                <span class="fw-semibold small text-muted">@groupCount downloads</span>
-                <span class="fw-semibold small text-muted">·</span>
-                <span class="fw-semibold small text-muted">@totalSize used</span>
-            </div>
+        <div class="history-card-header">
+            <div class="history-toolbar-top">
+                <div class="history-summary">
+                    <span>@groupCount downloads</span>
+                    <span aria-hidden="true">·</span>
+                    <span>@totalSize used</span>
+                </div>
 
-            <div class="toolbar-controls d-flex flex-wrap gap-2 align-items-stretch align-items-sm-center">
-                <div class="history-toolbar-primary d-sm-flex align-items-sm-center gap-2">
-                    <div class="d-flex align-items-center gap-2">
+                <div class="history-selection-group">
+                    <div class="history-select-all">
                         <input @ref="SelectAllRef" class="form-check-input" type="checkbox" id="selectAll"
                                checked="@AllSelected" @onchange="HandleSelectAllChanged" />
                         <label class="form-check-label mb-0" for="selectAll">Select all</label>
                     </div>
-                    <button class="btn btn-outline-danger btn-sm" @onclick="DeleteSelected"
+                    <button type="button" class="btn btn-outline-danger btn-sm history-delete-selected" @onclick="DeleteSelected"
                             disabled="@(selectedCount == 0 || isLoading)" title="Delete selected downloads">
-                        Delete selected <span class="badge bg-danger text-white">@selectedCount</span>
+                        <span>Delete selected</span>
+                        <span class="history-selection-count">@selectedCount</span>
                     </button>
-                    @if (selectedCount > 0)
-                    {
-                        <span class="text-secondary small px-2 d-none d-sm-inline">·</span>
-                    }
-                    <input type="text" class="form-control form-control-sm history-search" @bind="@searchTerm" placeholder="Search title or file name" />
                 </div>
-                <div class="d-flex align-items-center gap-2">
-                    <select class="form-select form-select-sm" @bind="@sortBy">
+            </div>
+
+            <div class="history-toolbar-filters">
+                <input type="text" class="form-control form-control-sm history-search" @bind="@searchTerm" placeholder="Search title or file name" aria-label="Search title or file name" />
+                <div class="history-filter-selects">
+                    <select class="form-select form-select-sm" @bind="@sortBy" aria-label="Sort downloads">
                         <option value="Newest">Newest</option>
                         <option value="Oldest">Oldest</option>
                         <option value="Largest">Largest</option>
                         <option value="Name">Name A-Z</option>
                     </select>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <select class="form-select form-select-sm" @bind="@typeFilter">
+                    <select class="form-select form-select-sm" @bind="@typeFilter" aria-label="Filter by type">
                         <option value="All">All</option>
                         <option value="Video">Video</option>
                         <option value="Audio">Audio</option>
@@ -130,19 +128,19 @@ else
             <table class="modern-table history-table">
                 <thead>
                     <tr>
-                        <th style="width: 36px;"></th>
-                        <th class="history-col-main">Download</th>
-                        <th class="history-col-type">Type</th>
-                        <th class="history-col-size">Size</th>
-                        <th class="history-col-date">Date</th>
-                        <th class="history-col-actions">Actions</th>
+                        <th scope="col" class="history-col-select"></th>
+                        <th scope="col" class="history-col-main">Download</th>
+                        <th scope="col" class="history-col-type">Type</th>
+                        <th scope="col" class="history-col-size text-end">Size</th>
+                        <th scope="col" class="history-col-date text-end">Date</th>
+                        <th scope="col" class="history-col-actions text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var group in filteredGroups)
                     {
                         <tr class="history-group-row" @onclick="() => ToggleGroup(group)">
-                            <td class="history-col-select" style="width: 40px;" @onclick:stopPropagation>
+                            <td class="history-col-select" @onclick:stopPropagation>
                                 <label class="history-checkbox-hitbox">
                                     <input class="form-check-input" type="checkbox"
                                            checked="@IsSelected(group)" @onchange="() => ToggleSelection(group)"
@@ -151,43 +149,43 @@ else
                             </td>
                             <td class="history-col-main">
                                 <div class="d-flex align-items-center gap-2">
-                                    <button class="btn btn-ghost btn-sm history-expand" @onclick="() => ToggleGroup(group)" @onclick:stopPropagation aria-label="@(groupExpanded[group] ? "Collapse " + group.Title : "Expand " + group.Title)" aria-expanded="@(groupExpanded[group] ? "true" : "false")" aria-controls="group-@group.Token" title="@(groupExpanded[group] ? "Collapse" : "Expand")">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <button type="button" class="btn btn-ghost btn-sm history-expand" @onclick="() => ToggleGroup(group)" @onclick:stopPropagation aria-label="@(groupExpanded[group] ? "Collapse " + group.Title : "Expand " + group.Title)" aria-expanded="@(groupExpanded[group] ? "true" : "false")" aria-controls="group-@group.Token" title="@(groupExpanded[group] ? "Collapse" : "Expand")">
+                                        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <polyline points="6 9 12 15 18 9"></polyline>
                                         </svg>
                                     </button>
-                                    <div class="overflow-hidden">
-                                        <div class="fw-semibold text-truncate" style="max-width: 320px;" title="@group.MainFile.Name">@group.Title</div>
-                                        <div class="text-xs text-muted">@group.Token</div>
+                                    <div class="overflow-hidden" style="min-width: 0;">
+                                        <div class="fw-semibold text-truncate" style="max-width: 340px;" title="@group.MainFile.Name">@group.Title</div>
+                                        <div class="text-xs text-muted font-monospace tabular-nums">@group.Token</div>
                                     </div>
                                 </div>
                             </td>
                             <td class="history-col-type">
                                 @foreach (var badge in GroupTypeBadges(group))
                                 {
-                                    <span class="badge rounded-pill" style="font-size: 0.7rem; padding: 0.2rem 0.55rem;">@badge</span>
+                                    <span class="type-badge">@badge</span>
                                 }
                             </td>
                             <td class="history-col-size text-end">
-                                <span class="badge rounded-pill" style="background-color: var(--bg-card-secondary); color: var(--text-main); border: 1px solid var(--border-color); font-family: ui-monospace, monospace; font-size: 0.85rem;">@FormatFileSize(group.TotalSize)</span>
+                                <span class="size-pill">@FormatFileSize(group.TotalSize)</span>
                             </td>
-                            <td class="history-col-date text-secondary small text-end">
+                            <td class="history-col-date text-secondary small text-end tabular-nums">
                                 @group.Date.ToString("MMM d, yyyy h:mm tt")
                             </td>
                             <td class="history-col-actions text-end">
                                 <div class="d-inline-flex align-items-center gap-1">
                                     @if (MediaFileTypes.IsPlayable(group.MainFile.Name))
                                     {
-                                        <button class="btn btn-sm btn-secondary" @onclick="() => PlayMedia(group.MainFile)" @onclick:stopPropagation aria-label="Play @group.Title" title="Preview Media">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                                                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                        <button type="button" class="btn btn-sm btn-secondary" @onclick="() => PlayMedia(group.MainFile)" @onclick:stopPropagation aria-label="Play @group.Title" title="Preview Media">
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                                <polygon points="6 4 20 12 6 20 6 4"></polygon>
                                             </svg>
                                             <span>Play</span>
                                         </button>
                                     }
 
-                                    <a href="@group.MainFile.DownloadUrl" class="btn btn-sm btn-ghost" @onclick:stopPropagation aria-label="Download @group.MainFile.Name" title="Save File" download>
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <a href="@group.MainFile.DownloadUrl" class="btn btn-sm btn-ghost px-2" @onclick:stopPropagation aria-label="Download @group.MainFile.Name" title="Save File" download>
+                                        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                             <polyline points="7 10 12 15 17 10"></polyline>
                                             <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -196,17 +194,17 @@ else
 
                                     @if (group.Token is not null && group.Files.Count >= 2)
                                     {
-                                        <a href="@($"/download-zip/{group.Token}")" class="btn btn-sm btn-ghost" @onclick:stopPropagation title="Download group as zip" download aria-label="@($"Download {group.Title} as zip")">
-                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <a href="@($"/download-zip/{group.Token}")" class="btn btn-sm btn-ghost px-2" @onclick:stopPropagation title="Download group as zip" download aria-label="@($"Download {group.Title} as zip")">
+                                            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                                                <polyline points="7 10 12 15 17 10"></polyline>
-                                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                                                <polyline points="8 11 12 15 16 11"></polyline>
+                                                <line x1="12" y1="15" x2="12" y2="7"></line>
                                             </svg>
                                         </a>
                                     }
 
-                                    <button class="btn btn-sm btn-ghost text-danger" @onclick="() => DeleteGroup(group)" @onclick:stopPropagation aria-label="Delete @group.Title" title="Delete Group">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <button type="button" class="btn btn-sm btn-ghost btn-danger-ghost px-2" @onclick="() => DeleteGroup(group)" @onclick:stopPropagation aria-label="Delete @group.Title" title="Delete Group">
+                                        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <polyline points="3 6 5 6 21 6"></polyline>
                                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                                         </svg>
@@ -215,17 +213,19 @@ else
                             </td>
                         </tr>
 
-                        @if (groupExpanded[group])
-                        {
-                            <tr>
-                                <td colspan="6">
-                                    <div class="history-files-list p-2 border-top" style="border-color: var(--border-color) !important; background-color: var(--bg-card-secondary);">
-                                        <table class="modern-table" style="margin: 0;">
+                        <tr class="history-subrow @(groupExpanded[group] ? "is-open" : "")">
+                            <td colspan="6" class="history-files-cell">
+                                <div class="collapsible-reveal @(groupExpanded[group] ? "is-open" : "")"
+                                     inert="@(!groupExpanded[group])"
+                                     aria-hidden="@(groupExpanded[group] ? "false" : "true")">
+                                    <div class="collapsible-reveal-inner">
+                                        <div class="history-files-list" id="group-@group.Token">
+                                            <table class="modern-table">
                                             <thead>
                                                 <tr>
-                                                    <th class="text-secondary small" style="padding-top: 0.4rem; padding-bottom: 0.4rem;">File</th>
-                                                    <th class="text-secondary small text-end" style="padding-top: 0.4rem; padding-bottom: 0.4rem;">Size</th>
-                                                    <th class="text-secondary small text-end" style="padding-top: 0.4rem; padding-bottom: 0.4rem; width: 150px;">Actions</th>
+                                                    <th scope="col">File</th>
+                                                    <th scope="col" class="text-end">Size</th>
+                                                    <th scope="col" class="text-end" style="width: 140px;">Actions</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -233,75 +233,75 @@ else
                                                 {
                                                     <tr>
                                                         <td class="text-secondary small">
-                                                            <div class="d-flex align-items-center gap-1">
+                                                            <div class="d-flex align-items-center gap-2">
                                                                 @if (MediaFileTypes.IsAudio(file.Name))
                                                                 {
-                                                                    <div style="width: 20px; height: 20px; border-radius: 6px; background: rgba(168, 85, 247, 0.15); color: #a855f7; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                                    <span class="history-file-icon" style="background-color: var(--status-purple-bg); color: var(--status-purple-text);" aria-hidden="true">
+                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                                             <path d="M9 18V5l12-2v13"></path>
                                                                             <circle cx="6" cy="18" r="3"></circle>
                                                                             <circle cx="18" cy="16" r="3"></circle>
                                                                         </svg>
-                                                                    </div>
+                                                                    </span>
                                                                 }
                                                                 else if (MediaFileTypes.IsImage(file.Name))
                                                                 {
-                                                                    <div style="width: 20px; height: 20px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: #10b981; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                                    <span class="history-file-icon" style="background-color: var(--status-success-bg); color: var(--status-success-text);" aria-hidden="true">
+                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                                             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                                                                             <circle cx="8.5" cy="8.5" r="1.5"></circle>
                                                                             <polyline points="21 15 16 10 5 21"></polyline>
                                                                         </svg>
-                                                                    </div>
+                                                                    </span>
                                                                 }
                                                                 else if (MediaFileTypes.IsSubtitle(file.Name))
                                                                 {
-                                                                    <div style="width: 20px; height: 20px; border-radius: 6px; background: rgba(234, 179, 8, 0.15); color: #eab308; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                                    <span class="history-file-icon" style="background-color: var(--status-warning-bg); color: var(--status-warning-text);" aria-hidden="true">
+                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                                             <rect x="2" y="4" width="20" height="16" rx="3"></rect>
                                                                             <path d="M7 15h3"></path>
                                                                             <path d="M14 15h3"></path>
                                                                             <path d="M7 11h10"></path>
                                                                         </svg>
-                                                                    </div>
+                                                                    </span>
                                                                 }
                                                                 else
                                                                 {
-                                                                    <div style="width: 20px; height: 20px; border-radius: 6px; background: var(--accent-red-light); color: var(--accent-red); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                                                    <span class="history-file-icon" style="background-color: var(--accent-red-light); color: var(--accent-red);" aria-hidden="true">
                                                                         <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
-                                                                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                                                            <polygon points="6 4 20 12 6 20 6 4"></polygon>
                                                                         </svg>
-                                                                    </div>
+                                                                    </span>
                                                                 }
-                                                                <div class="overflow-hidden">
+                                                                <div class="overflow-hidden" style="min-width: 0;">
                                                                     <div class="text-truncate" style="max-width: 300px;" title="@file.Name">@file.Name</div>
                                                                 </div>
                                                             </div>
                                                         </td>
-                                                        <td class="text-end text-secondary small">
+                                                        <td class="text-end text-secondary small tabular-nums">
                                                             @FormatFileSize(file.Size)
                                                         </td>
                                                         <td class="text-end">
                                                             <div class="d-inline-flex align-items-center gap-1">
                                                                 @if (MediaFileTypes.IsPlayable(file.Name))
                                                                 {
-                                                                    <button class="btn btn-sm btn-secondary" @onclick="() => PlayMedia(file)" @onclick:stopPropagation aria-label="Play @file.Name" title="Preview Media">
-                                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                                                                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                                                    <button type="button" class="btn btn-sm btn-secondary px-2" @onclick="() => PlayMedia(file)" @onclick:stopPropagation aria-label="Play @file.Name" title="Preview Media">
+                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                                                            <polygon points="6 4 20 12 6 20 6 4"></polygon>
                                                                         </svg>
                                                                     </button>
                                                                 }
 
-                                                                <a href="@file.DownloadUrl" class="btn btn-sm btn-ghost" @onclick:stopPropagation aria-label="Download @file.Name" title="Save File" download>
-                                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                                <a href="@file.DownloadUrl" class="btn btn-sm btn-ghost px-2" @onclick:stopPropagation aria-label="Download @file.Name" title="Save File" download>
+                                                                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                                                         <polyline points="7 10 12 15 17 10"></polyline>
                                                                         <line x1="12" y1="15" x2="12" y2="3"></line>
                                                                     </svg>
                                                                 </a>
 
-                                                                <button class="btn btn-sm btn-ghost text-danger" @onclick="() => DeleteFile(file.Name)" @onclick:stopPropagation aria-label="Delete @file.Name" title="Delete File">
-                                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                                <button type="button" class="btn btn-sm btn-ghost btn-danger-ghost px-2" @onclick="() => DeleteFile(file.Name)" @onclick:stopPropagation aria-label="Delete @file.Name" title="Delete File">
+                                                                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                                         <polyline points="3 6 5 6 21 6"></polyline>
                                                                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                                                                     </svg>
@@ -311,11 +311,12 @@ else
                                                     </tr>
                                                 }
                                             </tbody>
-                                        </table>
+                                            </table>
+                                        </div>
                                     </div>
-                                </td>
-                            </tr>
-                        }
+                                </div>
+                            </td>
+                        </tr>
                     }
                 </tbody>
             </table>
