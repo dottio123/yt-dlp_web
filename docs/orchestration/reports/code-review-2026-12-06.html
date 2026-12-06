@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ghostex-page" content="v2">
+<title>yt-dlp_web code review: 3 blockers and 25 improvements</title>
+<style>
+  .rev-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .rev-item { padding: 12px 14px; border: 1px solid var(--gx-line); border-radius: 10px; background: var(--gx-surface); min-width: 0; }
+  .rev-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 6px; min-width: 0; }
+  .rev-tag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--gx-line-strong); white-space: nowrap; flex: none; }
+  .rev-tag.sev-blocker { color: var(--gx-bad); border-color: var(--gx-bad); }
+  .rev-tag.sev-should { color: var(--gx-warn); border-color: var(--gx-warn); }
+  .rev-tag.sev-nit { color: var(--gx-muted); }
+  .rev-path { font-family: var(--font-mono); font-size: 12px; color: var(--gx-fg); overflow-wrap: anywhere; min-width: 0; }
+  .rev-body { margin: 0 0 6px; font-size: 13.5px; line-height: 1.45; color: var(--gx-text); overflow-wrap: anywhere; }
+  .rev-fix { margin: 0; font-size: 13px; line-height: 1.4; color: var(--gx-muted); overflow-wrap: anywhere; }
+  .rev-fix b { color: var(--gx-fg); font-weight: 600; }
+  .bundle-list { margin: 8px 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.45; color: var(--gx-text); }
+  .bundle-list li { margin-bottom: 4px; overflow-wrap: anywhere; }
+  .bundle-note { margin: 6px 0 0; font-size: 12.5px; color: var(--gx-muted); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<gx-questions submit="Send to the agent">
+  <header>
+    <span class="gx-eyebrow">yt-dlp_web · Full Codebase Review</span>
+    <h1>yt-dlp_web code review: 3 blockers and 25 improvements</h1>
+    <p class="gx-lede">Read-only review across backend, Blazor UI, Docker, CI, and tests using thermo-nuclear, security, code-review, tech-debt, testing, and modern-web skills. All 3 blockers verified directly against source.</p>
+    <div class="gx-stats">
+      <div class="gx-stat"><small>Blockers</small><b>3</b></div>
+      <div class="gx-stat"><small>Should-Fix</small><b>13</b></div>
+      <div class="gx-stat"><small>Nits</small><b>12</b></div>
+      <div class="gx-stat"><small>Unit Tests</small><b>233 / 233</b></div>
+    </div>
+  </header>
+
+  <div class="gx-callout" data-tone="warn">
+    <strong>Verification scope:</strong> All 233 unit tests pass in <code>mcr.microsoft.com/dotnet/sdk:8.0-alpine</code>. Documented by-design traits in <code>AGENTS.md</code> (anonymous endpoints, proxy <code>X-Forwarded-For</code> trust) were excluded. Live container boot and interactive browser/a11y checks were not run during this static review.
+  </div>
+
+  <h2>Action bundles</h2>
+  <p>Pick any combination of bundles below to implement next. Recommendations cover the 3 verified blockers plus security and reliability hardening first.</p>
+
+  <gx-wide>
+    <div class="gx-options" style="--gx-option-min:260px">
+      <section data-question="Q1" data-choice="blockers-reliability">
+        <span class="gx-ribbon">Recommended</span>
+        <h3>A. Blockers &amp; Reliability</h3>
+        <p class="bundle-note">Fixes all 3 verified blockers and core runtime/process reliability bugs.</p>
+        <ul class="bundle-list">
+          <li><code>Program.cs</code> zip stream abort disposal crash</li>
+          <li><code>Dockerfile</code> + entrypoint <code>curl -fsSL</code> &amp; atomic update</li>
+          <li><code>Home.razor</code> + <code>History.razor</code> JS interop guards</li>
+          <li><code>DownloadService</code> failed-job orphan cleanup</li>
+          <li><code>UpdateService</code> process timeout &amp; safe event invoke</li>
+        </ul>
+        <div class="gx-stats">
+          <div class="gx-stat"><small>Items</small><b>6</b></div>
+          <div class="gx-stat"><small>Risk</small><b>Low</b></div>
+        </div>
+      </section>
+
+      <section data-question="Q1" data-choice="security-api">
+        <span class="gx-ribbon">Recommended</span>
+        <h3>B. Security &amp; API Hardening</h3>
+        <p class="bundle-note">Tightens error leakage, HTTP status codes, and file/URL guards.</p>
+        <ul class="bundle-list">
+          <li>Strip server paths &amp; file listings from download errors</li>
+          <li>Return <code>400 BadRequest</code> on <code>/api/download</code> validation errors</li>
+          <li>Add reparse-point guards to <code>Delete</code> / <code>DeleteAll</code></li>
+          <li>Optional private/loopback IP SSRF guard</li>
+        </ul>
+        <div class="gx-stats">
+          <div class="gx-stat"><small>Items</small><b>4</b></div>
+          <div class="gx-stat"><small>Risk</small><b>Low–Med</b></div>
+        </div>
+      </section>
+
+      <section data-question="Q1" data-choice="a11y-perf-ui">
+        <h3>C. Accessibility, Perf &amp; UI Polish</h3>
+        <p class="bundle-note">Improves keyboard/screen-reader support, log perf, and small UI nits.</p>
+        <ul class="bundle-list">
+          <li>Native <code>&lt;dialog&gt;</code> for About &amp; Media modals (Esc + focus)</li>
+          <li>Unique <code>id</code>/<code>aria-controls</code> on untokened History rows</li>
+          <li><code>role="progressbar"</code> ARIA attrs on Home</li>
+          <li>In-memory filter on <code>Logs.razor</code> (avoid 10 MB re-read)</li>
+          <li>Light-theme badge, spinner class, PWA splash bg</li>
+        </ul>
+        <div class="gx-stats">
+          <div class="gx-stat"><small>Items</small><b>7</b></div>
+          <div class="gx-stat"><small>Risk</small><b>Low</b></div>
+        </div>
+      </section>
+
+      <section data-question="Q1" data-choice="techdebt-tests">
+        <h3>D. Tech Debt, Infra &amp; Tests</h3>
+        <p class="bundle-note">Removes dead files, adds Minimal API tests, and cleans project/CI config.</p>
+        <ul class="bundle-list">
+          <li>Delete stray <code>yt-dlp_web/Program.cs</code> &amp; <code>wwwroot/index.html</code></li>
+          <li>Remove <code>bin/Debug</code> entries from <code>.slnx</code>; tidy Compose &amp; CI</li>
+          <li>Add <code>WebApplicationFactory</code> API + missing service unit tests</li>
+          <li>Optional: split 1,029-line <code>Home.razor</code> + UTC tokens</li>
+        </ul>
+        <div class="gx-stats">
+          <div class="gx-stat"><small>Items</small><b>11</b></div>
+          <div class="gx-stat"><small>Risk</small><b>Low–Med</b></div>
+        </div>
+      </section>
+    </div>
+  </gx-wide>
+
+  <gx-question tag="Q1" title="Which code review fix bundles should we implement?" multiple>
+    <p>Choose one or more bundles to kick off as scoped PRs (a mix or individual finding notes are welcome in the note box). I recommend starting with <strong>A</strong> and <strong>B</strong> since they address all 3 verified blockers and security leakage with minimal churn.</p>
+    <gx-choice value="blockers-reliability" recommended>A. Blockers &amp; Reliability<small>All 3 blockers + DownloadService cleanup, UpdateService timeout, History confirm guard</small></gx-choice>
+    <gx-choice value="security-api" recommended>B. Security &amp; API Hardening<small>Error path redaction, HTTP 400 validation, reparse-point delete guard, SSRF protection</small></gx-choice>
+    <gx-choice value="a11y-perf-ui">C. Accessibility, Perf &amp; UI Polish<small>Native &lt;dialog&gt; modals, History ARIA ids, progressbar ARIA, Logs caching, UI nits</small></gx-choice>
+    <gx-choice value="techdebt-tests">D. Tech Debt, Infra &amp; Tests<small>Dead files, .slnx/Compose/CI cleanup, API integration tests, Home.razor split</small></gx-choice>
+  </gx-question>
+
+  <h2>Detailed findings</h2>
+  <p>Full evidence-backed findings from <code>docs/orchestration/reports/code-review-2026-12-06.md</code>, grouped by severity.</p>
+
+  <gx-tabs>
+    <section data-tab="Blockers (3)">
+      <div class="rev-list">
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-blocker">Blocker</span>
+            <span class="rev-tag">reliability</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Program.cs:207-233</span>
+          </div>
+          <p class="rev-body"><code>using var zip = new ZipArchive(ctx.Response.Body, ...)</code> disposes outside the <code>try/catch (OperationCanceledException / IOException)</code> block. If a client aborts mid-stream, <code>ZipArchive.Dispose()</code> writes the central directory synchronously to the aborted response stream and throws an unhandled <code>IOException</code>/<code>ObjectDisposedException</code>.</p>
+          <p class="rev-fix"><b>Fix:</b> Move <code>using var zip</code> inside the <code>try</code> block (or catch around disposal) and use async stream copying where possible.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-blocker">Blocker</span>
+            <span class="rev-tag">infra</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Dockerfile:31 &amp; docker-entrypoint.sh:8</span>
+          </div>
+          <p class="rev-body"><code>curl -L -o /usr/local/bin/yt-dlp</code> omits <code>-f</code> (<code>--fail</code>) and downloads directly over the existing binary. A transient GitHub 404/502 exits <code>0</code> and overwrites <code>/usr/local/bin/yt-dlp</code> with an HTML error page, silently breaking all downloads on boot.</p>
+          <p class="rev-fix"><b>Fix:</b> Download to a temp path with <code>curl -fsSL</code>, verify the binary (or checksum), then atomically <code>mv</code> and <code>chmod +x</code>.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-blocker">Blocker</span>
+            <span class="rev-tag">frontend</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Components/Pages/Home.razor:632,699</span>
+          </div>
+          <p class="rev-body"><code>JS.InvokeAsync&lt;DownloadOptions?&gt;("ytDownloadOptions.get")</code> and <code>SaveOptions()</code> have no <code>try/catch</code> for <code>JSException</code> or <code>JSDisconnectedException</code>, crashing the Blazor Server circuit if JS interop fails or the tab disconnects during render/toggling.</p>
+          <p class="rev-fix"><b>Fix:</b> Wrap both interop calls in <code>try/catch (Exception ex) when (ex is JSException or JSDisconnectedException)</code> (and also catch <code>JSDisconnectedException</code> on scroll calls).</p>
+        </div>
+      </div>
+    </section>
+
+    <section data-tab="Should-Fix (13)">
+      <div class="rev-list">
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">reliability</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Services/DownloadService.cs:192,390-457</span>
+          </div>
+          <p class="rev-body"><code>DeleteJobFiles(jobToken)</code> only runs on cancellation or when <code>checkout != null</code>; failed non-cookie downloads leave <code>.part</code>, <code>.ytdl</code>, thumbnail, and subtitle files orphaned in <code>config/downloads</code>.</p>
+          <p class="rev-fix"><b>Fix:</b> Call <code>DeleteJobFiles(jobToken)</code> whenever <code>RunAttemptAsync</code> returns <code>!result.Success</code> (except when <code>thumbnailWarning</code> intentionally keeps the media file).</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">security</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Services/DownloadService.cs:453,469</span>
+          </div>
+          <p class="rev-body"><code>ErrorMessage</code> and <code>ErrorDetails</code> embed internal server paths (<code>matchingFile</code>) and full directory listings (<code>Files in downloads folder: ...</code>), exposing internal paths and other users' filenames to <code>/api/download</code> callers and the UI.</p>
+          <p class="rev-fix"><b>Fix:</b> Log full path and file listing server-side only; return a sanitized generic error message to callers.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">api</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Program.cs:138-139</span>
+          </div>
+          <p class="rev-body"><code>/api/download</code> returns HTTP <code>500</code> (<code>Results.Problem</code>) for every failure, including client validation errors from <code>YtDlpArguments.Validate</code> (missing/invalid URL, invalid format).</p>
+          <p class="rev-fix"><b>Fix:</b> Return <code>Results.BadRequest</code> for validation failures and <code>Results.Problem</code> only for execution/server errors.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">reliability</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Services/UpdateService.cs:125-130,171,193</span>
+          </div>
+          <p class="rev-body"><code>RunUpdate()</code> awaits stdout/stderr and <code>WaitForExitAsync()</code> with no timeout or cancellation token, so a hung <code>yt-dlp -U</code> holds <code>_runLock</code> forever; unguarded <code>StatusChanged?.Invoke()</code> can fault on disposed circuit subscribers.</p>
+          <p class="rev-fix"><b>Fix:</b> Add a bounded timeout <code>CancellationTokenSource</code> with <code>proc.Kill(true)</code> on timeout, and isolate each <code>StatusChanged</code> subscriber in <code>try/catch</code>.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">performance</span>
+            <span class="rev-path">Services/LoggingService.cs:151-190 &amp; Components/Pages/Logs.razor:151-158</span>
+          </div>
+          <p class="rev-body"><code>ReadLogs()</code> reads and deserializes up to 10 MB (<code>logs.1.jsonl</code> + <code>logs.jsonl</code>) on every query, and <code>Logs.razor</code> re-reads disk on every filter tab switch.</p>
+          <p class="rev-fix"><b>Fix:</b> Filter already-loaded logs in memory in <code>Logs.razor</code> on tab switches and cache or tail-read in <code>LoggingService</code>.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">security</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Services/DownloadStore.cs:77-94,115-138</span>
+          </div>
+          <p class="rev-body"><code>List()</code> and <code>DeleteRegularFile()</code> reject <code>FileAttributes.ReparsePoint</code>, but <code>Delete()</code> and <code>DeleteAll()</code> call <code>File.Delete</code> without checking for reparse points.</p>
+          <p class="rev-fix"><b>Fix:</b> Route <code>Delete()</code> and <code>DeleteAll()</code> through the same regular-file/reparse-point guard as <code>DeleteRegularFile()</code>.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">security</span>
+            <span class="rev-path">Services/YtDlpArguments.cs:39-43 &amp; Services/MediaPreviewService.cs:89</span>
+          </div>
+          <p class="rev-body">URL validation accepts any <code>http</code>/<code>https</code> host including loopback, link-local (<code>169.254.169.254</code>), and RFC1918 private IPs, creating an SSRF vector on shared networks or cloud hosts.</p>
+          <p class="rev-fix"><b>Fix:</b> Block loopback/link-local/private IP targets by default (or via an explicit allow setting) before invoking <code>yt-dlp</code>.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">a11y</span>
+            <span class="rev-path">Components/AboutModal.razor:19-36 &amp; Components/MediaPlayerModal.razor:6-34</span>
+          </div>
+          <p class="rev-body">Custom <code>role="dialog"</code> modals lack <code>Escape</code> dismissal, focus trapping, <code>inert</code> background handling, and focus restoration to the trigger button.</p>
+          <p class="rev-fix"><b>Fix:</b> Migrate both modals to native <code>&lt;dialog&gt;</code> with <code>showModal()</code> (or add Escape handling, focus trap, and focus restoration).</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">a11y</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Components/Pages/History.razor:152,231</span>
+          </div>
+          <p class="rev-body"><code>aria-controls="group-@group.Token"</code> and <code>id="group-@group.Token"</code> generate duplicate <code>id="group-"</code> elements whenever <code>group.Token</code> is <code>null</code> (untokened downloads).</p>
+          <p class="rev-fix"><b>Fix:</b> Fall back to a unique key (e.g., index or sanitized hash of <code>MainFile.Name</code>) when <code>group.Token</code> is null.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">frontend</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Components/Pages/History.razor:525,555,604,621</span>
+          </div>
+          <p class="rev-body"><code>JSRuntime.InvokeAsync&lt;bool&gt;("confirm", ...)</code> has no <code>try/catch</code> for <code>JSException</code>/<code>JSDisconnectedException</code> and faults the circuit if JS disconnects during confirmation.</p>
+          <p class="rev-fix"><b>Fix:</b> Wrap <code>confirm</code> calls in a helper that catches <code>JSException</code>/<code>JSDisconnectedException</code> and returns <code>false</code>.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">a11y</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Components/Pages/Home.razor:281-285</span>
+          </div>
+          <p class="rev-body">The download progress bar (<code>div.progress-track</code> / <code>div.progress-bar-red</code>) lacks <code>role="progressbar"</code>, <code>aria-valuenow</code>, <code>aria-valuemin</code>, <code>aria-valuemax</code>, and <code>aria-label</code>.</p>
+          <p class="rev-fix"><b>Fix:</b> Add ARIA progressbar attributes (omitting <code>aria-valuenow</code> while indeterminate).</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">tech-debt</span>
+            <span class="rev-path">yt-dlp_web/yt-dlp_web/Components/Pages/Home.razor:1-1029</span>
+          </div>
+          <p class="rev-body"><code>Home.razor</code> is 1,029 lines long, mixing URL/preview debouncing, options persistence, download orchestration, cookie retry flow, and result/error rendering.</p>
+          <p class="rev-fix"><b>Fix:</b> Extract options panel, progress card, and result/error cards into focused child components.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head">
+            <span class="rev-tag sev-should">Should-Fix</span>
+            <span class="rev-tag">tests</span>
+            <span class="rev-path">tests/yt-dlp_web.Tests/</span>
+          </div>
+          <p class="rev-body">Zero integration tests cover Minimal API endpoints in <code>Program.cs</code> (<code>/api/download</code>, <code>/download/{fileName}</code>, <code>/download-zip/{token}</code>, <code>/api/downloads</code>, <code>/api/update</code>, <code>/healthz</code>), and zero unit tests cover <code>UpdateService.RunUpdate</code>, <code>FileVersionService</code>, or <code>ClientInfoService</code>.</p>
+          <p class="rev-fix"><b>Fix:</b> Add <code>WebApplicationFactory</code> endpoint tests and unit tests for the uncovered services.</p>
+        </div>
+      </div>
+    </section>
+
+    <section data-tab="Nits (12)">
+      <div class="rev-list">
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">tech-debt</span><span class="rev-path">yt-dlp_web/Program.cs:1</span></div>
+          <p class="rev-body">Empty 0-byte stray file outside <code>yt-dlp_web/yt-dlp_web/</code>.</p>
+          <p class="rev-fix"><b>Fix:</b> Delete the unused file.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">tech-debt</span><span class="rev-path">yt-dlp_web/yt-dlp_web/wwwroot/index.html:1-15</span></div>
+          <p class="rev-body">Unused static SPA template referencing unversioned <code>app.css</code> while <code>App.razor</code> is the active root document.</p>
+          <p class="rev-fix"><b>Fix:</b> Delete <code>wwwroot/index.html</code>.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">infra</span><span class="rev-path">yt-dlp_web.slnx:7-10</span></div>
+          <p class="rev-body">Solution file references build outputs (<code>bin/Debug/net8.0/tools/ffmpeg.exe</code> and <code>yt-dlp.exe</code>) under <code>/Solution Items/</code>.</p>
+          <p class="rev-fix"><b>Fix:</b> Remove the <code>bin/Debug/...</code> entries from <code>yt-dlp_web.slnx</code>.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">tech-debt</span><span class="rev-path">yt-dlp_web/yt-dlp_web/Services/MediaPreviewService.cs:163-172</span></div>
+          <p class="rev-body"><code>DrainBoundedAsync</code> accepts <code>int limit</code> (<code>64 * 1024</code>) but only clamps <code>total</code> without stopping reads at the bound.</p>
+          <p class="rev-fix"><b>Fix:</b> Enforce the bound or remove the unused parameter.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">tech-debt</span><span class="rev-path">yt-dlp_web/yt-dlp_web/Services/CookieStore.cs:405</span></div>
+          <p class="rev-body"><code>CheckIn</code> calls <code>ReadCookiesAsync(...).GetAwaiter().GetResult()</code> synchronously inside <code>Dispose()</code>.</p>
+          <p class="rev-fix"><b>Fix:</b> Parse synchronously from <code>FileStream</code> or make check-in async.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">reliability</span><span class="rev-path">Services/YtDlpArguments.cs:191 &amp; Services/LoggingService.cs:44</span></div>
+          <p class="rev-body"><code>NewJobToken()</code> and <code>LoggingService</code> use local <code>DateTime.Now</code> without offset, risking collisions or mis-ordering across DST fall-back.</p>
+          <p class="rev-fix"><b>Fix:</b> Use <code>DateTime.UtcNow</code> for job tokens and <code>DateTimeOffset.Now</code> for log timestamps.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">reliability</span><span class="rev-path">yt-dlp_web/yt-dlp_web/Program.cs:166-169</span></div>
+          <p class="rev-body"><code>/download/{fileName}</code> catches broad <code>IOException</code>/<code>UnauthorizedAccessException</code> and masks them as <code>404 NotFound</code>.</p>
+          <p class="rev-fix"><b>Fix:</b> Return <code>404</code> only for <code>FileNotFoundException</code>/<code>DirectoryNotFoundException</code>; let other I/O errors surface as <code>500</code>.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">frontend</span><span class="rev-path">yt-dlp_web/yt-dlp_web/Components/AboutModal.razor:45</span></div>
+          <p class="rev-body">Inline <code>background-color: rgba(255,255,255,0.18)</code> on the <code>v1.4.0</code> badge is nearly invisible in light theme when the Changelog tab is inactive.</p>
+          <p class="rev-fix"><b>Fix:</b> Replace with a CSS class using theme-aware tokens.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">frontend</span><span class="rev-path">yt-dlp_web/yt-dlp_web/Components/Pages/History.razor:20</span></div>
+          <p class="rev-body">Applies Bootstrap <code>.spinner-border</code> directly to an <code>&lt;svg&gt;</code> while loading, drawing a circular border around the refresh icon.</p>
+          <p class="rev-fix"><b>Fix:</b> Toggle a CSS spin class on the icon or render a dedicated spinner element.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">frontend</span><span class="rev-path">yt-dlp_web/yt-dlp_web/wwwroot/manifest.webmanifest:7</span></div>
+          <p class="rev-body"><code>"background_color": "#f6f7f9"</code> is light while the app defaults to dark theme (<code>#0b0c10</code>), causing a light splash flash on installed PWAs.</p>
+          <p class="rev-fix"><b>Fix:</b> Align <code>background_color</code> with the default dark background or document the theme choice.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">infra</span><span class="rev-path">docker-compose.yml:12,46-48</span></div>
+          <p class="rev-body">Defines an unused <code>yt-dlp-web_data</code> named volume and hardcodes <code>UPDATE_YTDLP=1</code> instead of <code>${UPDATE_YTDLP:-1}</code>.</p>
+          <p class="rev-fix"><b>Fix:</b> Remove the unused volume and parameterize <code>UPDATE_YTDLP</code>.</p>
+        </div>
+
+        <div class="rev-item">
+          <div class="rev-head"><span class="rev-tag sev-nit">Nit</span><span class="rev-tag">infra</span><span class="rev-path">.github/workflows/ci.yml:32-34</span></div>
+          <p class="rev-body">Installs .NET <code>10.0.x</code> alongside <code>8.0.x</code> even though every project targets <code>net8.0</code>.</p>
+          <p class="rev-fix"><b>Fix:</b> Remove <code>10.0.x</code> unless multi-SDK testing is intentional (note: verify whether <code>.slnx</code> requires .NET 10 SDK first).</p>
+        </div>
+      </div>
+    </section>
+  </gx-tabs>
+</gx-questions>
+</body>
+</html>

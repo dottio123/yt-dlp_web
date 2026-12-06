@@ -1,0 +1,9 @@
+- `Home.razor`: wrapped `ytDownloadOptions.get`, `SaveOptions()`, and both `ytScroll.to` calls in `try/catch (Exception ex) when (ex is JSException or JSDisconnectedException)` to prevent circuit crashes on disconnect.
+- `Home.razor` -> `Components/Home/` (`DownloadOptionsState.cs`, `DownloadOptionsPanel.razor`, `DownloadProgressCard.razor`, `DownloadErrorCard.razor`, `DownloadResultCard.razor`, `_Imports.razor`): extracted child components and added `role="progressbar"`, `aria-valuemin="0"`, `aria-valuemax="100"`, `aria-label="Download progress"`, and conditional `aria-valuenow` (omitted when indeterminate).
+- `History.razor`: added `ConfirmAsync` catching `JSException`/`JSDisconnectedException` (returns `false`); added `GroupDomId` SHA-256 fallback for `null` `group.Token` to fix duplicate `id`/`aria-controls`; replaced `.spinner-border` on refresh `<svg>` with `.icon-spin` in `wwwroot/app.css`.
+- `Logs.razor`: updated `ApplyFilter()` to filter `allLogs` in memory for `download`/`update`/`error`/`all` instead of querying `LoggingService` per tab click.
+- `AboutModal.razor`, `MediaPlayerModal.razor`, `wwwroot/dialog.js`, `App.razor`, `wwwroot/app.css`: migrated modals to native `<dialog>` via `ytDialog.open`/`close` (`showModal()`, Escape, backdrop click, focus trap/restore); replaced inline `rgba(255,255,255,0.18)` badge with theme-aware `.about-version-badge`.
+- `wwwroot/manifest.webmanifest`: set `"background_color"` to `"#0b0c10"` matching default dark theme.
+- Commit `7cf768e` on `ghostex/f7a69c64`: `15 files changed, 809 insertions(+), 474 deletions(-)`.
+- Tests: Docker `dotnet test /work/tests/yt-dlp_web.Tests/yt-dlp_web.Tests.csproj` passed (`Passed! - Failed: 0, Passed: 233, Skipped: 0, Total: 233, Duration: 6 s`).
+- Open issues: none; live browser visual/interaction check for `<dialog>` modals not run (no screenshots per task).

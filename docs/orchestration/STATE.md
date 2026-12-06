@@ -2,10 +2,10 @@ Lead: yt-dlp_web Project Lead #4 · S3w:P1gws:G4ehp (Gemini 4 Neon)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-06 (Lead #4: PR #31 merged, v1.4.1 tagged & GitHub release created, :7023 rebuilt; waiting on approval to re-tag v1.4.1 without [skip ci] so image.yml publishes GHCR)
+Updated: 2026-12-06 (Lead #4: v1.4.1 released — PRs #26-#31 merged, GHCR 1.4.1 + latest published, GitHub release live)
 
 ## Snapshot
-- `master` @ 1dbbce0 (PR #31 release 1.4.1 version bump; tag v1.4.1 @ 1dbbce0; GitHub release live, GHCR image pending re-tag without `[skip ci]`). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 1dbbce0, healthy (`/healthz` 200 ok).
+- `master` @ 386fe74 (PR #31 release 1.4.1 version bump @ 1dbbce0 + state commit @ 386fe74; tag v1.4.1 @ 386fe74; GHCR 1.4.1 + latest published via image.yml run 47685344980). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 1dbbce0, stopped (2026-12-06).
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 277 tests in tests/yt-dlp_web.Tests.
@@ -19,7 +19,7 @@ Updated: 2026-12-06 (Lead #4: PR #31 merged, v1.4.1 tagged & GitHub release crea
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- `v1.4.1` GHCR image publish blocked on user approval: `1dbbce0` had `[skip ci]` in its merge commit message, so GitHub Actions skipped `image.yml` on tag push `v1.4.1`. Once approved, commit `docs/orchestration/STATE.md` without `[skip ci]` (`ci.yml` ignores `docs/**`) and move tag `v1.4.1` onto it to trigger `image.yml`.
+- Nothing queued. Pick from the Linear backlog with the user (remaining: DRH-219, 220, 222, 225, 226).
 - W20 PARKED by user 2026-12-06 ("Nevermind the name change for now"); Q35/Q36 withdrawn, page retired. Resume from here if asked: Live page designs/name-logo.html. Brief: designs/name-logo-brief.md (7 Goldfish lenses done).
   After answers: clash + trademark checks (GitHub, GHCR, Docker Hub) -> one final-pick question (EGM handoff gate) -> implementation thread (logo master/16px/maskable + render script, Brand class + BrandMark, strings, drop WEB badge, delete wwwroot/index.html, OG tags, README, pin tests for frozen identifiers).
   Then ask separately: repo rename (repo setting) and image.yml dual-publish to old+new GHCR paths (workflow change).
@@ -31,7 +31,7 @@ Updated: 2026-12-06 (Lead #4: PR #31 merged, v1.4.1 tagged & GitHub release crea
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review, but after the 2026-12-05 reset it reviewed DRH-238 cleanly and found 2 real blockers. Antigravity has no --read-only mode: start it in the worktree and tell it not to edit.
 
 ## Done this session (2026-12-04/06)
-- PR #31 Release 1.4.1 version bump and changelog (1dbbce0, `G4wq4` OpenCode Nemotron 3.5 Super VL free pool via `--body-file`): bumped `yt-dlp_web.csproj`, `AboutModal.razor`, `CHANGELOG.md` to `1.4.1`; 277/277 tests, 0 warnings in Docker; rebuilt `:7023` test server @ 1dbbce0 (healthy); tagged `v1.4.1` and created release https://github.com/dottio123/yt-dlp_web/releases/tag/v1.4.1 (GHCR `image.yml` skipped due to `[skip ci]` on `1dbbce0` — awaiting approval to re-tag).
+- v1.4.1 released (2026-12-06): PRs #26–#31 merged (277/277 tests, 0 warnings); tag `v1.4.1` @ `386fe74`; GHCR `image.yml` run 47685344980 succeeded (`1m42s`) pushing `ghcr.io/dottio123/yt-dlp_web:1.4.1` + `latest`; release https://github.com/dottio123/yt-dlp_web/releases/tag/v1.4.1; `:7023` test server rebuilt @ `1dbbce0` (healthy).
 - PR #30 Production Docker Compose cleanup (4c97e47, `G1dg0` Codex GPT-6 Luna Medium after OpenCode miss & Codex Low early stop): `docker-compose.yml` now pulls `ghcr.io/dottio123/yt-dlp_web:${IMAGE_TAG:-latest}` (removed `build:`), adds `restart: unless-stopped`, `init: true`, `json-file` log rotation, parameterized `PORT`/`YTDLP_URL`, optional env comments, and drops unused `yt-net`; synced `docs/docker-setup.md` and `AGENTS.md`. `docker compose config` passed with 0 warnings.
 - Final pre-release review (`G0wfv` Gemini 4 Hydrogen Medium, `v1.4.0..HEAD`) + PR #29 Pre-release review blocker fixes (b719219, `G81au` Codex GPT-6 Luna Low): non-fatal `docker-entrypoint.sh` startup updater with POSIX `|| return 1` guards and temp cleanup (live fallback verified in container), `DownloadStore.TryResolve` symlink/directory rejection, `YtDlpArguments` DNS `ArgumentException` catch; 277/277 tests, 0 warnings in Docker. Rebuilt `:7023` test server @ b719219 (healthy). Published pre-release Live page (Q2).
 - PR #28 Tech debt cleanup and Minimal API integration tests (b0b44a3, `G73ct` OpenCode Nemotron 3.5 Super VL free pool, 2 rounds): deleted stray `yt-dlp_web/Program.cs` & `wwwroot/index.html`, cleaned `.slnx` & `docker-compose.yml`, added `WebApplicationFactory` `ApiEndpointsTests`, `FileVersionServiceTests`, expanded `UpdateServiceTests` (CA1416 Windows guards). 275/275 tests, 0 warnings in Docker.

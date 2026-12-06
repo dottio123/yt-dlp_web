@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ghostex-page" content="v2">
+<title>yt-dlp_web pre-release check: 4 PRs landed, ready to test on :7023</title>
+<style>
+  .chk-list { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; color: var(--gx-text); }
+  .chk-list li { margin-bottom: 5px; overflow-wrap: anywhere; }
+  .pr-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .pr-item { padding: 12px 14px; border: 1px solid var(--gx-line); border-radius: 10px; background: var(--gx-surface); min-width: 0; }
+  .pr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 5px; min-width: 0; }
+  .pr-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--gx-line-strong); white-space: nowrap; flex: none; }
+  .pr-badge.good { color: var(--gx-good); border-color: var(--gx-good); }
+  .pr-badge.muted { color: var(--gx-muted); }
+  .pr-title { font-size: 14px; font-weight: 600; color: var(--gx-fg); overflow-wrap: anywhere; }
+  .pr-desc { margin: 0; font-size: 13px; line-height: 1.45; color: var(--gx-text); overflow-wrap: anywhere; }
+  .opt-note { margin: 6px 0 10px; font-size: 13px; line-height: 1.45; color: var(--gx-muted); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<gx-questions submit="Send to the agent">
+  <header>
+    <span class="gx-eyebrow">yt-dlp_web · Pre-Release Summary</span>
+    <h1>yt-dlp_web pre-release check: 4 PRs landed, ready to test on :7023</h1>
+    <p class="gx-lede">All four code-review bundles and every blocker/should-fix from the final pre-release review are merged on <code>master</code> (<code>b719219</code>) and running on the local test server.</p>
+    <div class="gx-stats">
+      <div class="gx-stat"><small>PRs Merged</small><b>#26 – #29</b></div>
+      <div class="gx-stat"><small>Tests (0 warn)</small><b>277 / 277</b></div>
+      <div class="gx-stat"><small>Final Review</small><b>0 Blockers</b></div>
+      <div class="gx-stat"><small>Test Server</small><b>:7023 OK</b></div>
+    </div>
+  </header>
+
+  <div class="gx-callout" data-tone="good">
+    <strong>Browser check on <a href="http://localhost:7023">http://localhost:7023</a>:</strong> Before picking a release option below, give the rebuilt test server a quick spin in dark and light themes:
+    <ul class="chk-list">
+      <li><strong>Home:</strong> Paste a link, toggle Options (refresh to confirm persistence), verify progress bar and result/error cards.</li>
+      <li><strong>About &amp; Media Player modals:</strong> Open each native <code>&lt;dialog&gt;</code>, press <code>Escape</code> and click the backdrop to close, check focus return and light-theme <code>v1.4.0</code> badge contrast.</li>
+      <li><strong>History &amp; Logs:</strong> Expand rows, verify local timestamps and refresh icon spin; switch Logs tabs (instant in-memory filter).</li>
+    </ul>
+  </div>
+
+  <h2>Release next step</h2>
+  <gx-wide>
+    <div class="gx-options" style="--gx-option-min:260px">
+      <section data-question="Q2" data-choice="release-1.4.1">
+        <span class="gx-ribbon">Recommended</span>
+        <h3>A. Cut v1.4.1 release</h3>
+        <p class="opt-note">Patch bump (<code>1.4.1</code>): updates <code>.csproj</code>, <code>CHANGELOG.md</code>, and About modal, tags <code>v1.4.1</code>, builds GHCR image, and publishes the GitHub release.</p>
+        <div class="gx-stats">
+          <div class="gx-stat"><small>SemVer</small><b>Patch</b></div>
+          <div class="gx-stat"><small>Scope</small><b>Fixes + Hardening</b></div>
+        </div>
+      </section>
+
+      <section data-question="Q2" data-choice="release-1.5.0">
+        <h3>B. Cut v1.5.0 release</h3>
+        <p class="opt-note">Minor bump (<code>1.5.0</code>): same release flow, positioning the new <code>AllowPrivateNetworkUrls</code> config, native <code>&lt;dialog&gt;</code> modals, and API test suite as a minor version.</p>
+        <div class="gx-stats">
+          <div class="gx-stat"><small>SemVer</small><b>Minor</b></div>
+          <div class="gx-stat"><small>Scope</small><b>Hardening + Config</b></div>
+        </div>
+      </section>
+
+      <section data-question="Q2" data-choice="hold-release">
+        <h3>C. Hold release for now</h3>
+        <p class="opt-note">Keep all 4 PRs on <code>master</code> without bumping or tagging yet. Use the note box if you spot anything on <code>:7023</code> or want the 2 remaining nits addressed first.</p>
+        <div class="gx-stats">
+          <div class="gx-stat"><small>Tag</small><b>None</b></div>
+          <div class="gx-stat"><small>Action</small><b>Stay on master</b></div>
+        </div>
+      </section>
+    </div>
+  </gx-wide>
+
+  <gx-question tag="Q2" title="How should we proceed with the release after your browser check?">
+    <p>Pick one release action (mutually exclusive: cut a patch tag, cut a minor tag, or hold without tagging). I recommend <strong>A (v1.4.1)</strong> since the changes are security, reliability, accessibility, and test hardening rather than new user-facing features. Add any browser findings in the note box.</p>
+    <gx-choice value="release-1.4.1" recommended>A. Cut v1.4.1 release<small>Bump version, changelog, and About modal to 1.4.1; tag and publish GHCR + GitHub release</small></gx-choice>
+    <gx-choice value="release-1.5.0">B. Cut v1.5.0 release<small>Bump version, changelog, and About modal to 1.5.0; tag and publish GHCR + GitHub release</small></gx-choice>
+    <gx-choice value="hold-release">C. Hold release for now<small>Keep master as-is; optionally fix browser findings or leftover nits first</small></gx-choice>
+  </gx-question>
+
+  <h2>What landed since v1.4.0</h2>
+  <gx-tabs>
+    <section data-tab="Landed PRs (4)">
+      <div class="pr-list">
+        <div class="pr-item">
+          <div class="pr-head">
+            <span class="pr-badge good">Merged</span>
+            <span class="pr-badge muted">Gemini Hydrogen</span>
+            <a class="pr-title" href="https://github.com/dottio123/yt-dlp_web/pull/26">PR #26 — Frontend a11y, interop guards, Home refactor &amp; native modals</a>
+          </div>
+          <p class="pr-desc">Added <code>JSException</code>/<code>JSDisconnectedException</code> guards on Home &amp; History, split 1,029-line <code>Home.razor</code> into <code>Components/Home/*</code>, added ARIA progressbar &amp; unique History row IDs, switched Logs tabs to in-memory filtering, migrated About &amp; Media Player modals to native <code>&lt;dialog&gt;</code> (<code>dialog.js</code>), fixed light-theme badge contrast, and aligned PWA splash background to <code>#0b0c10</code>.</p>
+        </div>
+
+        <div class="pr-item">
+          <div class="pr-head">
+            <span class="pr-badge good">Merged</span>
+            <span class="pr-badge muted">Codex Luna</span>
+            <a class="pr-title" href="https://github.com/dottio123/yt-dlp_web/pull/27">PR #27 — Backend security, reliability &amp; Docker hardening</a>
+          </div>
+          <p class="pr-desc">Fixed ZIP abort disposal crash with async streaming, returned HTTP <code>400</code> on <code>/api/download</code> validation errors, narrowed <code>/download</code> 404 catch, added <code>curl -fsSL</code> + <code>--version</code> atomic yt-dlp swap, cleaned failed-job orphans, redacted server paths/file listings from errors, added reparse-point delete guards, bounded <code>UpdateService</code> timeouts + safe subscriber invoke, blocked private/loopback/<code>0.0.0.0/8</code>/<code>.internal</code>/DNS-resolved private IPs (optional <code>AllowPrivateNetworkUrls</code>), switched job tokens to UTC with local History dates, and replaced sync-over-async in <code>CookieStore.CheckIn</code>.</p>
+        </div>
+
+        <div class="pr-item">
+          <div class="pr-head">
+            <span class="pr-badge good">Merged</span>
+            <span class="pr-badge muted">OpenCode Free Pool</span>
+            <a class="pr-title" href="https://github.com/dottio123/yt-dlp_web/pull/28">PR #28 — Tech debt cleanup &amp; Minimal API integration tests</a>
+          </div>
+          <p class="pr-desc">Deleted stray <code>yt-dlp_web/Program.cs</code> and unused <code>wwwroot/index.html</code>, cleaned <code>bin/Debug</code> entries from <code>yt-dlp_web.slnx</code>, removed unused volume &amp; parameterized <code>UPDATE_YTDLP</code> in <code>docker-compose.yml</code>, and added <code>WebApplicationFactory</code> <code>ApiEndpointsTests</code>, <code>FileVersionServiceTests</code>, and expanded <code>UpdateServiceTests</code> with Windows <code>CA1416</code> guards.</p>
+        </div>
+
+        <div class="pr-item">
+          <div class="pr-head">
+            <span class="pr-badge good">Merged</span>
+            <span class="pr-badge muted">Codex Luna</span>
+            <a class="pr-title" href="https://github.com/dottio123/yt-dlp_web/pull/29">PR #29 — Final pre-release review blocker &amp; hardening fixes</a>
+          </div>
+          <p class="pr-desc">Made <code>docker-entrypoint.sh</code> startup updates non-fatal with explicit POSIX <code>|| return 1</code> guards and temp cleanup (keeps existing <code>yt-dlp</code> if GitHub is unreachable), rejected directories and symlinks in <code>DownloadStore.TryResolve</code>, and caught <code>ArgumentException</code> on <code>Dns.GetHostAddresses</code> in <code>YtDlpArguments</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section data-tab="Untouched Nits &amp; Caveats">
+      <div class="pr-list">
+        <div class="pr-item">
+          <div class="pr-head"><span class="pr-badge muted">Kept intentionally</span><span class="pr-title">.github/workflows/ci.yml (.NET 10.0.x)</span></div>
+          <p class="pr-desc">Kept <code>10.0.x</code> alongside <code>8.0.x</code> because the .NET 8 SDK cannot parse <code>yt-dlp_web.slnx</code> on CI; workflow files remained untouched.</p>
+        </div>
+
+        <div class="pr-item">
+          <div class="pr-head"><span class="pr-badge muted">Deferred nit</span><span class="pr-title">DownloadErrorCard unused ErrorDetails block</span></div>
+          <p class="pr-desc">Since <code>DownloadService</code> stopped leaking raw paths/listings into <code>ErrorDetails</code>, the collapsible details slot in <code>DownloadErrorCard.razor</code> stays hidden unless populated later.</p>
+        </div>
+
+        <div class="pr-item">
+          <div class="pr-head"><span class="pr-badge muted">Deferred nit</span><span class="pr-title">Native &lt;dialog&gt; boilerplate across AboutModal &amp; MediaPlayerModal</span></div>
+          <p class="pr-desc">Both modals share small JS interop lifecycle hooks; deferred extracting a shared base wrapper to avoid extra UI churn before release.</p>
+        </div>
+
+        <div class="pr-item">
+          <div class="pr-head"><span class="pr-badge muted">Security note</span><span class="pr-title">SSRF check scope</span></div>
+          <p class="pr-desc"><code>YtDlpArguments.IsPrivateNetworkAddress</code> blocks initial private/loopback/<code>.internal</code>/DNS-resolved private targets; as documented in <code>AGENTS.md</code>, keep the container behind a reverse proxy or isolated network egress if exposing to untrusted users.</p>
+        </div>
+      </div>
+    </section>
+  </gx-tabs>
+</gx-questions>
+</body>
+</html>
