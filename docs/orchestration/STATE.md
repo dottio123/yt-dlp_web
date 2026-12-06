@@ -5,16 +5,15 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 
 ## Snapshot
-- `master` @ 47c9617 (PR #20 merged, tagged v1.3.0). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master 47c9617, healthy.
+- `master` @ 0aaf3a3 (PR #21 layout fixes merged; last tag v1.3.0 @ 47c9617). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master 0aaf3a3, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 217 tests in tests/yt-dlp_web.Tests.
 - Releases: v1.3.0 (2026-12-06) https://github.com/dottio123/yt-dlp_web/releases/tag/v1.3.0; image ghcr.io/dottio123/yt-dlp_web:1.3.0 + latest (image.yml run 47662737735 success, first run). Next release: bump csproj <Version> + About badge/changelog card first.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q26 (next-tag reserves a number; user answered Q11 as "Q12").
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q27 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Logs History layout fixes" S3w:P1gws:G7ld2 (W17), OpenCode Nemotron (free pool), branch ghostex/logs-history-layout-fixes, worktree D:/Git/yt-dlp_web-e2bd0090, task tasks/logs-history-width.md + follow-ups (fix 3 action slots). Commits bd954e6, e6e1c7d. Lead review round 1 sent: BLOCKER title/file cell rules landed inside @media 575.98px; placeholders -> invisible copies of real buttons; Lucide archive icon; IsWidePage case-insensitive.
 - "PWA install and share-to-app" S3w:P1gws:G9cro (W18, DRH-227 In Progress), OpenCode Nemotron (free pool), branch ghostex/b32f1268, worktree D:/Git/yt-dlp_web-b32f1268, task tasks/pwa-1.md, design designs/pwa.md (approved Q25).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
@@ -29,6 +28,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review, but after the 2026-12-05 reset it reviewed DRH-238 cleanly and found 2 real blockers. Antigravity has no --read-only mode: start it in the worktree and tell it not to edit.
 
 ## Done this session (2026-12-04/06)
+- PR #21 W17 layout fixes (0aaf3a3), OpenCode Nemotron free pool, 3 Lead review rounds (title-cell CSS inside phone media query; placeholders = invisible copies of real buttons; Lucide archive zip icon; files sub-table file cell widened outer table). History/Logs container 1280px. 217 tests, CI pass. User visual check asked (W17 Q27).
 - v1.3.0 released: PR #20 version bump + changelog (47c9617), OpenCode Nemotron free pool, 217 tests, CI pass; tag v1.3.0, image.yml pushed GHCR 1.3.0 + latest, GitHub release created. Annotation: Node.js 20 actions deprecated (forced to Node 24), not failing.
 - PR #19 DRH-239 visual polish round 2 (7f58a30), Gemini 4 Hydrogen (Antigravity), 4 rounds: full design pass + 5 user findings (Q19) -> approved look (Q20) + collapsed-rail icon fix + motion system -> user: slide open (Q21) -> grid 0fr/1fr reveals, always-rendered collapsibles with inert -> Ship it (Q22). Lead reviews: duplicate live-region announcement, overflow:visible discrete flip spilling content during open. 217 tests, CI pass.
 - PR #18 DRH-238 visual cleanup (a6054df), Codex Sol High: audit (27 items) -> user picked all 4 bundles (Q18) -> implement. Reviews: Lead (About trigger moved out of sidebar, global 40px buttons), Gemini 4 Hydrogen via Antigravity on user request (13 findings incl. 2 blockers: Bootstrap .text-muted !important beat the token; focus ring lost to Bootstrap focus rules), Lead (mouse-click red ring, toolbar grid lost to d-flex !important). Contrast >=4.90:1 both themes. 217 tests, Playwright 4 pages x 2 themes x 1280/390.
