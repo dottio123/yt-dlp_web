@@ -1,14 +1,14 @@
-Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
+Lead: yt-dlp_web Project Lead #4 · S3w:P1gws:G4ehp (Gemini 4 Neon)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-06 (Lead #3: v1.4.0 released; rename parked; next: pick backlog items)
+Updated: 2026-12-06 (Lead #4: PR #31 merged, v1.4.1 tagged & GitHub release created, :7023 rebuilt; waiting on approval to re-tag v1.4.1 without [skip ci] so image.yml publishes GHCR)
 
 ## Snapshot
-- `master` @ fb14560 (PR #25 release 1.4.0; last tag v1.4.0 @ fb14560). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master fb14560, healthy.
+- `master` @ 1dbbce0 (PR #31 release 1.4.1 version bump; tag v1.4.1 @ 1dbbce0; GitHub release live, GHCR image pending re-tag without `[skip ci]`). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 1dbbce0, healthy (`/healthz` 200 ok).
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
-- Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 217 tests in tests/yt-dlp_web.Tests.
+- Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 277 tests in tests/yt-dlp_web.Tests.
 - Releases: v1.3.0 (2026-12-06) https://github.com/dottio123/yt-dlp_web/releases/tag/v1.3.0; image ghcr.io/dottio123/yt-dlp_web:1.3.0 + latest (image.yml run 47662737735 success, first run). Next release: bump csproj <Version> + About badge/changelog card first.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q30 (next-tag reserves a number; user answered Q11 as "Q12").
@@ -19,6 +19,7 @@ Updated: 2026-12-06 (Lead #3: v1.4.0 released; rename parked; next: pick backlog
   rebuild test server, ask user to check in browser.
 
 ## Next up
+- `v1.4.1` GHCR image publish blocked on user approval: `1dbbce0` had `[skip ci]` in its merge commit message, so GitHub Actions skipped `image.yml` on tag push `v1.4.1`. Once approved, commit `docs/orchestration/STATE.md` without `[skip ci]` (`ci.yml` ignores `docs/**`) and move tag `v1.4.1` onto it to trigger `image.yml`.
 - W20 PARKED by user 2026-12-06 ("Nevermind the name change for now"); Q35/Q36 withdrawn, page retired. Resume from here if asked: Live page designs/name-logo.html. Brief: designs/name-logo-brief.md (7 Goldfish lenses done).
   After answers: clash + trademark checks (GitHub, GHCR, Docker Hub) -> one final-pick question (EGM handoff gate) -> implementation thread (logo master/16px/maskable + render script, Brand class + BrandMark, strings, drop WEB badge, delete wwwroot/index.html, OG tags, README, pin tests for frozen identifiers).
   Then ask separately: repo rename (repo setting) and image.yml dual-publish to old+new GHCR paths (workflow change).
@@ -30,6 +31,13 @@ Updated: 2026-12-06 (Lead #3: v1.4.0 released; rename parked; next: pick backlog
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review, but after the 2026-12-05 reset it reviewed DRH-238 cleanly and found 2 real blockers. Antigravity has no --read-only mode: start it in the worktree and tell it not to edit.
 
 ## Done this session (2026-12-04/06)
+- PR #31 Release 1.4.1 version bump and changelog (1dbbce0, `G4wq4` OpenCode Nemotron 3.5 Super VL free pool via `--body-file`): bumped `yt-dlp_web.csproj`, `AboutModal.razor`, `CHANGELOG.md` to `1.4.1`; 277/277 tests, 0 warnings in Docker; rebuilt `:7023` test server @ 1dbbce0 (healthy); tagged `v1.4.1` and created release https://github.com/dottio123/yt-dlp_web/releases/tag/v1.4.1 (GHCR `image.yml` skipped due to `[skip ci]` on `1dbbce0` — awaiting approval to re-tag).
+- PR #30 Production Docker Compose cleanup (4c97e47, `G1dg0` Codex GPT-6 Luna Medium after OpenCode miss & Codex Low early stop): `docker-compose.yml` now pulls `ghcr.io/dottio123/yt-dlp_web:${IMAGE_TAG:-latest}` (removed `build:`), adds `restart: unless-stopped`, `init: true`, `json-file` log rotation, parameterized `PORT`/`YTDLP_URL`, optional env comments, and drops unused `yt-net`; synced `docs/docker-setup.md` and `AGENTS.md`. `docker compose config` passed with 0 warnings.
+- Final pre-release review (`G0wfv` Gemini 4 Hydrogen Medium, `v1.4.0..HEAD`) + PR #29 Pre-release review blocker fixes (b719219, `G81au` Codex GPT-6 Luna Low): non-fatal `docker-entrypoint.sh` startup updater with POSIX `|| return 1` guards and temp cleanup (live fallback verified in container), `DownloadStore.TryResolve` symlink/directory rejection, `YtDlpArguments` DNS `ArgumentException` catch; 277/277 tests, 0 warnings in Docker. Rebuilt `:7023` test server @ b719219 (healthy). Published pre-release Live page (Q2).
+- PR #28 Tech debt cleanup and Minimal API integration tests (b0b44a3, `G73ct` OpenCode Nemotron 3.5 Super VL free pool, 2 rounds): deleted stray `yt-dlp_web/Program.cs` & `wwwroot/index.html`, cleaned `.slnx` & `docker-compose.yml`, added `WebApplicationFactory` `ApiEndpointsTests`, `FileVersionServiceTests`, expanded `UpdateServiceTests` (CA1416 Windows guards). 275/275 tests, 0 warnings in Docker.
+- PR #27 Backend security, reliability, and Docker hardening (fbdb067, `G1qrb` Codex GPT-6 Luna Medium, 2 rounds after `G0fhy` Gemini 4 Hydrogen review): ZIP abort disposal + async copy, `/api/download` HTTP 400 validation, narrow `/download` 404 catch, `curl -fsSL` + `--version` atomic yt-dlp swap, failed-job orphan cleanup, error path/file-listing redaction, reparse-point delete guards, `UpdateService` timeouts + safe subscriber invoke, SSRF private/`0.0.0.0/8`/`.internal`/DNS blocking, UTC job tokens with local History dates, `DrainBoundedAsync` bound, sync CookieStore check-in, and tests (253/253 pass in Docker).
+- PR #26 Frontend a11y, interop, and UI polish (e724df8, `G860g` Gemini 4 Hydrogen Medium): JS interop guards on Home/History, Home.razor split into `Components/Home/*`, ARIA progressbar + History unique IDs, in-memory Logs filter, native `<dialog>` modals (`dialog.js`), theme-aware version badge, dark PWA splash bg. 233/233 tests pass in Docker. Browser visual check pending after all review tracks land.
+- Full codebase code review (Lead #4, `G1mkn` Gemini 4 Hydrogen Medium, read-only worktree, 6 coding review skills): 3 verified blockers, 13 should-fix, 12 nits; 233/233 unit tests pass in Docker (`mcr.microsoft.com/dotnet/sdk:8.0-alpine`). Published Live page `docs/orchestration/reports/code-review-2026-12-06.html` (Q1).
 - v1.4.0 released (user 2026-12-06, rename parked): PR #25 (fb14560), OpenCode Nemotron free pool, 233 tests, CI pass; tag v1.4.0, image.yml run 47670290016 pushed GHCR 1.4.0 + latest; release https://github.com/dottio123/yt-dlp_web/releases/tag/v1.4.0. CHANGELOG.md caught up (v1.3.0 entry is one paragraph, not bullets: nit). Test server rebuilt @ fb14560.
 - PR #24 W23 Choose File button flush in its input (867443f), OpenCode Nemotron free pool, 2 rounds (round 1 margin:0 floated the button inside the padding). Docker build pass. User confirmed (Q34).
 - PR #23 W17 History fit at laptop widths + CSS versioning (d299920), OpenCode Nemotron free pool, round 4 + follow-up. User confirmed (Q32); keeps db9a3f0 (Q31).
@@ -53,6 +61,7 @@ Updated: 2026-12-06 (Lead #3: v1.4.0 released; rename parked; next: pick backlog
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-06: GitHub Actions skips `on: push: tags: ['v*']` (`image.yml`) when the tagged commit message contains `[skip ci]`. Never put `[skip ci]` on the commit a release tag points to (a docs-only commit without `[skip ci]` skips `ci.yml` via `paths-ignore: ['docs/**']` while allowing `image.yml` to run on the tag).
 - 2026-12-06 Q33: hold v1.4.0 until the rename. Q32/Q34: History fit and Choose File look good.
 - 2026-12-06 Q31: keep db9a3f0 Cookies warning box align center (user asked the thread directly).
 - 2026-12-06 W20 answers: logo looks basic/derivative ("early AI quality"); rename the app AND the repo; name can stand alone (no yt-dlp hint); tone open; keep red; no likes/dislikes. Repo rename = repo setting -> ask before doing; GHCR path changes too.
