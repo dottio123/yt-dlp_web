@@ -79,6 +79,13 @@ public class YtDlpArgumentsTests
         Assert.Null(YtDlpArguments.Validate(new DownloadRequest { Url = url }, out _));
 
     [Fact]
+    public void Validate_OverlongHostnameDoesNotThrow()
+    {
+        var url = "https://" + new string('a', 300) + ".example/video";
+        Assert.Equal("Invalid url", YtDlpArguments.Validate(new DownloadRequest { Url = url }, out _));
+    }
+
+    [Fact]
     public void Validate_RejectsUnknownAudioFormat()
     {
         var req = new DownloadRequest
@@ -338,3 +345,4 @@ public class YtDlpArgumentsTests
         Assert.True(matchFilterIndex < dashDashIndex);
     }
 }
+

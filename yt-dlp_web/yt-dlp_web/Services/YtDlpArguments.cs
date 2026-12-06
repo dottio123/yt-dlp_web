@@ -209,7 +209,7 @@ public static partial class YtDlpArguments
             {
                 return Dns.GetHostAddresses(host).Any(IsPrivateNetworkAddress);
             }
-            catch (SocketException)
+            catch (Exception ex) when (ex is SocketException or ArgumentException)
             {
                 return false;
             }

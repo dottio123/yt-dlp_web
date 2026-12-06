@@ -48,6 +48,13 @@ public sealed class DownloadStore : IDownloadStore
             if (!string.Equals(dir, RootPath, comparison))
                 return false;
 
+            if (Path.Exists(full))
+            {
+                var attributes = File.GetAttributes(full);
+                if (attributes.HasFlag(FileAttributes.Directory) || attributes.HasFlag(FileAttributes.ReparsePoint))
+                    return false;
+            }
+
             fullPath = full;
             return true;
         }
