@@ -52,6 +52,29 @@ public class YtDlpArgumentsTests
         Assert.Null(uri);
     }
 
+    [Theory]
+    [InlineData("http://127.0.0.1/video")]
+    [InlineData("http://169.254.169.254/latest/meta-data")]
+    [InlineData("http://192.168.1.5/video")]
+    [InlineData("http://172.31.4.5/video")]
+    [InlineData("http://[::1]/video")]
+    [InlineData("http://[fe80::1]/video")]
+    [InlineData("http://[fc00::1]/video")]
+    [InlineData("http://[::ffff:127.0.0.1]/video")]
+    [InlineData("http://localhost/video")]
+    public void Validate_RejectsPrivateNetworkUrlsUnlessEnabled(string url)
+    {
+        var request = new DownloadRequest { Url = url };
+        Assert.Equal("Private network URLs are not allowed", YtDlpArguments.Validate(request, out _));
+        Assert.Null(YtDlpArguments.Validate(request, out _, allowPrivateNetworkUrls: true));
+    }
+
+    [Theory]
+    [InlineData("https://example.com/video")]
+    [InlineData("http://8.8.8.8/video")]
+    public void Validate_AllowsPublicUrls(string url) =>
+        Assert.Null(YtDlpArguments.Validate(new DownloadRequest { Url = url }, out _));
+
     [Fact]
     public void Validate_RejectsUnknownAudioFormat()
     {

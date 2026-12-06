@@ -1,10 +1,43 @@
 using System.Text;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using yt_dlp_web.Services;
 
 namespace yt_dlp_web.Tests;
 
 public class MediaPreviewTests
 {
+    [Fact]
+    public async Task Service_BlocksPrivateNetworkUrlsByDefaultAndAllowsConfiguredOverride()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var executable = Path.Combine(Path.GetTempPath(), "yt-dlp-preview-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await File.WriteAllTextAsync(executable, "#!/bin/sh\nprintf '{\"title\":\"allowed\"}'\n");
+            File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var cookies = new NoopCookieStore();
+            var blocked = new MediaPreviewService(Options.Create(new YtDlpOptions { ExecutablePath = executable }), cookies, NullLogger<MediaPreviewService>.Instance);
+            Assert.Null(await blocked.GetAsync("http://127.0.0.1/", false, null));
+            var allowed = new MediaPreviewService(Options.Create(new YtDlpOptions { AllowPrivateNetworkUrls = true, ExecutablePath = executable }), cookies, NullLogger<MediaPreviewService>.Instance);
+            Assert.Equal("allowed", (await allowed.GetAsync("http://127.0.0.1/", false, null))?.Title);
+
+            await File.WriteAllTextAsync(executable, "#!/bin/sh\nprintf '{\"title\":\"ignored\"}'\nhead -c 65537 /dev/zero | tr '\\000' x >&2\n");
+            var noisy = new MediaPreviewService(Options.Create(new YtDlpOptions { ExecutablePath = executable }), cookies, NullLogger<MediaPreviewService>.Instance);
+            Assert.Null(await noisy.GetAsync("https://example.com/video", false, null));
+        }
+        finally { File.Delete(executable); }
+    }
+
+    private sealed class NoopCookieStore : ICookieStore
+    {
+        public Task<CookieUploadResult> SaveAsync(string browserId, Stream upload, CancellationToken cancellationToken = default) => Task.FromResult(new CookieUploadResult(0, 0, null));
+        public IDisposable? BeginDownload(string browserId) => null;
+        public Task<CookieCheckout?> CheckoutAsync(string browserId, CancellationToken cancellationToken = default) => Task.FromResult<CookieCheckout?>(null);
+        public CookieStatus? GetStatus(string browserId) => null;
+        public Task<bool> DeleteAsync(string browserId) => Task.FromResult(false);
+        public void Touch(string browserId) { }
+    }
     [Fact]
     public void Cache_ExpiresAndSeparatesCookieBrowsersWithinCapacity()
     {

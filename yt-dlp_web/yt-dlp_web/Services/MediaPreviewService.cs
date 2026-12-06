@@ -86,7 +86,8 @@ public sealed class MediaPreviewService : IMediaPreviewService
 
     public async Task<MediaPreview?> GetAsync(string url, bool useCookies, string? browserId, CancellationToken cancellationToken = default)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return null;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") ||
+            (!_options.Value.AllowPrivateNetworkUrls && YtDlpArguments.IsPrivateNetworkAddress(uri))) return null;
         var yt = CookieStore.IsDomain(uri.IdnHost.TrimEnd('.'), "youtube.com") || uri.IdnHost.Equals("youtu.be", StringComparison.OrdinalIgnoreCase);
         var cookieBrowser = useCookies && yt ? browserId : null;
         var key = (uri.AbsoluteUri, cookieBrowser);
@@ -167,7 +168,8 @@ public sealed class MediaPreviewService : IMediaPreviewService
         int count;
         while ((count = await reader.ReadAsync(buffer.AsMemory(), token)) > 0)
         {
-            total = Math.Min(limit, total + count);
+            if (count > limit - total) throw new InvalidDataException("Preview error output exceeded limit.");
+            total += count;
         }
     }
 }

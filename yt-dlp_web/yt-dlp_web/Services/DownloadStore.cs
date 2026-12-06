@@ -75,25 +75,12 @@ public sealed class DownloadStore : IDownloadStore
     }
 
     public bool Delete(string fileName)
-    {
-        if (!TryResolve(fileName, out var fullPath))
-            return false;
-
-        try
-        {
-            if (File.Exists(fullPath))
-            {
-                File.Delete(fullPath);
-            }
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
+        => DeleteRegularFile(fileName, missingIsSuccess: true);
 
     public bool DeleteRegularFile(string fileName)
+        => DeleteRegularFile(fileName, missingIsSuccess: false);
+
+    private bool DeleteRegularFile(string fileName, bool missingIsSuccess)
     {
         if (!TryResolve(fileName, out var fullPath))
             return false;
@@ -105,6 +92,14 @@ public sealed class DownloadStore : IDownloadStore
                 return false;
             File.Delete(fullPath);
             return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return missingIsSuccess;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return missingIsSuccess;
         }
         catch
         {
@@ -118,21 +113,8 @@ public sealed class DownloadStore : IDownloadStore
             return 0;
 
         var count = 0;
-        foreach (var file in Directory.GetFiles(RootPath))
-        {
-            try
-            {
-                if (File.Exists(file))
-                {
-                    File.Delete(file);
-                    count++;
-                }
-            }
-            catch
-            {
-                // Continue deleting remaining files
-            }
-        }
+        foreach (var file in Directory.EnumerateFiles(RootPath))
+            if (DeleteRegularFile(Path.GetFileName(file))) count++;
 
         return count;
     }

@@ -5,8 +5,17 @@ set -eu
 if [ "${UPDATE_YTDLP:-0}" = "1" ]; then
   echo "Updating yt-dlp to latest..."
   if command -v curl > /dev/null 2>&1; then
-    curl -L -o /usr/local/bin/yt-dlp "${YTDLP_URL:-https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp}"
-    chmod +x /usr/local/bin/yt-dlp
+    tmp=/usr/local/bin/yt-dlp.tmp
+    trap 'rm -f "$tmp"' EXIT
+    curl -fsSL -o "$tmp" "${YTDLP_URL:-https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp}"
+    test -s "$tmp"
+    if head -c 512 "$tmp" | grep -Eiq '<!doctype html|<html'; then
+      echo "Downloaded yt-dlp file is HTML; keeping existing executable" >&2
+      exit 1
+    fi
+    chmod +x "$tmp"
+    mv "$tmp" /usr/local/bin/yt-dlp
+    trap - EXIT
     echo "yt-dlp updated"
   else
     echo "curl not available to update yt-dlp"

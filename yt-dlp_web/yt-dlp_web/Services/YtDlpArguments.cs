@@ -1,6 +1,7 @@
 namespace yt_dlp_web.Services;
 
 using System.Text.RegularExpressions;
+using System.Net;
 
 public static partial class YtDlpArguments
 {
@@ -27,7 +28,7 @@ public static partial class YtDlpArguments
     [GeneratedRegex(@"^[A-Za-z0-9_+/,.\[\]<>=*:!?-]{1,200}$")]
     private static partial Regex FormatRegex();
 
-    public static string? Validate(DownloadRequest req, out Uri? uri)
+    public static string? Validate(DownloadRequest req, out Uri? uri, bool allowPrivateNetworkUrls = false)
     {
         uri = null;
 
@@ -41,6 +42,9 @@ public static partial class YtDlpArguments
         {
             return "Invalid url";
         }
+
+        if (!allowPrivateNetworkUrls && IsPrivateNetworkAddress(parsedUri))
+            return "Private network URLs are not allowed";
 
         if (req.AudioFormat != null && !AudioFormats.Contains(req.AudioFormat))
         {
@@ -188,7 +192,26 @@ public static partial class YtDlpArguments
 
     public static string NewJobToken()
     {
-        return $"{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}"[..24];
+        return $"{DateTime.UtcNow:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}"[..24];
+    }
+
+    public static bool IsPrivateNetworkAddress(Uri uri)
+    {
+        var host = uri.IdnHost.TrimEnd('.');
+        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (!IPAddress.TryParse(uri.Host, out var address))
+            return false;
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+
+        if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) || address.IsIPv6LinkLocal)
+            return true;
+
+        var bytes = address.GetAddressBytes();
+        return address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+            ? bytes[0] == 10 || bytes[0] == 192 && bytes[1] == 168 || bytes[0] == 172 && bytes[1] is >= 16 and <= 31 || bytes[0] == 169 && bytes[1] == 254
+            : address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && (bytes[0] & 0xfe) == 0xfc;
     }
 
     public static string OutputTemplate(string downloadsPath, string jobToken)

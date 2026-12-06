@@ -28,8 +28,13 @@ WORKDIR /app
 #   icu-libs     – required by the .NET Globalization stack on Alpine
 #   libstdc++    – required by some .NET native components on Alpine
 RUN apk add --no-cache curl ffmpeg nodejs python3 py3-mutagen icu-libs libstdc++ su-exec tzdata \
-	&& curl -L -o /usr/local/bin/yt-dlp "${YTDLP_URL}" \
-	&& chmod +x /usr/local/bin/yt-dlp
+	&& tmp=/usr/local/bin/yt-dlp.tmp \
+	&& trap 'rm -f "$tmp"' EXIT \
+	&& curl -fsSL -o "$tmp" "${YTDLP_URL}" \
+	&& test -s "$tmp" \
+	&& ! head -c 512 "$tmp" | grep -Eiq '<!doctype html|<html' \
+	&& chmod +x "$tmp" \
+	&& mv "$tmp" /usr/local/bin/yt-dlp
 
 # Tell the .NET runtime to use the system ICU instead of the invariant mode
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false

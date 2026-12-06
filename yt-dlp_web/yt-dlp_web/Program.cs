@@ -131,9 +131,12 @@ app.MapGet("/healthz", (HealthCheckService health) =>
 });
 
 // Minimal API endpoint for /api/download — delegates to IDownloadService
-app.MapPost("/api/download", async (DownloadRequest req, IDownloadService downloadService, IClientInfoService clientInfo, HttpContext ctx) =>
+app.MapPost("/api/download", async (DownloadRequest req, IDownloadService downloadService, IClientInfoService clientInfo, IOptions<YtDlpOptions> options, HttpContext ctx) =>
 {
     req.ClientIp = clientInfo.GetClientIp();
+    if (YtDlpArguments.Validate(req, out _, options.Value.AllowPrivateNetworkUrls) is { } validationError)
+        return Results.Problem(validationError, statusCode: StatusCodes.Status400BadRequest);
+
     var result = await downloadService.DownloadAsync(req, cancellationToken: ctx.RequestAborted);
     if (!result.Success)
         return Results.Problem(result.ErrorMessage);
@@ -163,14 +166,14 @@ app.MapGet("/download/{fileName}", (string fileName, IDownloadStore store) =>
         var contentType = contentTypeProvider.TryGetContentType(fileName, out var mime) ? mime : "application/octet-stream";
         return Results.File(stream, contentType, fileName, enableRangeProcessing: true);
     }
-    catch
+    catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
     {
         return Results.NotFound();
     }
 });
 
 // Download endpoint that streams a zip of every file in a tokened group
-app.MapGet("/download-zip/{token}", (string token, IDownloadStore store, HttpContext ctx) =>
+app.MapGet("/download-zip/{token}", async (string token, IDownloadStore store, HttpContext ctx) =>
 {
     if (!DownloadZipHelper.IsValidToken(token))
         return Results.BadRequest();
@@ -204,9 +207,9 @@ app.MapGet("/download-zip/{token}", (string token, IDownloadStore store, HttpCon
     };
     ctx.Response.Headers.ContentDisposition = disposition.ToString();
 
-    using var zip = new ZipArchive(ctx.Response.Body, ZipArchiveMode.Create, leaveOpen: true);
     try
     {
+        using var zip = new ZipArchive(ctx.Response.Body, ZipArchiveMode.Create, leaveOpen: true);
         foreach (var file in group.Files)
         {
             if (ctx.RequestAborted.IsCancellationRequested)
@@ -214,9 +217,9 @@ app.MapGet("/download-zip/{token}", (string token, IDownloadStore store, HttpCon
             if (!store.TryResolve(file.Name, out var fullPath) || !File.Exists(fullPath))
                 continue;
             var entry = zip.CreateEntry(file.Name, CompressionLevel.NoCompression);
-            using var entryStream = entry.Open();
-            using var fileStream = File.OpenRead(fullPath);
-            fileStream.CopyTo(entryStream);
+            await using var entryStream = entry.Open();
+            await using var fileStream = File.OpenRead(fullPath);
+            await fileStream.CopyToAsync(entryStream, ctx.RequestAborted);
         }
     }
     catch (OperationCanceledException)
@@ -227,6 +230,10 @@ app.MapGet("/download-zip/{token}", (string token, IDownloadStore store, HttpCon
     catch (IOException)
     {
         // Client aborted mid-zip: return quietly.
+        return new EmptyResult();
+    }
+    catch (ObjectDisposedException)
+    {
         return new EmptyResult();
     }
 
@@ -305,5 +312,7 @@ sealed class EmptyResult : IResult
 {
     public Task ExecuteAsync(HttpContext context) => Task.CompletedTask;
 }
+
+public partial class Program { }
 
 // DownloadRequest is now defined in Services/DownloadService.cs
