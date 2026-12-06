@@ -43,7 +43,7 @@
                 </button>
                 <button type="button" class="btn btn-sm log-filter-tab @(activeTab == "changelog" ? "active" : "")" @onclick="@(() => activeTab = "changelog")">
                     <span>Changelog</span>
-                    <span class="badge rounded-pill tabular-nums ms-1 about-version-badge">v1.4.0</span>
+                    <span class="badge rounded-pill tabular-nums ms-1 about-version-badge">v1.4.1</span>
                 </button>
             </div>
 
@@ -72,11 +72,25 @@
                 {
                     <!-- Changelog Timeline -->
                     <div class="d-flex flex-column gap-3">
+                        <!-- v1.4.1 -->
+                        <div class="modern-card-inner p-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="status-pill status-pill-error tabular-nums">v1.4.1</span>
+                                <small class="text-muted">Latest Release</small>
+                            </div>
+                            <h6 class="fw-semibold mb-2">Security, Reliability &amp; Accessibility Hardening</h6>
+                            <ul class="small text-secondary mb-0 ps-3">
+                                <li><strong>Security:</strong> blocks private, loopback, .internal, and DNS-resolved private URLs by default (YtDlp__AllowPrivateNetworkUrls), redacts internal server paths and file listings from error responses, and rejects symlinks across download and delete paths.</li>
+                                <li><strong>Reliability:</strong> hardens ZIP downloads against mid-stream aborts, cleans up failed download leftovers, bounds yt-dlp updates with timeouts and safe subscriber notifications, and verifies downloaded yt-dlp binaries with non-fatal startup fallback.</li>
+                                <li><strong>Accessibility &amp; UI:</strong> migrates About and Media Player modals to native &lt;dialog&gt; (Escape key, backdrop close, focus trap and return), guards Blazor JS interop against tab disconnects, adds progressbar ARIA and unique History row IDs, filters Logs in memory, and aligns the PWA splash theme.</li>
+                                <li><strong>Deployment &amp; Tests:</strong> updates docker-compose.yml for production GHCR image pulls with restart policy, init, and log rotation, removes dead files, and expands test coverage with Minimal API integration tests.</li>
+                            </ul>
+                        </div>
+
                         <!-- v1.4.0 -->
                         <div class="modern-card-inner p-3">
                             <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="status-pill status-pill-error tabular-nums">v1.4.0</span>
-                                <small class="text-muted">Latest Release</small>
+                                <span class="status-pill status-pill-neutral tabular-nums">v1.4.0</span>
                             </div>
                             <h6 class="fw-semibold mb-2">Install as an App &amp; History Fixes</h6>
                             <ul class="small text-secondary mb-0 ps-3">
