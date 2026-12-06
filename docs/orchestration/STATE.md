@@ -5,7 +5,7 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 
 ## Snapshot
-- `master` @ 0aaf3a3 (PR #21 layout fixes merged; last tag v1.3.0 @ 47c9617). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master 0aaf3a3, healthy.
+- `master` @ 753b903 (PR #22 PWA merged, PR #21 layout fixes merged; last tag v1.3.0 @ 47c9617). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master 753b903, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 217 tests in tests/yt-dlp_web.Tests.
@@ -14,7 +14,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q28 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "PWA install and share-to-app" S3w:P1gws:G9cro (W18, DRH-227 In Progress), OpenCode Nemotron (free pool), branch ghostex/b32f1268, worktree D:/Git/yt-dlp_web-b32f1268, task tasks/pwa-1.md, design designs/pwa.md (approved Q25).
+- "History fit at laptop widths and CSS versioning" S3w:P1gws:G0q4o (W17 round 4), OpenCode Nemotron (free pool), branch ghostex/10c3699b, worktree D:/Git/yt-dlp_web-10c3699b, task tasks/history-fit-2.md. Why: user Q28 still saw side-scroll; Lead Playwright: fits >=1280 but at 1024 viewport needs ~811px in a 714px box; user browser also had stale app.css (no ?v, no Cache-Control).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
@@ -28,6 +28,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review, but after the 2026-12-05 reset it reviewed DRH-238 cleanly and found 2 real blockers. Antigravity has no --read-only mode: start it in the worktree and tell it not to edit.
 
 ## Done this session (2026-12-04/06)
+- PR #22 DRH-227 PWA (753b903), OpenCode Nemotron free pool, 2 Lead review rounds (icons rendered blank: rsvg dropped feDropShadow rect; maskable==regular; url->text fallback). 233 tests, CI pass. Linear Done. Icons to be swapped after W20.
 - PR #21 W17 layout fixes (0aaf3a3), OpenCode Nemotron free pool, 3 Lead review rounds (title-cell CSS inside phone media query; placeholders = invisible copies of real buttons; Lucide archive zip icon; files sub-table file cell widened outer table). History/Logs container 1280px. 217 tests, CI pass. User visual check asked (W17 Q28).
 - v1.3.0 released: PR #20 version bump + changelog (47c9617), OpenCode Nemotron free pool, 217 tests, CI pass; tag v1.3.0, image.yml pushed GHCR 1.3.0 + latest, GitHub release created. Annotation: Node.js 20 actions deprecated (forced to Node 24), not failing.
 - PR #19 DRH-239 visual polish round 2 (7f58a30), Gemini 4 Hydrogen (Antigravity), 4 rounds: full design pass + 5 user findings (Q19) -> approved look (Q20) + collapsed-rail icon fix + motion system -> user: slide open (Q21) -> grid 0fr/1fr reveals, always-rendered collapsibles with inert -> Ship it (Q22). Lead reviews: duplicate live-region announcement, overflow:visible discrete flip spilling content during open. 217 tests, CI pass.
@@ -46,6 +47,8 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-06 W20 answers: logo looks basic/derivative ("early AI quality"); rename the app AND the repo; name can stand alone (no yt-dlp hint); tone open; keep red; no likes/dislikes. Repo rename = repo setting -> ask before doing; GHCR path changes too.
+- 2026-12-06 Q28: History still side-scrolls (screenshot) -> round 4.
 - 2026-12-06 Q25: PWA design approved; make the logo more distinct from YouTube (current = red rounded square + white play triangle) and consider a new name; run an elephant/goldfish brainstorm. User asked to check skill repos for updates: pulled elephant-goldfish-model (+20), ui-ux-pro-max (+14), emilkowalski (+2).
 - 2026-12-06 Q23: tag v1.3.0 (done).
 - 2026-12-06 Q21: collapsibles/cards should slide open (height), not snap. Q22: DRH-239 Ship it.
