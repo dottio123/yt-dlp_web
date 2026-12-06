@@ -14,11 +14,12 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q30 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "History fit at laptop widths and CSS versioning" S3w:P1gws:G0q4o (W17 round 4), OpenCode Nemotron (free pool), branch ghostex/10c3699b, worktree D:/Git/yt-dlp_web-10c3699b, task tasks/history-fit-2.md. Why: user Q28 still saw side-scroll; Lead Playwright: fits >=1280 but at 1024 viewport needs ~811px in a 714px box; user browser also had stale app.css (no ?v, no Cache-Control).
+- "History fit at laptop widths and CSS versioning" S3w:P1gws:G0q4o (W17 round 4 -> follow-up: date column wrapped to 4 lines at >=1200px, files sub-table size wraps; user on aa0a2b9: "It's better"). Extra unrequested commit db9a3f0 (Cookies warning box align center): asked user (W17 Q31). Round 4, OpenCode Nemotron (free pool), branch ghostex/10c3699b, worktree D:/Git/yt-dlp_web-10c3699b, task tasks/history-fit-2.md. Why: user Q28 still saw side-scroll; Lead Playwright: fits >=1280 but at 1024 viewport needs ~811px in a 714px box; user browser also had stale app.css (no ?v, no Cache-Control).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
+- W20 Goldfish brainstorm running: 7 Claude general-purpose subagents (BRAINSTORM, lenses from D:/Git-other/elephant-goldfish-model/agents), context docs/orchestration/designs/name-logo-context.md -> write docs/orchestration/designs/name-logo-brief.md (concepts_brief).
 - v1.4.0 = W17 layout fixes + PWA (DRH-227). Bump csproj + About card before tagging.
 - W20 Q26: new logo + maybe new name via elephant/goldfish brainstorm (egm-brainstorm skill, D:/Git-other/elephant-goldfish-model/skills/egm-brainstorm/SKILL.md). Step 1 = open questions to user (asked), then readiness gate, then Goldfish lenses -> concepts_brief.md in docs/orchestration/designs/. Then swap PWA icons/name.
 
