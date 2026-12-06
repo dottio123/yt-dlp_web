@@ -83,8 +83,9 @@ docker run --rm -v "${PWD}:/host:ro" mcr.microsoft.com/dotnet/sdk:8.0-alpine sh 
    rm -rf /work/*/bin /work/*/obj /work/*/*/bin /work/*/*/obj && \
    dotnet test /work/tests/yt-dlp_web.Tests/yt-dlp_web.Tests.csproj"
 
-# container (recommended; this is the supported deployment as of v1.2)
-docker compose up --build -d        # http://localhost:7022
+# container (pulls the published GHCR image; override IMAGE_TAG to pin a release)
+docker compose up -d               # http://localhost:7022
+# local image build: docker build -f yt-dlp_web/yt-dlp_web/Dockerfile -t ghcr.io/dottio123/yt-dlp_web:latest .
 # CI: .github/workflows (build+test on PRs/master; GHCR image on v* tags). Not a required check: if Actions minutes run out, run the Docker test fallback locally before merging.
 ```
 

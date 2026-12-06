@@ -6,14 +6,35 @@ This guide covers deploying `yt-dlp_web` using Docker Compose and configuring re
 
 ## Quick Start
 
-1. Start the container:
+1. Pull and start the published GHCR image:
    ```bash
-   docker compose up --build -d
+   docker compose up -d
    ```
 2. Open your browser and navigate to:
    ```text
    http://localhost:7022
    ```
+
+---
+
+## Updating
+
+Pull the latest image and recreate the container:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+Set `IMAGE_TAG` in `.env` to pin a release instead of using `latest`.
+
+## Building from Source
+
+Clone the repository, build it with the configured image tag, then start it:
+
+```bash
+docker build -f yt-dlp_web/yt-dlp_web/Dockerfile -t ghcr.io/dottio123/yt-dlp_web:${IMAGE_TAG:-latest} .
+docker compose up -d
+```
 
 ---
 
@@ -23,6 +44,8 @@ The container is configured via environment variables in `docker-compose.yml` or
 
 | Setting | Default | Description |
 | --- | --- | --- |
+| `IMAGE_TAG` | `latest` | GHCR image tag to deploy. |
+| `PORT` | `7022` | Host port mapped to the container's HTTP port `8080`. |
 | `MAX_CONCURRENT_DOWNLOADS` | `4` | Maximum number of concurrent yt-dlp download processes. Extra requests queue and wait. Set to `0` for unlimited concurrent downloads. |
 | `DOWNLOAD_TIMEOUT_MINUTES` | `180` | Maximum duration in minutes before an active download process tree is killed. Set to `0` or negative for unlimited. |
 | `DISCONNECT_GRACE_SECONDS` | `30` | Grace period in seconds before an active download is aborted when a browser tab disconnects. Set to `0` to cancel immediately. |
@@ -30,6 +53,9 @@ The container is configured via environment variables in `docker-compose.yml` or
 | `MAX_DOWNLOADS_SIZE_GB` | `0` | Maximum total downloads folder size in GB. When exceeded, oldest eligible files are deleted; `0` disables the cap. |
 | `MIN_FREE_DISK_MB` | `500` | Minimum free disk space required before a download starts. The container measures the host disk behind `./config`; `0` disables the guard. |
 | `CLEANUP_INTERVAL_MINUTES` | `60` | Minutes between cleanup sweeps; minimum `5`. |
+| `YtDlp__CookieIdleHours` | `24` | Hours before stored cookies are deleted after inactivity; minimum `1`. |
+| `YtDlp__MaxCookieBrowsers` | `50` | Maximum browsers with stored cookies; oldest idle entries are evicted when exceeded; minimum `1`. |
+| `YtDlp__AllowPrivateNetworkUrls` | `false` | Allow media URLs that resolve to private network addresses. Keep disabled unless this access is needed. |
 | `TZ` | `UTC` | Time zone used for application log timestamps and the nightly yt-dlp update schedule (which runs at local midnight). |
 | `YtDlp__ExecutablePath` | *(auto)* | Absolute path to the `yt-dlp` executable. Defaults to `/usr/local/bin/yt-dlp` in the Linux container and `tools/yt-dlp.exe` on Windows. |
 | `YtDlp__DenoPath` | *(empty)* | Full path to the `deno` executable (optional). When set, yt-dlp uses Deno for JavaScript extraction and its directory is prepended to `PATH`. When empty, the container uses Node.js as yt-dlp's JavaScript runtime for YouTube. |
