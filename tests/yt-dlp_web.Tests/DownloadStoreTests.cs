@@ -73,6 +73,17 @@ public class DownloadStoreTests : IDisposable
     }
 
     [Fact]
+    public void TryResolve_RejectsSymlinkWhereSupported()
+    {
+        var target = Path.Combine(_tempDir, "target.mp4");
+        var link = Path.Combine(_tempDir, "link.mp4");
+        File.WriteAllText(target, "content");
+        try { File.CreateSymbolicLink(link, target); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { return; }
+        Assert.False(_store.TryResolve("link.mp4", out _));
+    }
+
+    [Fact]
     public void Delete_InvalidName_ReturnsFalseAndDeletesNothing()
     {
         var keepFile = Path.Combine(_tempDir, "keep.mp4");
