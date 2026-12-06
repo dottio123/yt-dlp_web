@@ -512,10 +512,11 @@ a:focus {
     color: var(--text-main);
     border: none;
     border-right: 1px solid var(--border-color-strong);
-    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    border-radius: calc(var(--radius-sm) - 1px) 0 0 calc(var(--radius-sm) - 1px);
     font-weight: 500;
-    height: 100%;
-    margin: 0;
+    padding: 0.5625rem 0.875rem;
+    margin: -0.5625rem -0.875rem;
+    margin-inline-end: 0.875rem;
     transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
