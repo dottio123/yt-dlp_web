@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4.1 — 2026-12-06
+
+Security, reliability, accessibility, and deployment hardening from a full codebase review.
+
+- **Security:** blocks private, loopback, `.internal`, and DNS-resolved private URLs by default (`YtDlp__AllowPrivateNetworkUrls`), redacts internal server paths and file listings from error responses, and rejects symlinks across download and delete paths.
+- **Reliability:** hardens ZIP downloads against mid-stream aborts, cleans up failed download leftovers, bounds yt-dlp updates with timeouts and safe subscriber notifications, and verifies downloaded yt-dlp binaries with non-fatal startup fallback.
+- **Accessibility &amp; UI:** migrates About and Media Player modals to native `<dialog>` (Escape key, backdrop close, focus trap and return), guards Blazor JS interop against tab disconnects, adds progressbar ARIA and unique History row IDs, filters Logs in memory, and aligns the PWA splash theme.
+- **Deployment &amp; Tests:** updates `docker-compose.yml` for production GHCR image pulls with restart policy, init, and log rotation, removes dead files, and expands test coverage with Minimal API integration tests.
+
 ## v1.4.0 — 2026-12-06
 
 Install as an App and History fixes.
