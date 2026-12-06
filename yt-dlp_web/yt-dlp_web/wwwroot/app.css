@@ -1435,6 +1435,63 @@ a:focus {
 }
 
 /* Modal Dialog */
+dialog.modal-dialog-custom {
+    background-color: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-modal);
+    width: calc(100% - 2 * var(--space-4));
+    max-width: 640px;
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    animation: slideUp var(--dur-slow) var(--ease-out) both;
+}
+
+dialog.modal-dialog-custom[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+dialog.modal-dialog-custom:not([open]) {
+    display: none;
+}
+
+dialog.modal-dialog-custom::backdrop {
+    background-color: var(--modal-backdrop);
+    backdrop-filter: blur(4px);
+    animation: fadeIn var(--dur-fast) var(--ease-out) both;
+}
+
+.modal-dialog-inner {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+    max-height: inherit;
+}
+
+.about-version-badge {
+    background-color: var(--bg-input);
+    color: var(--text-secondary);
+    font-size: 0.68rem;
+}
+
+.log-filter-tab.active .about-version-badge {
+    background-color: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+.icon-spin {
+    animation: iconSpin 0.8s linear infinite;
+}
+
+@keyframes iconSpin {
+    to { transform: rotate(360deg); }
+}
+
 .modal-backdrop-custom {
     position: fixed;
     inset: 0;
@@ -1622,9 +1679,9 @@ a:focus {
 
 /* Reduced Motion: keep functional indicators moving; instant open/close (no height animation or decorative transform) */
 @media (prefers-reduced-motion: reduce) {
-    *:not(.spinner-border):not(.progress-indeterminate):not(.progress-bar-red),
-    *:not(.spinner-border):not(.progress-indeterminate):not(.progress-bar-red)::before,
-    *:not(.spinner-border):not(.progress-indeterminate):not(.progress-bar-red)::after {
+    *:not(.spinner-border):not(.icon-spin):not(.progress-indeterminate):not(.progress-bar-red),
+    *:not(.spinner-border):not(.icon-spin):not(.progress-indeterminate):not(.progress-bar-red)::before,
+    *:not(.spinner-border):not(.icon-spin):not(.progress-indeterminate):not(.progress-bar-red)::after {
         scroll-behavior: auto !important;
         transition-property: opacity, background-color, border-color, color !important;
         transition-duration: 0.01ms !important;
@@ -1650,6 +1707,8 @@ a:focus {
 
     .modal-backdrop-custom,
     .modal-content-custom,
+    dialog.modal-dialog-custom,
+    dialog.modal-dialog-custom::backdrop,
     .preview-fade-in {
         animation: fadeIn var(--dur-fast) linear both !important;
     }
@@ -1866,6 +1925,7 @@ summary:focus-visible,
         font-size: 0.75rem;
     }
 
+    dialog.modal-dialog-custom,
     .about-modal,
     .media-modal {
         max-height: calc(100dvh - 1rem);

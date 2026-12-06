@@ -1,10 +1,12 @@
 @using yt_dlp_web.Services
 @rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 
-@if (IsOpen)
-{
-    <div class="modal-backdrop-custom" @onclick="HandleClose">
-        <div class="modal-content-custom p-4 media-modal" role="dialog" aria-modal="true" aria-labelledby="media-modal-title" @onclick:stopPropagation>
+<dialog @ref="dialogRef" class="modal-dialog-custom media-modal" aria-labelledby="media-modal-title">
+    @if (IsOpen)
+    {
+        <div class="modal-dialog-inner p-4">
             <div class="modal-header-custom">
                 <div class="d-flex align-items-center gap-2 overflow-hidden me-3">
                     <div class="modal-brand-mark" aria-hidden="true">
@@ -88,8 +90,8 @@
                 </div>
             </div>
         </div>
-    </div>
-}
+    }
+</dialog>
 
 @code {
     [Parameter] public bool IsOpen { get; set; }
@@ -99,10 +101,52 @@
     [Parameter] public IReadOnlyList<string>? SubtitleUrls { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
+    private bool _wasOpen;
+    private ElementReference dialogRef;
+    private DotNetObjectReference<MediaPlayerModal>? _dotNetRef;
+
     private bool IsAudio => MediaFileTypes.IsAudio(MediaUrl ?? string.Empty);
 
-    private async Task HandleClose()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await OnClose.InvokeAsync();
+        if (IsOpen && !_wasOpen)
+        {
+            _wasOpen = true;
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            try
+            {
+                await JS.InvokeVoidAsync("ytDialog.open", dialogRef, _dotNetRef);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+        else if (!IsOpen && _wasOpen)
+        {
+            _wasOpen = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytDialog.close", dialogRef);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+    }
+
+    private Task HandleClose() => OnClose.InvokeAsync();
+
+    [JSInvokable]
+    public Task RequestClose() => HandleClose();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_wasOpen)
+        {
+            _wasOpen = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytDialog.close", dialogRef);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+        _dotNetRef?.Dispose();
+        _dotNetRef = null;
     }
 }

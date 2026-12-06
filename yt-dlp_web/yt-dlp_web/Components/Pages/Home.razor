@@ -110,227 +110,37 @@
             <span class="small text-muted tabular-nums ms-1">@UpdateService.Status.ToDisplayText()</span>
         </div>
 
-        <button class="btn btn-ghost" @onclick="toggleOptions" disabled="@uploadingCookies" type="button" aria-expanded="@(showOptions ? "true" : "false")" aria-controls="download-options-panel">
-            <svg class="icon options-chevron @(showOptions ? "is-open" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button class="btn btn-ghost" @onclick="toggleOptions" disabled="@uploadingCookies" type="button" aria-expanded="@(options.ShowOptions ? "true" : "false")" aria-controls="download-options-panel">
+            <svg class="icon options-chevron @(options.ShowOptions ? "is-open" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
-            <span>@(showOptions ? "Hide Options" : "Download Options")</span>
+            <span>@(options.ShowOptions ? "Hide Options" : "Download Options")</span>
         </button>
     </div>
 
     <!-- Collapsible Options -->
-    <div id="download-options-panel" class="collapsible-reveal @(showOptions ? "is-open" : "")"
-         inert="@(!showOptions)" aria-hidden="@(showOptions ? "false" : "true")">
-        <div class="collapsible-reveal-inner">
-            <div class="options-panel">
-                <div class="options-section">
-                    <label class="options-section-label" for="quality">Quality</label>
-                    <div class="row g-3 align-items-center">
-                        <div class="col-md-6">
-                            <select class="form-select form-select-sm" id="quality" @bind="quality" @bind:after="QualityChanged" disabled="@extractAudio">
-                                <option value="best">@(preview?.MaxHeight is { } max ? $"Best ({max}p)" : "Best")</option>
-                                <option value="1080" disabled="@(!PreviewQuality.IsEnabled("1080", preview?.MaxHeight))">1080p</option>
-                                <option value="720" disabled="@(!PreviewQuality.IsEnabled("720", preview?.MaxHeight))">720p</option>
-                                <option value="480" disabled="@(!PreviewQuality.IsEnabled("480", preview?.MaxHeight))">480p</option>
-                                <option value="smallest">Smallest file</option>
-                            </select>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="preferMp4" @bind="preferMp4" @bind:after="SaveOptions" disabled="@extractAudio" />
-                                <label class="form-check-label" for="preferMp4">Prefer MP4</label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="options-section">
-                    <span class="options-section-label">Audio</span>
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="extractAudio" @bind="extractAudio" @bind:after="SaveOptions" />
-                                <label class="form-check-label" for="extractAudio">Extract Audio Only</label>
-                            </div>
-                            <div class="collapsible-reveal @(extractAudio ? "is-open" : "")"
-                                 inert="@(!extractAudio)" aria-hidden="@(extractAudio ? "false" : "true")">
-                                <div class="collapsible-reveal-inner">
-                                    <div class="mt-2 ms-4">
-                                        <label class="form-label small text-muted mb-1" for="audioFormatSelect">Audio Format</label>
-                                        <select id="audioFormatSelect" class="form-select form-select-sm" @bind="audioFormat" @bind:after="SaveOptions">
-                                            <option value="mp3">MP3</option>
-                                            <option value="m4a">M4A</option>
-                                            <option value="aac">AAC</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="options-section">
-                    <span class="options-section-label">Embed in file</span>
-                    <div class="row g-2">
-                        <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedMetadata" @bind="embedMetadata" @bind:after="SaveOptions" /><label class="form-check-label" for="embedMetadata">Metadata</label></div></div>
-                        <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedChapters" @bind="embedChapters" @bind:after="SaveOptions" /><label class="form-check-label" for="embedChapters">Chapters</label></div></div>
-                        <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedThumbnail" @bind="embedThumbnail" @bind:after="SaveOptions" /><label class="form-check-label" for="embedThumbnail">Thumbnail</label></div></div>
-                        <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedSubs" @bind="embedSubs" @bind:after="SaveOptions" /><label class="form-check-label" for="embedSubs">Subtitles</label></div></div>
-                    </div>
-                </div>
-
-                <div class="options-section">
-                    <span class="options-section-label">Extra files</span>
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="downloadSubs" @bind:after="SaveOptions" />
-                                <label class="form-check-label" for="downloadSubs">Download Subtitles</label>
-                            </div>
-                            <div class="collapsible-reveal @(downloadSubs ? "is-open" : "")"
-                                 inert="@(!downloadSubs)" aria-hidden="@(downloadSubs ? "false" : "true")">
-                                <div class="collapsible-reveal-inner">
-                                    <div class="mt-2 ms-4">
-                                        <label class="form-label small text-muted mb-1" for="subLangsSelect">Subtitle Languages</label>
-                                        <select id="subLangsSelect" class="form-select form-select-sm" @bind="subLangs" @bind:after="SaveOptions">
-                                            <option value="en">English Only</option>
-                                            <option value="all">All Available</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="includeThumbnail" @bind="includeThumbnail" @bind:after="SaveOptions" />
-                                <label class="form-check-label" for="includeThumbnail">Download Thumbnail Image</label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="options-section">
-                    <span class="options-section-label">Access</span>
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="useCookies" @bind="useCookies" @bind:after="CookiesToggled"
-                               aria-describedby="use-cookies-description" disabled="@(BrowserSession.BrowserId is null || isBusy || isUpdating || uploadingCookies)" />
-                        <label class="form-check-label" for="useCookies">Use cookies</label>
-                    </div>
-                    <div class="ms-4">
-                        <p id="use-cookies-description" class="small text-secondary mt-1 mb-2">
-                            @(BrowserSession.BrowserId is null ? "Cookie upload needs HTTPS." : "Use this browser’s saved cookies for YouTube downloads.")
-                        </p>
-                        @if (useCookies && BrowserSession.BrowserId is not null)
-                        {
-                            @if (cookieStatus is not null)
-                            {
-                                <p class="small text-secondary mb-2 tabular-nums">Saved cookies: @(cookieStatus.Count). Uploaded @(cookieStatus.UploadedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture)).</p>
-                            }
-                            @if (cookieRetryRequest is not null)
-                            {
-                                <p class="small fw-medium mb-2" role="status">@(savedCookiesRejected ? "Your saved cookies didn't work (expired or signed out). Upload fresh ones." : "YouTube needs you to be signed in for this video")</p>
-                            }
-                            @if (cookieStatus is null || cookieRetryRequest is not null)
-                            {
-                                <a class="small d-inline-block mb-2" href="cookies#export">How to export cookies</a>
-                                <CookieUpload InputId="download-cookies-file" SubmitLabel="@(cookieRetryRequest is null ? null : "Try again")"
-                                              AllowExisting="@(cookieStatus is not null)" Disabled="@(isBusy || isUpdating)"
-                                              UploadingChanged="@(value => uploadingCookies = value)" Submitted="CookiesSubmitted" />
-                            }
-                        }
-                        @if (cookieUploadSummary is not null)
-                        {
-                            <p class="small text-secondary mt-2 mb-0" role="status">@cookieUploadSummary</p>
-                        }
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <DownloadOptionsPanel Options="options"
+                          MaxHeight="@preview?.MaxHeight"
+                          UseCookies="useCookies"
+                          UseCookiesChanged="HandleUseCookiesChanged"
+                          BrowserId="@BrowserSession.BrowserId"
+                          IsBusy="isBusy"
+                          IsUpdating="isUpdating"
+                          UploadingCookies="uploadingCookies"
+                          CookieStatus="cookieStatus"
+                          HasCookieRetry="@(cookieRetryRequest is not null)"
+                          SavedCookiesRejected="savedCookiesRejected"
+                          CookieUploadSummary="@cookieUploadSummary"
+                          OnOptionsChanged="SaveOptions"
+                          OnQualityChanged="QualityChanged"
+                          UploadingChanged="@(value => uploadingCookies = value)"
+                          CookiesSubmitted="CookiesSubmitted" />
 </div>
 
 <!-- Real-Time Progress Component -->
 @if (isBusy)
 {
-    <div class="arrive-reveal">
-        <div class="arrive-reveal-inner">
-            <div class="progress-card mb-4">
-        <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-            <div class="d-flex align-items-center gap-2">
-                <div class="stage-badge">
-                    <div class="stage-badge-dot" aria-hidden="true"></div>
-                    <span role="status" aria-live="polite">@(currentProgress.StatusMessage)</span>
-                </div>
-            </div>
-            <div class="d-flex align-items-center gap-3">
-                <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="CancelDownload">Cancel</button>
-                <div class="d-flex align-items-baseline gap-1">
-                    @if (!currentProgress.IsIndeterminate || currentProgress.Percent > 0)
-                    {
-                        <span class="progress-percent">@($"{currentProgress.Percent:F1}%")</span>
-                    }
-                    else
-                    {
-                        <span class="spinner-border spinner-border-sm text-danger me-1" aria-hidden="true"></span>
-                        <span class="small text-muted fw-semibold">Processing...</span>
-                    }
-                </div>
-            </div>
-        </div>
-
-        <div class="progress-track">
-            <div class="progress-bar-red @(currentProgress.IsIndeterminate && currentProgress.Percent == 0 ? "progress-indeterminate" : "")"
-                 style="@(currentProgress.IsIndeterminate && currentProgress.Percent == 0 ? "" : FormattableString.Invariant($"width: {Math.Clamp(currentProgress.Percent, 2.0, 100.0):F1}%;"))">
-            </div>
-        </div>
-
-        <!-- Real-Time Stat Chips -->
-        <div class="stat-chips-grid">
-            <div class="stat-chip">
-                <span class="stat-chip-label">
-                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                    </svg>
-                    <span>Speed</span>
-                </span>
-                <span class="stat-chip-value">@(string.IsNullOrEmpty(currentProgress.Speed) ? "--" : currentProgress.Speed)</span>
-            </div>
-            <div class="stat-chip">
-                <span class="stat-chip-label">
-                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9"></circle>
-                        <polyline points="12 7 12 12 15.5 14"></polyline>
-                    </svg>
-                    <span>ETA</span>
-                </span>
-                <span class="stat-chip-value">@(string.IsNullOrEmpty(currentProgress.Eta) ? "--" : currentProgress.Eta)</span>
-            </div>
-            <div class="stat-chip">
-                <span class="stat-chip-label">
-                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                    </svg>
-                    <span>Transferred</span>
-                </span>
-                <span class="stat-chip-value">
-                    @if (!string.IsNullOrEmpty(currentProgress.DownloadedSize) && !string.IsNullOrEmpty(currentProgress.TotalSize))
-                    {
-                        <span>@currentProgress.DownloadedSize / @currentProgress.TotalSize</span>
-                    }
-                    else if (!string.IsNullOrEmpty(currentProgress.TotalSize))
-                    {
-                        <span>@currentProgress.TotalSize</span>
-                    }
-                    else
-                    {
-                        <span>--</span>
-                    }
-                </span>
-            </div>
-        </div>
-            </div>
-        </div>
-    </div>
+    <DownloadProgressCard Progress="currentProgress" OnCancel="CancelDownload" />
 }
 
 <!-- Update Notification Banner -->
@@ -388,158 +198,24 @@
 <!-- Inline Error Card -->
 @if (!string.IsNullOrEmpty(error))
 {
-    <div class="arrive-reveal">
-        <div class="arrive-reveal-inner">
-            <div class="modern-card download-error-card p-4 mb-4" id="download-error" role="alert">
-        <div class="d-flex align-items-start gap-3">
-            <div class="callout-icon callout-icon-error" aria-hidden="true">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="9.5"></circle>
-                    <line x1="12" y1="7.5" x2="12" y2="12.5"></line>
-                    <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none"></circle>
-                </svg>
-            </div>
-            <div class="flex-grow-1 min-width-0">
-                <h5 class="fw-semibold mb-1" style="color: var(--status-error-text);">Download Failed</h5>
-                <p class="text-main small mb-2">@error</p>
-                @if (!string.IsNullOrWhiteSpace(errorHint))
-                {
-                    <p class="text-secondary small mb-3">Next: @errorHint</p>
-                }
-                @if (!string.IsNullOrWhiteSpace(errorDetails))
-                {
-                    <details class="small mb-3">
-                        <summary class="text-secondary">Details</summary>
-                        <pre class="text-secondary mt-2 mb-0 font-monospace" style="white-space: pre-wrap;">@errorDetails</pre>
-                    </details>
-                }
-                <div class="d-flex align-items-center flex-wrap gap-2">
-                    <button type="button" class="btn btn-sm btn-youtube" @onclick="StartDownload" disabled="@(!CanStartDownload)">
-                        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="23 4 23 10 17 10"></polyline>
-                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-                        </svg>
-                        <span>Retry Download</span>
-                    </button>
-                    <a href="logs" class="btn btn-sm btn-secondary">
-                        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="4 17 10 11 4 5"></polyline>
-                            <line x1="12" y1="19" x2="20" y2="19"></line>
-                        </svg>
-                        <span>View System Logs</span>
-                    </a>
-                </div>
-            </div>
-        </div>
-            </div>
-        </div>
-    </div>
+    <DownloadErrorCard Error="@error"
+                       ErrorHint="@errorHint"
+                       ErrorDetails="@errorDetails"
+                       CanRetry="CanStartDownload"
+                       OnRetry="StartDownload" />
 }
 
 <!-- Modern Media Result Card with Embedded Video Player -->
 @if (!string.IsNullOrEmpty(resultUrl))
 {
-    <div class="arrive-reveal">
-        <div class="arrive-reveal-inner">
-            <div class="modern-card download-result-card p-4 mb-4" id="download-result">
-        <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-            <span class="status-pill status-pill-success">
-                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-                <span>Download Complete</span>
-            </span>
-            <button type="button" class="btn btn-sm btn-ghost" @onclick="ResetForm" title="Download another video">
-                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                    <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-                <span>Close</span>
-            </button>
-        </div>
-
-        <h5 class="fw-semibold mb-3 text-truncate" title="@fileName">@fileName</h5>
-        @if (!string.IsNullOrEmpty(resultWarning))
-        {
-            <p class="small text-secondary mb-3" role="status">@resultWarning</p>
-        }
-
-        <!-- Embedded Video / Audio Player Preview -->
-        <div class="media-player-wrapper mb-3">
-            @if (IsCurrentResultAudio)
-            {
-                <div class="p-4 text-center">
-                    <div class="mb-3">
-                        <div class="callout-icon callout-icon-brand mx-auto" style="width: 56px; height: 56px; border-radius: 50%;" aria-hidden="true">
-                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M9 18V5l12-2v13"></path>
-                                <circle cx="6" cy="18" r="3"></circle>
-                                <circle cx="18" cy="16" r="3"></circle>
-                            </svg>
-                        </div>
-                    </div>
-                    <audio controls src="@resultUrl" style="width: 100%; max-width: 500px;">
-                        Your browser does not support the audio element.
-                    </audio>
-                </div>
-            }
-            else
-            {
-                <video controls playsinline preload="metadata" src="@resultUrl">
-                    @{ var playableSubs = resultSubtitles.Where(s => string.Equals(Path.GetExtension(s.file), ".vtt", StringComparison.OrdinalIgnoreCase)).ToList(); }
-                    @for (var i = 0; i < playableSubs.Count; i++)
-                    {
-                        var subLang = MediaFileTypes.SubtitleLanguage(playableSubs[i].file ?? string.Empty);
-                        <track src="@playableSubs[i].url" kind="subtitles" srclang="@(subLang ?? "und")" label="@(subLang ?? "Subtitles")" default="@(i == 0)" />
-                    }
-                    Your browser does not support the video element.
-                </video>
-            }
-        </div>
-
-        <!-- Result Action Buttons -->
-        <div class="d-flex align-items-center flex-wrap gap-2 pt-3 border-top" style="border-color: var(--border-color) !important;">
-            <a href="@resultFullUrl" class="btn btn-youtube" download>
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="7 10 12 15 17 10"></polyline>
-                    <line x1="12" y1="15" x2="12" y2="3"></line>
-                </svg>
-                <span>Save File</span>
-            </a>
-
-            @if (!string.IsNullOrEmpty(thumbFullUrl))
-            {
-                <a href="@thumbFullUrl" class="btn btn-secondary" target="_blank" download>
-                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                        <polyline points="21 15 16 10 5 21"></polyline>
-                    </svg>
-                    <span>Thumbnail</span>
-                </a>
-            }
-
-            @if (resultSubtitles.Count > 0)
-            {
-                @foreach (var sub in resultSubtitles)
-                {
-                    <a href="@sub.url" class="btn btn-secondary" target="_blank" download>
-                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                        </svg>
-                        <span>Subtitle (@sub.file)</span>
-                    </a>
-                }
-            }
-
-            <button type="button" class="btn btn-ghost ms-auto" @onclick="ResetForm">
-                <span>Download Another</span>
-            </button>
-        </div>
-            </div>
-        </div>
-    </div>
+    <DownloadResultCard FileName="@fileName"
+                        ResultUrl="@resultUrl"
+                        ResultFullUrl="@resultFullUrl"
+                        ResultWarning="@resultWarning"
+                        IsAudio="IsCurrentResultAudio"
+                        ThumbFullUrl="@thumbFullUrl"
+                        Subtitles="resultSubtitles"
+                        OnReset="ResetForm" />
 }
 
 <!-- Info Callout Card -->
@@ -588,7 +264,6 @@
     private string? rememberedQuality;
     private bool isBusy;
     private bool isUpdating;
-    private bool showOptions;
     private string? error;
     private string? errorDetails;
     private string? errorHint;
@@ -607,18 +282,8 @@
     private string? thumbUrl;
     private string? thumbFileName;
     private string? thumbFullUrl;
-    private List<ResultFile> resultSubtitles = new();
-    private bool extractAudio;
-    private string audioFormat = "mp3";
-    private bool downloadSubs;
-    private string subLangs = "en";
-    private bool includeThumbnail;
-    private string quality = "best";
-    private bool preferMp4;
-    private bool embedMetadata;
-    private bool embedChapters;
-    private bool embedThumbnail;
-    private bool embedSubs;
+    private List<DownloadResultSubtitle> resultSubtitles = new();
+    private readonly DownloadOptionsState options = new();
 
     private DownloadProgressUpdate currentProgress = new();
     private CancellationTokenSource? downloadCts;
@@ -629,21 +294,30 @@
     {
         if (firstRender)
         {
-            var options = await JS.InvokeAsync<DownloadOptions?>("ytDownloadOptions.get");
-            if (options is not null)
+            DownloadOptionsState? saved = null;
+            try
             {
-                extractAudio = options.ExtractAudio;
-                audioFormat = AudioFormats.Contains(options.AudioFormat) ? options.AudioFormat : "mp3";
-                downloadSubs = options.DownloadSubs;
-                subLangs = SubtitleLanguages.Contains(options.SubLangs) ? options.SubLangs : "en";
-                includeThumbnail = options.IncludeThumbnail;
-                quality = options.Quality is "best" or "1080" or "720" or "480" or "smallest" ? options.Quality : "best";
-                preferMp4 = options.PreferMp4;
-                embedMetadata = options.EmbedMetadata;
-                embedChapters = options.EmbedChapters;
-                embedThumbnail = options.EmbedThumbnail;
-                embedSubs = options.EmbedSubs;
-                showOptions = options.ShowOptions;
+                saved = await JS.InvokeAsync<DownloadOptionsState?>("ytDownloadOptions.get");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                Logger.LogWarning(ex, "Failed to load saved download options.");
+            }
+
+            if (saved is not null)
+            {
+                options.ExtractAudio = saved.ExtractAudio;
+                options.AudioFormat = AudioFormats.Contains(saved.AudioFormat) ? saved.AudioFormat : "mp3";
+                options.DownloadSubs = saved.DownloadSubs;
+                options.SubLangs = SubtitleLanguages.Contains(saved.SubLangs) ? saved.SubLangs : "en";
+                options.IncludeThumbnail = saved.IncludeThumbnail;
+                options.Quality = saved.Quality is "best" or "1080" or "720" or "480" or "smallest" ? saved.Quality : "best";
+                options.PreferMp4 = saved.PreferMp4;
+                options.EmbedMetadata = saved.EmbedMetadata;
+                options.EmbedChapters = saved.EmbedChapters;
+                options.EmbedThumbnail = saved.EmbedThumbnail;
+                options.EmbedSubs = saved.EmbedSubs;
+                options.ShowOptions = saved.ShowOptions;
                 StateHasChanged();
             }
 
@@ -675,7 +349,7 @@
             {
                 await JS.InvokeVoidAsync("ytScroll.to", "download-result");
             }
-            catch (JSException ex)
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
             {
                 Logger.LogWarning(ex, "Failed to scroll to the download result.");
             }
@@ -689,28 +363,38 @@
             {
                 await JS.InvokeVoidAsync("ytScroll.to", "download-error");
             }
-            catch (JSException ex)
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
             {
                 Logger.LogWarning(ex, "Failed to scroll to the download error.");
             }
         }
     }
 
-    private Task SaveOptions() => JS.InvokeVoidAsync("ytDownloadOptions.set", new DownloadOptions
+    private async Task SaveOptions()
     {
-        ExtractAudio = extractAudio,
-        AudioFormat = audioFormat,
-        DownloadSubs = downloadSubs,
-        SubLangs = subLangs,
-        IncludeThumbnail = includeThumbnail,
-        Quality = rememberedQuality ?? quality,
-        PreferMp4 = preferMp4,
-        EmbedMetadata = embedMetadata,
-        EmbedChapters = embedChapters,
-        EmbedThumbnail = embedThumbnail,
-        EmbedSubs = embedSubs,
-        ShowOptions = showOptions
-    }).AsTask();
+        try
+        {
+            await JS.InvokeVoidAsync("ytDownloadOptions.set", new DownloadOptionsState
+            {
+                ExtractAudio = options.ExtractAudio,
+                AudioFormat = options.AudioFormat,
+                DownloadSubs = options.DownloadSubs,
+                SubLangs = options.SubLangs,
+                IncludeThumbnail = options.IncludeThumbnail,
+                Quality = rememberedQuality ?? options.Quality,
+                PreferMp4 = options.PreferMp4,
+                EmbedMetadata = options.EmbedMetadata,
+                EmbedChapters = options.EmbedChapters,
+                EmbedThumbnail = options.EmbedThumbnail,
+                EmbedSubs = options.EmbedSubs,
+                ShowOptions = options.ShowOptions
+            });
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to persist download options.");
+        }
+    }
 
     private bool CanStartDownload => !isBusy && !isUpdating && !uploadingCookies &&
         !string.IsNullOrWhiteSpace(videoUrl) && (!useCookies || cookieStatus is not null);
@@ -727,6 +411,11 @@
     private void RefreshCookieStatus() =>
         cookieStatus = BrowserSession.BrowserId is { } id ? CookieStore.GetStatus(id) : null;
 
+    private void HandleUseCookiesChanged(bool value)
+    {
+        useCookies = value;
+        CookiesToggled();
+    }
     private void CookiesToggled()
     {
         RefreshCookieStatus();
@@ -763,16 +452,16 @@
     {
         var ceiling = preview?.MaxHeight;
         if (ceiling is null) { RestoreRememberedQuality(); return; }
-        var resolved = PreviewQuality.Resolve(quality, ceiling);
-        if (resolved != quality)
-        { rememberedQuality ??= quality; quality = "best"; }
+        var resolved = PreviewQuality.Resolve(options.Quality, ceiling);
+        if (resolved != options.Quality)
+        { rememberedQuality ??= options.Quality; options.Quality = "best"; }
         else if (rememberedQuality is not null && int.TryParse(rememberedQuality, out var remembered) && remembered <= ceiling)
-        { quality = rememberedQuality; rememberedQuality = null; }
+        { options.Quality = rememberedQuality; rememberedQuality = null; }
     }
 
     private void RestoreRememberedQuality()
     {
-        if (rememberedQuality is not null) quality = rememberedQuality;
+        if (rememberedQuality is not null) options.Quality = rememberedQuality;
         rememberedQuality = null;
     }
 
@@ -802,11 +491,11 @@
     }
 
     private bool IsCurrentResultAudio =>
-        string.IsNullOrEmpty(fileName) ? extractAudio : MediaFileTypes.IsAudio(fileName);
+        string.IsNullOrEmpty(fileName) ? options.ExtractAudio : MediaFileTypes.IsAudio(fileName);
 
     private async Task toggleOptions()
     {
-        showOptions = !showOptions;
+        options.ShowOptions = !options.ShowOptions;
         await SaveOptions();
     }
 
@@ -859,17 +548,17 @@
         {
             Url = videoUrl,
             ClientIp = ClientInfo.GetClientIp(),
-            ExtractAudio = extractAudio,
-            AudioFormat = audioFormat,
-            DownloadSubs = downloadSubs,
-            SubLangs = subLangs,
-            IncludeThumbnail = includeThumbnail,
-            Quality = quality,
-            PreferMp4 = preferMp4,
-            EmbedMetadata = embedMetadata,
-            EmbedChapters = embedChapters,
-            EmbedThumbnail = embedThumbnail,
-            EmbedSubs = embedSubs
+            ExtractAudio = options.ExtractAudio,
+            AudioFormat = options.AudioFormat,
+            DownloadSubs = options.DownloadSubs,
+            SubLangs = options.SubLangs,
+            IncludeThumbnail = options.IncludeThumbnail,
+            Quality = options.Quality,
+            PreferMp4 = options.PreferMp4,
+            EmbedMetadata = options.EmbedMetadata,
+            EmbedChapters = options.EmbedChapters,
+            EmbedThumbnail = options.EmbedThumbnail,
+            EmbedSubs = options.EmbedSubs
         });
     }
 
@@ -918,7 +607,7 @@
                 errorHint = result.ErrorHint;
                 if (result.IsSignInError)
                 {
-                    showOptions = true;
+                    options.ShowOptions = true;
                     if (BrowserSession.BrowserId is not null)
                     {
                         RefreshCookieStatus();
@@ -948,7 +637,7 @@
                 if (!string.IsNullOrEmpty(sub.Url) && !string.IsNullOrEmpty(sub.File))
                 {
                     var absUrl = Nav.ToAbsoluteUri($"download/{Uri.EscapeDataString(sub.File)}").ToString();
-                    resultSubtitles.Add(new ResultFile { url = absUrl, file = sub.File });
+                    resultSubtitles.Add(new DownloadResultSubtitle(absUrl, sub.File));
                 }
             }
         }
@@ -1005,25 +694,4 @@
         }
     }
 
-    private class ResultFile
-    {
-        public string? url { get; set; }
-        public string? file { get; set; }
-    }
-
-    private sealed class DownloadOptions
-    {
-        public bool ExtractAudio { get; set; }
-        public string AudioFormat { get; set; } = "mp3";
-        public bool DownloadSubs { get; set; }
-        public string SubLangs { get; set; } = "en";
-        public bool IncludeThumbnail { get; set; }
-        public string Quality { get; set; } = "best";
-        public bool PreferMp4 { get; set; }
-        public bool EmbedMetadata { get; set; }
-        public bool EmbedChapters { get; set; }
-        public bool EmbedThumbnail { get; set; }
-        public bool EmbedSubs { get; set; }
-        public bool ShowOptions { get; set; }
-    }
 }
