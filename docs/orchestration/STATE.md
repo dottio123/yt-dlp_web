@@ -14,7 +14,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q30 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "History fit at laptop widths and CSS versioning" S3w:P1gws:G0q4o (W17 round 4 -> follow-up: date column wrapped to 4 lines at >=1200px, files sub-table size wraps; user on aa0a2b9: "It's better"). Extra unrequested commit db9a3f0 (Cookies warning box align center): asked user (W17 Q31). Round 4, OpenCode Nemotron (free pool), branch ghostex/10c3699b, worktree D:/Git/yt-dlp_web-10c3699b, task tasks/history-fit-2.md. Why: user Q28 still saw side-scroll; Lead Playwright: fits >=1280 but at 1024 viewport needs ~811px in a 714px box; user browser also had stale app.css (no ?v, no Cache-Control).
+- "History fit at laptop widths and CSS versioning" S3w:P1gws:G0q4o (W17 round 4 -> follow-up: date column wrapped to 4 lines at >=1200px, files sub-table size wraps; user on aa0a2b9: "It's better"). Extra unrequested commit db9a3f0 (Cookies warning box align center): user keeps it (Q31: user sent that request to the thread directly). Fix 633314c on test server; waiting on user visual check W17 Q32. Round 4, OpenCode Nemotron (free pool), branch ghostex/10c3699b, worktree D:/Git/yt-dlp_web-10c3699b, task tasks/history-fit-2.md. Why: user Q28 still saw side-scroll; Lead Playwright: fits >=1280 but at 1024 viewport needs ~811px in a 714px box; user browser also had stale app.css (no ?v, no Cache-Control).
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
@@ -48,6 +48,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-06 Q31: keep db9a3f0 Cookies warning box align center (user asked the thread directly).
 - 2026-12-06 W20 answers: logo looks basic/derivative ("early AI quality"); rename the app AND the repo; name can stand alone (no yt-dlp hint); tone open; keep red; no likes/dislikes. Repo rename = repo setting -> ask before doing; GHCR path changes too.
 - 2026-12-06 Q29 (W20): users = me + people I share with, anyone can self-host from the repo; logo must work everywhere; OK that repo rename changes the image path. Q30 = EGM readiness gate.
 - 2026-12-06 Q28: History still side-scrolls (screenshot) -> round 4.
