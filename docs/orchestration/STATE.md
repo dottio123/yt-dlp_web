@@ -2,10 +2,10 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-06 (Lead #3: W20 name/logo shortlist out as Q35/Q36; v1.4.0 waits for the rename)
+Updated: 2026-12-06 (Lead #3: v1.4.0 released; rename parked; next: pick backlog items)
 
 ## Snapshot
-- `master` @ 867443f (PR #24 Choose File, PR #23 History fit, PR #22 PWA; last tag v1.3.0 @ 47c9617). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master 867443f, healthy.
+- `master` @ fb14560 (PR #25 release 1.4.0; last tag v1.4.0 @ fb14560). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master fb14560, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 217 tests in tests/yt-dlp_web.Tests.
@@ -14,7 +14,7 @@ Updated: 2026-12-06 (Lead #3: W20 name/logo shortlist out as Q35/Q36; v1.4.0 wai
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q30 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Release 1.4.0 version bump" S3w:P1gws:G4w9q (W21), OpenCode Nemotron free pool, task tasks/release-1.4.0.md (csproj 1.4.0, About card, CHANGELOG v1.3.0+v1.4.0). Then PR, merge, tag v1.4.0, image.yml, GitHub release.
+- None running. Note: G4w9q (OpenCode, --body-file start) committed straight onto local master in the main checkout, not a worktree; Lead moved it to a branch for the PR. Check `git worktree list` after free-pool threads.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
@@ -22,7 +22,7 @@ Updated: 2026-12-06 (Lead #3: W20 name/logo shortlist out as Q35/Q36; v1.4.0 wai
 - W20 PARKED by user 2026-12-06 ("Nevermind the name change for now"); Q35/Q36 withdrawn, page retired. Resume from here if asked: Live page designs/name-logo.html. Brief: designs/name-logo-brief.md (7 Goldfish lenses done).
   After answers: clash + trademark checks (GitHub, GHCR, Docker Hub) -> one final-pick question (EGM handoff gate) -> implementation thread (logo master/16px/maskable + render script, Brand class + BrandMark, strings, drop WEB badge, delete wwwroot/index.html, OG tags, README, pin tests for frozen identifiers).
   Then ask separately: repo rename (repo setting) and image.yml dual-publish to old+new GHCR paths (workflow change).
-- W21 v1.4.0 released now without the rename (user 2026-12-06, overrides Q33). Contents: W17 layout fixes, Choose File fix, PWA (DRH-227). Bump csproj <Version> + About badge/changelog card (CHANGELOG.md stale at v1.2.1), tag, image.yml, GitHub release.
+- Nothing queued. Pick from the Linear backlog with the user.
 
 ## Pools note
 - 2026-12-05 user: new OpenRouter skill/update; OpenRouter free models are available in OpenCode with API access ($10 credit → 1,000/day, 20/min).
@@ -30,6 +30,7 @@ Updated: 2026-12-06 (Lead #3: W20 name/logo shortlist out as Q35/Q36; v1.4.0 wai
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review, but after the 2026-12-05 reset it reviewed DRH-238 cleanly and found 2 real blockers. Antigravity has no --read-only mode: start it in the worktree and tell it not to edit.
 
 ## Done this session (2026-12-04/06)
+- v1.4.0 released (user 2026-12-06, rename parked): PR #25 (fb14560), OpenCode Nemotron free pool, 233 tests, CI pass; tag v1.4.0, image.yml run 47670290016 pushed GHCR 1.4.0 + latest; release https://github.com/dottio123/yt-dlp_web/releases/tag/v1.4.0. CHANGELOG.md caught up (v1.3.0 entry is one paragraph, not bullets: nit). Test server rebuilt @ fb14560.
 - PR #24 W23 Choose File button flush in its input (867443f), OpenCode Nemotron free pool, 2 rounds (round 1 margin:0 floated the button inside the padding). Docker build pass. User confirmed (Q34).
 - PR #23 W17 History fit at laptop widths + CSS versioning (d299920), OpenCode Nemotron free pool, round 4 + follow-up. User confirmed (Q32); keeps db9a3f0 (Q31).
 - W20 EGM brainstorm: 7 Goldfish lenses -> designs/name-logo-brief.md + Live page Q35/Q36.
