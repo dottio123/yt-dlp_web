@@ -12,12 +12,20 @@ public static class SharedLinkParser
     /// <summary>
     /// Returns the first absolute http/https link found in <paramref name="url"/>, else in
     /// <paramref name="text"/>, with trailing punctuation trimmed. Returns null when there is no
-    /// usable link, the input is whitespace-only, or it exceeds <see cref="MaxLength"/> characters.
-    /// Only http/https schemes are accepted.
+    /// usable link, or when both inputs are whitespace-only or exceed <see cref="MaxLength"/>
+    /// characters. Only http/https schemes are accepted.
     /// </summary>
     public static string? Extract(string? url, string? text)
     {
-        var source = !string.IsNullOrWhiteSpace(url) ? url : text;
+        // url first, else text — even when url is non-blank but has no usable link, or is too long.
+        var link = TryExtract(url);
+        if (link is not null)
+            return link;
+        return TryExtract(text);
+    }
+
+    private static string? TryExtract(string? source)
+    {
         if (string.IsNullOrWhiteSpace(source) || source.Length > MaxLength)
             return null;
 

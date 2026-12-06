@@ -18,6 +18,21 @@ public class SharedLinkParserTests
         Assert.Equal("https://youtu.be/from_url", link);
     }
 
+    [Fact]
+    public void Extract_UrlHasNoLink_FallsBackToText()
+    {
+        var link = SharedLinkParser.Extract("just some words", "see https://youtu.be/fallback-link");
+        Assert.Equal("https://youtu.be/fallback-link", link);
+    }
+
+    [Fact]
+    public void Extract_UrlTooLong_FallsBackToText()
+    {
+        var tooLong = new string('x', 2500);
+        var link = SharedLinkParser.Extract(tooLong, "see https://youtu.be/fallback-link");
+        Assert.Equal("https://youtu.be/fallback-link", link);
+    }
+
     [Theory]
     [InlineData("javascript:alert(1)")]
     [InlineData("ftp://example.com/x")]
