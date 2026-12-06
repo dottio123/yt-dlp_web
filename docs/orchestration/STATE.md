@@ -11,7 +11,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 217 tests in tests/yt-dlp_web.Tests.
 - Releases: v1.3.0 (2026-12-06) https://github.com/dottio123/yt-dlp_web/releases/tag/v1.3.0; image ghcr.io/dottio123/yt-dlp_web:1.3.0 + latest (image.yml run 47662737735 success, first run). Next release: bump csproj <Version> + About badge/changelog card first.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q24 (next-tag reserves a number; user answered Q11 as "Q12").
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q25 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
 - "Logs wrap and History width fix" S3w:P1gws:G7ld2 (W17), OpenCode Nemotron 3.5 Super (free pool), branch ghostex/e2bd0090, worktree D:/Git/yt-dlp_web-e2bd0090, task tasks/logs-history-width.md. User report 2026-12-06: Logs details not wrapping on desktop; History table side-scrolls; + fix 3 (follow-up): History actions misalign when a zip button exists -> fixed slots Play|Save|Zip|Delete with invisible placeholders, distinct archive icon for zip.
@@ -19,7 +19,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- W16 Q24 asked: which feature next (recommended DRH-219 download queue; DRH-220 playlist depends on it; DRH-225 auth = paid model, not free pool). Design sign-off before code.
+- 2026-12-06 Q24: user picked PWA (DRH-227) for the next release (v1.4.0 with W17 layout fixes). W18 Q25 asked: design sign-off (manifest + icons from favicon.svg + apple-touch-icon; GET share_target -> /?url=&text=&title=, Home picks first http(s) link, fills box + preview, user taps Download; no service worker; HTTPS needed).
 
 ## Pools note
 - 2026-12-05 user: new OpenRouter skill/update; OpenRouter free models are available in OpenCode with API access ($10 credit → 1,000/day, 20/min).
