@@ -14,15 +14,15 @@ Updated: 2026-12-06 (Lead #3: W20 name/logo shortlist out as Q35/Q36; v1.4.0 wai
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q30 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- None running (G0q4o and G4ats resolved).
+- "Release 1.4.0 version bump" S3w:P1gws:G4w9q (W21), OpenCode Nemotron free pool, task tasks/release-1.4.0.md (csproj 1.4.0, About card, CHANGELOG v1.3.0+v1.4.0). Then PR, merge, tag v1.4.0, image.yml, GitHub release.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- W20 waiting on Q35 (names to check) + Q36 (logo directions to draw), Live page designs/name-logo.html. Brief: designs/name-logo-brief.md (7 Goldfish lenses done).
+- W20 PARKED by user 2026-12-06 ("Nevermind the name change for now"); Q35/Q36 withdrawn, page retired. Resume from here if asked: Live page designs/name-logo.html. Brief: designs/name-logo-brief.md (7 Goldfish lenses done).
   After answers: clash + trademark checks (GitHub, GHCR, Docker Hub) -> one final-pick question (EGM handoff gate) -> implementation thread (logo master/16px/maskable + render script, Brand class + BrandMark, strings, drop WEB badge, delete wwwroot/index.html, OG tags, README, pin tests for frozen identifiers).
   Then ask separately: repo rename (repo setting) and image.yml dual-publish to old+new GHCR paths (workflow change).
-- W21 v1.4.0 waits for the rename (Q33). Contents: W17 layout fixes, Choose File fix, PWA (DRH-227), new identity. Bump csproj <Version> + About badge/changelog card (CHANGELOG.md stale at v1.2.1), tag, image.yml, GitHub release.
+- W21 v1.4.0 released now without the rename (user 2026-12-06, overrides Q33). Contents: W17 layout fixes, Choose File fix, PWA (DRH-227). Bump csproj <Version> + About badge/changelog card (CHANGELOG.md stale at v1.2.1), tag, image.yml, GitHub release.
 
 ## Pools note
 - 2026-12-05 user: new OpenRouter skill/update; OpenRouter free models are available in OpenCode with API access ($10 credit → 1,000/day, 20/min).
