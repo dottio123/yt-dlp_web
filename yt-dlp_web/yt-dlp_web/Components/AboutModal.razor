@@ -42,7 +42,7 @@
                 </button>
                 <button type="button" class="btn btn-sm log-filter-tab @(activeTab == "changelog" ? "active" : "")" @onclick="@(() => activeTab = "changelog")">
                     <span>Changelog</span>
-                    <span class="badge rounded-pill tabular-nums ms-1" style="background-color: rgba(255,255,255,0.18); color: inherit; font-size: 0.68rem;">v1.2.1</span>
+                    <span class="badge rounded-pill tabular-nums ms-1" style="background-color: rgba(255,255,255,0.18); color: inherit; font-size: 0.68rem;">v1.3.0</span>
                 </button>
             </div>
 
@@ -71,11 +71,28 @@
                 {
                     <!-- Changelog Timeline -->
                     <div class="d-flex flex-column gap-3">
+                        <!-- v1.3.0 -->
+                        <div class="modern-card-inner p-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="status-pill status-pill-error tabular-nums">v1.3.0</span>
+                                <small class="text-muted">Latest Release</small>
+                            </div>
+                            <h6 class="fw-semibold mb-2">Quality Picker, History &amp; New Look</h6>
+                            <ul class="small text-secondary mb-0 ps-3">
+                                <li><strong>Quality &amp; Embeds:</strong> pick video quality and audio format; embed thumbnail, metadata, chapters and subtitles.</li>
+                                <li><strong>Link Preview:</strong> paste a link to see its title, channel, length and thumbnail before downloading.</li>
+                                <li><strong>History:</strong> downloads grouped per item with search, sort, filter and disk use; multi-select delete and zip download.</li>
+                                <li><strong>Storage:</strong> optional automatic cleanup by age or total size, and a free-disk-space guard.</li>
+                                <li><strong>Clearer Errors:</strong> friendlier messages with hints; the page scrolls to the result or error when a download ends.</li>
+                                <li><strong>New Look:</strong> collapsible icon-rail sidebar, System theme option, a cleaner design across every page, smooth animations, and better keyboard and screen-reader support.</li>
+                            </ul>
+                        </div>
+
                         <!-- v1.2.1 -->
                         <div class="modern-card-inner p-3">
                             <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="status-pill status-pill-error tabular-nums">v1.2.1</span>
-                                <small class="text-muted">Latest Release</small>
+                                <span class="status-pill status-pill-neutral tabular-nums">v1.2.1</span>
+                                <small class="text-muted">Previous</small>
                             </div>
                             <h6 class="fw-semibold mb-2">Security, Reliability &amp; Subtitle Fixes</h6>
                             <ul class="small text-secondary mb-0 ps-3">
