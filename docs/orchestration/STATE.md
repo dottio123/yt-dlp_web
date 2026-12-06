@@ -2,24 +2,24 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-06 (Lead #3: DRH-238 + DRH-239 merged; next: release question)
+Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 
 ## Snapshot
-- `master` @ 7f58a30 (PR #19 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master 7f58a30 (same app code as tested 3c746cf), healthy.
+- `master` @ 47c9617 (PR #20 merged, tagged v1.3.0). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master 47c9617, healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
-- Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
+- Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 217 tests in tests/yt-dlp_web.Tests.
+- Releases: v1.3.0 (2026-12-06) https://github.com/dottio123/yt-dlp_web/releases/tag/v1.3.0; image ghcr.io/dottio123/yt-dlp_web:1.3.0 + latest (image.yml run 47662737735 success, first run). Next release: bump csproj <Version> + About badge/changelog card first.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q23 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Release 1.3.0 version bump" S3w:P1gws:G9scz (W15), OpenCode Nemotron 3.5 Super (free pool), branch ghostex/fc5bc3cb, worktree D:/Git/yt-dlp_web-fc5bc3cb, task tasks/release-1.3.0.md (csproj 1.2.1->1.3.0, About badge + v1.3.0 changelog card). Then PR, merge, tag v1.3.0 (image.yml builds GHCR on v* tags), gh release create.
+- None running.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- Release v1.3.0: user said tag it (Q23, 2026-12-06). Version bump thread running; no tags or GitHub releases exist yet (this is the first).
-- Then pick next Linear P-DRH-4 backlog items with the user: DRH-219, 220, 222, 225, 226, 227.
+- Pick next Linear P-DRH-4 backlog items with the user: DRH-219, 220, 222, 225, 226, 227.
 
 ## Pools note
 - 2026-12-05 user: new OpenRouter skill/update; OpenRouter free models are available in OpenCode with API access ($10 credit → 1,000/day, 20/min).
@@ -27,6 +27,7 @@ Updated: 2026-12-06 (Lead #3: DRH-238 + DRH-239 merged; next: release question)
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review, but after the 2026-12-05 reset it reviewed DRH-238 cleanly and found 2 real blockers. Antigravity has no --read-only mode: start it in the worktree and tell it not to edit.
 
 ## Done this session (2026-12-04/06)
+- v1.3.0 released: PR #20 version bump + changelog (47c9617), OpenCode Nemotron free pool, 217 tests, CI pass; tag v1.3.0, image.yml pushed GHCR 1.3.0 + latest, GitHub release created. Annotation: Node.js 20 actions deprecated (forced to Node 24), not failing.
 - PR #19 DRH-239 visual polish round 2 (7f58a30), Gemini 4 Hydrogen (Antigravity), 4 rounds: full design pass + 5 user findings (Q19) -> approved look (Q20) + collapsed-rail icon fix + motion system -> user: slide open (Q21) -> grid 0fr/1fr reveals, always-rendered collapsibles with inert -> Ship it (Q22). Lead reviews: duplicate live-region announcement, overflow:visible discrete flip spilling content during open. 217 tests, CI pass.
 - PR #18 DRH-238 visual cleanup (a6054df), Codex Sol High: audit (27 items) -> user picked all 4 bundles (Q18) -> implement. Reviews: Lead (About trigger moved out of sidebar, global 40px buttons), Gemini 4 Hydrogen via Antigravity on user request (13 findings incl. 2 blockers: Bootstrap .text-muted !important beat the token; focus ring lost to Bootstrap focus rules), Lead (mouse-click red ring, toolbar grid lost to d-flex !important). Contrast >=4.90:1 both themes. 217 tests, Playwright 4 pages x 2 themes x 1280/390.
 - PR #17 DRH-218 link preview (9393c72), Codex Sol High, 3 Lead review rounds (cookie checkout leak blocker, per-browser cookie cache, null-height crash, fail-fast pipes, saved quality kept). 217 tests, Playwright YouTube jNQXAC9IVRw. User confirmed (Q17).
@@ -43,6 +44,7 @@ Updated: 2026-12-06 (Lead #3: DRH-238 + DRH-239 merged; next: release question)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-06 Q23: tag v1.3.0 (done).
 - 2026-12-06 Q21: collapsibles/cards should slide open (height), not snap. Q22: DRH-239 Ship it.
 - 2026-12-05 Q20: DRH-239 new look approved ("Looks very cleaned up. Nice."); fix collapsed-rail icons + one final polish pass.
 - 2026-12-05 Q19 (answered in chat): DRH-238 not ship-ready. User found 5 issues (Cookies info icon, History card corner bevel, Select all/Delete selected wrap, nav open jump, Bootstrap blue focus on tabs) and wants Gemini to do a full pass, open to drastic changes, professional look -> DRH-239.
