@@ -47,30 +47,34 @@
         </div>
         @if (previewLoading || preview is not null || previewFailed)
         {
-            <div class="media-preview mt-3" aria-live="polite">
-                @if (previewLoading)
-                {
-                    <div class="preview-image skeleton-shimmer" aria-hidden="true"></div>
-                    <div class="preview-copy flex-grow-1">
-                        <div class="skeleton-line skeleton-line-title skeleton-shimmer"></div>
-                        <div class="skeleton-line skeleton-line-meta skeleton-shimmer mt-2"></div>
-                        <span class="visually-hidden" role="status">Loading preview</span>
+            <div class="arrive-reveal">
+                <div class="arrive-reveal-inner">
+                    <div class="media-preview mt-3" aria-live="polite">
+                        @if (previewLoading)
+                        {
+                            <div class="preview-image skeleton-shimmer" aria-hidden="true"></div>
+                            <div class="preview-copy flex-grow-1">
+                                <div class="skeleton-line skeleton-line-title skeleton-shimmer"></div>
+                                <div class="skeleton-line skeleton-line-meta skeleton-shimmer mt-2"></div>
+                                <span class="visually-hidden" role="status">Loading preview</span>
+                            </div>
+                            <span class="spinner-border spinner-border-sm flex-shrink-0" aria-hidden="true"></span>
+                        }
+                        else if (previewFailed)
+                        {
+                            <span class="small text-muted preview-fade-in">Couldn't load a preview. Check the link, or download anyway.</span>
+                        }
+                        else if (preview is not null)
+                        {
+                            @if (preview.Thumbnail is not null) { <img class="preview-image preview-fade-in" src="@preview.Thumbnail" loading="lazy" referrerpolicy="no-referrer" alt="@preview.Title" /> }
+                            <div class="preview-copy preview-fade-in">
+                                <div class="preview-title">@preview.Title</div>
+                                <div class="small text-secondary mt-1 tabular-nums">@preview.Channel@if (preview.Duration is { } seconds) { <text> · @TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? "h\\:mm\\:ss" : "m\\:ss")</text>}</div>
+                                @if (preview.IsLive) { <div class="small text-muted mt-1">Live streams can't be downloaded yet.</div> }
+                            </div>
+                        }
                     </div>
-                    <span class="spinner-border spinner-border-sm flex-shrink-0" aria-hidden="true"></span>
-                }
-                else if (previewFailed)
-                {
-                    <span class="small text-muted preview-fade-in">Couldn't load a preview. Check the link, or download anyway.</span>
-                }
-                else if (preview is not null)
-                {
-                    @if (preview.Thumbnail is not null) { <img class="preview-image preview-fade-in" src="@preview.Thumbnail" loading="lazy" referrerpolicy="no-referrer" alt="@preview.Title" /> }
-                    <div class="preview-copy preview-fade-in">
-                        <div class="preview-title">@preview.Title</div>
-                        <div class="small text-secondary mt-1 tabular-nums">@preview.Channel@if (preview.Duration is { } seconds) { <text> · @TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? "h\\:mm\\:ss" : "m\\:ss")</text>}</div>
-                        @if (preview.IsLive) { <div class="small text-muted mt-1">Live streams can't be downloaded yet.</div> }
-                    </div>
-                }
+                </div>
             </div>
         }
     </div>
@@ -106,7 +110,7 @@
             <span class="small text-muted tabular-nums ms-1">@UpdateService.Status.ToDisplayText()</span>
         </div>
 
-        <button class="btn btn-ghost" @onclick="toggleOptions" disabled="@uploadingCookies" type="button" aria-expanded="@(showOptions ? "true" : "false")">
+        <button class="btn btn-ghost" @onclick="toggleOptions" disabled="@uploadingCookies" type="button" aria-expanded="@(showOptions ? "true" : "false")" aria-controls="download-options-panel">
             <svg class="icon options-chevron @(showOptions ? "is-open" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
@@ -115,134 +119,142 @@
     </div>
 
     <!-- Collapsible Options -->
-    @if (showOptions)
-    {
-        <div class="options-panel">
-            <div class="options-section">
-                <label class="options-section-label" for="quality">Quality</label>
-                <div class="row g-3 align-items-center">
-                    <div class="col-md-6">
-                        <select class="form-select form-select-sm" id="quality" @bind="quality" @bind:after="QualityChanged" disabled="@extractAudio">
-                            <option value="best">@(preview?.MaxHeight is { } max ? $"Best ({max}p)" : "Best")</option>
-                            <option value="1080" disabled="@(!PreviewQuality.IsEnabled("1080", preview?.MaxHeight))">1080p</option>
-                            <option value="720" disabled="@(!PreviewQuality.IsEnabled("720", preview?.MaxHeight))">720p</option>
-                            <option value="480" disabled="@(!PreviewQuality.IsEnabled("480", preview?.MaxHeight))">480p</option>
-                            <option value="smallest">Smallest file</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="preferMp4" @bind="preferMp4" @bind:after="SaveOptions" disabled="@extractAudio" />
-                            <label class="form-check-label" for="preferMp4">Prefer MP4</label>
+    <div id="download-options-panel" class="collapsible-reveal @(showOptions ? "is-open" : "")"
+         inert="@(!showOptions)" aria-hidden="@(showOptions ? "false" : "true")">
+        <div class="collapsible-reveal-inner">
+            <div class="options-panel">
+                <div class="options-section">
+                    <label class="options-section-label" for="quality">Quality</label>
+                    <div class="row g-3 align-items-center">
+                        <div class="col-md-6">
+                            <select class="form-select form-select-sm" id="quality" @bind="quality" @bind:after="QualityChanged" disabled="@extractAudio">
+                                <option value="best">@(preview?.MaxHeight is { } max ? $"Best ({max}p)" : "Best")</option>
+                                <option value="1080" disabled="@(!PreviewQuality.IsEnabled("1080", preview?.MaxHeight))">1080p</option>
+                                <option value="720" disabled="@(!PreviewQuality.IsEnabled("720", preview?.MaxHeight))">720p</option>
+                                <option value="480" disabled="@(!PreviewQuality.IsEnabled("480", preview?.MaxHeight))">480p</option>
+                                <option value="smallest">Smallest file</option>
+                            </select>
                         </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="options-section">
-                <span class="options-section-label">Audio</span>
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="extractAudio" @bind="extractAudio" @bind:after="SaveOptions" />
-                            <label class="form-check-label" for="extractAudio">Extract Audio Only</label>
-                        </div>
-                        @if (extractAudio)
-                        {
-                            <div class="mt-2 ms-4">
-                                <label class="form-label small text-muted mb-1" for="audioFormatSelect">Audio Format</label>
-                                <select id="audioFormatSelect" class="form-select form-select-sm" @bind="audioFormat" @bind:after="SaveOptions">
-                                    <option value="mp3">MP3</option>
-                                    <option value="m4a">M4A</option>
-                                    <option value="aac">AAC</option>
-                                </select>
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="preferMp4" @bind="preferMp4" @bind:after="SaveOptions" disabled="@extractAudio" />
+                                <label class="form-check-label" for="preferMp4">Prefer MP4</label>
                             </div>
-                        }
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div class="options-section">
-                <span class="options-section-label">Embed in file</span>
-                <div class="row g-2">
-                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedMetadata" @bind="embedMetadata" @bind:after="SaveOptions" /><label class="form-check-label" for="embedMetadata">Metadata</label></div></div>
-                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedChapters" @bind="embedChapters" @bind:after="SaveOptions" /><label class="form-check-label" for="embedChapters">Chapters</label></div></div>
-                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedThumbnail" @bind="embedThumbnail" @bind:after="SaveOptions" /><label class="form-check-label" for="embedThumbnail">Thumbnail</label></div></div>
-                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedSubs" @bind="embedSubs" @bind:after="SaveOptions" /><label class="form-check-label" for="embedSubs">Subtitles</label></div></div>
-                </div>
-            </div>
-
-            <div class="options-section">
-                <span class="options-section-label">Extra files</span>
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="downloadSubs" @bind:after="SaveOptions" />
-                            <label class="form-check-label" for="downloadSubs">Download Subtitles</label>
-                        </div>
-                        @if (downloadSubs)
-                        {
-                            <div class="mt-2 ms-4">
-                                <label class="form-label small text-muted mb-1" for="subLangsSelect">Subtitle Languages</label>
-                                <select id="subLangsSelect" class="form-select form-select-sm" @bind="subLangs" @bind:after="SaveOptions">
-                                    <option value="en">English Only</option>
-                                    <option value="all">All Available</option>
-                                </select>
+                <div class="options-section">
+                    <span class="options-section-label">Audio</span>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="extractAudio" @bind="extractAudio" @bind:after="SaveOptions" />
+                                <label class="form-check-label" for="extractAudio">Extract Audio Only</label>
                             </div>
-                        }
-                    </div>
-                    <div class="col-md-6">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="includeThumbnail" @bind="includeThumbnail" @bind:after="SaveOptions" />
-                            <label class="form-check-label" for="includeThumbnail">Download Thumbnail Image</label>
+                            <div class="collapsible-reveal @(extractAudio ? "is-open" : "")"
+                                 inert="@(!extractAudio)" aria-hidden="@(extractAudio ? "false" : "true")">
+                                <div class="collapsible-reveal-inner">
+                                    <div class="mt-2 ms-4">
+                                        <label class="form-label small text-muted mb-1" for="audioFormatSelect">Audio Format</label>
+                                        <select id="audioFormatSelect" class="form-select form-select-sm" @bind="audioFormat" @bind:after="SaveOptions">
+                                            <option value="mp3">MP3</option>
+                                            <option value="m4a">M4A</option>
+                                            <option value="aac">AAC</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <div class="options-section">
-                <span class="options-section-label">Access</span>
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" id="useCookies" @bind="useCookies" @bind:after="CookiesToggled"
-                           aria-describedby="use-cookies-description" disabled="@(BrowserSession.BrowserId is null || isBusy || isUpdating || uploadingCookies)" />
-                    <label class="form-check-label" for="useCookies">Use cookies</label>
+                <div class="options-section">
+                    <span class="options-section-label">Embed in file</span>
+                    <div class="row g-2">
+                        <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedMetadata" @bind="embedMetadata" @bind:after="SaveOptions" /><label class="form-check-label" for="embedMetadata">Metadata</label></div></div>
+                        <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedChapters" @bind="embedChapters" @bind:after="SaveOptions" /><label class="form-check-label" for="embedChapters">Chapters</label></div></div>
+                        <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedThumbnail" @bind="embedThumbnail" @bind:after="SaveOptions" /><label class="form-check-label" for="embedThumbnail">Thumbnail</label></div></div>
+                        <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedSubs" @bind="embedSubs" @bind:after="SaveOptions" /><label class="form-check-label" for="embedSubs">Subtitles</label></div></div>
+                    </div>
                 </div>
-                <div class="ms-4">
-                    <p id="use-cookies-description" class="small text-secondary mt-1 mb-2">
-                        @(BrowserSession.BrowserId is null ? "Cookie upload needs HTTPS." : "Use this browser’s saved cookies for YouTube downloads.")
-                    </p>
-                    @if (useCookies && BrowserSession.BrowserId is not null)
-                    {
-                        @if (cookieStatus is not null)
+
+                <div class="options-section">
+                    <span class="options-section-label">Extra files</span>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="downloadSubs" @bind:after="SaveOptions" />
+                                <label class="form-check-label" for="downloadSubs">Download Subtitles</label>
+                            </div>
+                            <div class="collapsible-reveal @(downloadSubs ? "is-open" : "")"
+                                 inert="@(!downloadSubs)" aria-hidden="@(downloadSubs ? "false" : "true")">
+                                <div class="collapsible-reveal-inner">
+                                    <div class="mt-2 ms-4">
+                                        <label class="form-label small text-muted mb-1" for="subLangsSelect">Subtitle Languages</label>
+                                        <select id="subLangsSelect" class="form-select form-select-sm" @bind="subLangs" @bind:after="SaveOptions">
+                                            <option value="en">English Only</option>
+                                            <option value="all">All Available</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="includeThumbnail" @bind="includeThumbnail" @bind:after="SaveOptions" />
+                                <label class="form-check-label" for="includeThumbnail">Download Thumbnail Image</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="options-section">
+                    <span class="options-section-label">Access</span>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="useCookies" @bind="useCookies" @bind:after="CookiesToggled"
+                               aria-describedby="use-cookies-description" disabled="@(BrowserSession.BrowserId is null || isBusy || isUpdating || uploadingCookies)" />
+                        <label class="form-check-label" for="useCookies">Use cookies</label>
+                    </div>
+                    <div class="ms-4">
+                        <p id="use-cookies-description" class="small text-secondary mt-1 mb-2">
+                            @(BrowserSession.BrowserId is null ? "Cookie upload needs HTTPS." : "Use this browser’s saved cookies for YouTube downloads.")
+                        </p>
+                        @if (useCookies && BrowserSession.BrowserId is not null)
                         {
-                            <p class="small text-secondary mb-2 tabular-nums">Saved cookies: @(cookieStatus.Count). Uploaded @(cookieStatus.UploadedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture)).</p>
+                            @if (cookieStatus is not null)
+                            {
+                                <p class="small text-secondary mb-2 tabular-nums">Saved cookies: @(cookieStatus.Count). Uploaded @(cookieStatus.UploadedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture)).</p>
+                            }
+                            @if (cookieRetryRequest is not null)
+                            {
+                                <p class="small fw-medium mb-2" role="status">@(savedCookiesRejected ? "Your saved cookies didn't work (expired or signed out). Upload fresh ones." : "YouTube needs you to be signed in for this video")</p>
+                            }
+                            @if (cookieStatus is null || cookieRetryRequest is not null)
+                            {
+                                <a class="small d-inline-block mb-2" href="cookies#export">How to export cookies</a>
+                                <CookieUpload InputId="download-cookies-file" SubmitLabel="@(cookieRetryRequest is null ? null : "Try again")"
+                                              AllowExisting="@(cookieStatus is not null)" Disabled="@(isBusy || isUpdating)"
+                                              UploadingChanged="@(value => uploadingCookies = value)" Submitted="CookiesSubmitted" />
+                            }
                         }
-                        @if (cookieRetryRequest is not null)
+                        @if (cookieUploadSummary is not null)
                         {
-                            <p class="small fw-medium mb-2" role="status">@(savedCookiesRejected ? "Your saved cookies didn't work (expired or signed out). Upload fresh ones." : "YouTube needs you to be signed in for this video")</p>
+                            <p class="small text-secondary mt-2 mb-0" role="status">@cookieUploadSummary</p>
                         }
-                        @if (cookieStatus is null || cookieRetryRequest is not null)
-                        {
-                            <a class="small d-inline-block mb-2" href="cookies#export">How to export cookies</a>
-                            <CookieUpload InputId="download-cookies-file" SubmitLabel="@(cookieRetryRequest is null ? null : "Try again")"
-                                          AllowExisting="@(cookieStatus is not null)" Disabled="@(isBusy || isUpdating)"
-                                          UploadingChanged="@(value => uploadingCookies = value)" Submitted="CookiesSubmitted" />
-                        }
-                    }
-                    @if (cookieUploadSummary is not null)
-                    {
-                        <p class="small text-secondary mt-2 mb-0" role="status">@cookieUploadSummary</p>
-                    }
+                    </div>
                 </div>
             </div>
         </div>
-    }
+    </div>
 </div>
 
 <!-- Real-Time Progress Component -->
 @if (isBusy)
 {
-    <div class="progress-card mb-4">
+    <div class="arrive-reveal">
+        <div class="arrive-reveal-inner">
+            <div class="progress-card mb-4">
         <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
                 <div class="stage-badge">
@@ -316,57 +328,69 @@
                 </span>
             </div>
         </div>
+            </div>
+        </div>
     </div>
 }
 
 <!-- Update Notification Banner -->
 @if (!string.IsNullOrEmpty(updateMessage))
 {
-    <div class="callout-card callout-success mb-4 d-flex align-items-center gap-3">
-        <div class="callout-icon callout-icon-success" aria-hidden="true">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
+    <div class="arrive-reveal">
+        <div class="arrive-reveal-inner">
+            <div class="callout-card callout-success mb-4 d-flex align-items-center gap-3">
+                <div class="callout-icon callout-icon-success" aria-hidden="true">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                </div>
+                <div class="flex-grow-1">
+                    <div class="fw-medium text-main">@updateMessage</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-ghost p-1" @onclick="() => updateMessage = null" aria-label="Dismiss">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
         </div>
-        <div class="flex-grow-1">
-            <div class="fw-medium text-main">@updateMessage</div>
-        </div>
-        <button type="button" class="btn btn-sm btn-ghost p-1" @onclick="() => updateMessage = null" aria-label="Dismiss">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-        </button>
     </div>
 }
 
 <!-- Update Error Notification Banner -->
 @if (!string.IsNullOrEmpty(updateError))
 {
-    <div class="callout-card download-error-card mb-4 d-flex align-items-center gap-3">
-        <div class="callout-icon callout-icon-error" aria-hidden="true">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="9.5"></circle>
-                <line x1="12" y1="7.5" x2="12" y2="12.5"></line>
-                <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none"></circle>
-            </svg>
+    <div class="arrive-reveal">
+        <div class="arrive-reveal-inner">
+            <div class="callout-card download-error-card mb-4 d-flex align-items-center gap-3">
+                <div class="callout-icon callout-icon-error" aria-hidden="true">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="9.5"></circle>
+                        <line x1="12" y1="7.5" x2="12" y2="12.5"></line>
+                        <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none"></circle>
+                    </svg>
+                </div>
+                <div class="flex-grow-1">
+                    <div class="fw-medium text-main">@updateError</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-ghost p-1" @onclick="() => updateError = null" aria-label="Dismiss">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
         </div>
-        <div class="flex-grow-1">
-            <div class="fw-medium text-main">@updateError</div>
-        </div>
-        <button type="button" class="btn btn-sm btn-ghost p-1" @onclick="() => updateError = null" aria-label="Dismiss">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-        </button>
     </div>
 }
 
 <!-- Inline Error Card -->
 @if (!string.IsNullOrEmpty(error))
 {
-    <div class="modern-card download-error-card p-4 mb-4" id="download-error" role="alert">
+    <div class="arrive-reveal">
+        <div class="arrive-reveal-inner">
+            <div class="modern-card download-error-card p-4 mb-4" id="download-error" role="alert">
         <div class="d-flex align-items-start gap-3">
             <div class="callout-icon callout-icon-error" aria-hidden="true">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -407,13 +431,17 @@
                 </div>
             </div>
         </div>
+            </div>
+        </div>
     </div>
 }
 
 <!-- Modern Media Result Card with Embedded Video Player -->
 @if (!string.IsNullOrEmpty(resultUrl))
 {
-    <div class="modern-card download-result-card p-4 mb-4" id="download-result">
+    <div class="arrive-reveal">
+        <div class="arrive-reveal-inner">
+            <div class="modern-card download-result-card p-4 mb-4" id="download-result">
         <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
             <span class="status-pill status-pill-success">
                 <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -508,6 +536,8 @@
             <button type="button" class="btn btn-ghost ms-auto" @onclick="ResetForm">
                 <span>Download Another</span>
             </button>
+        </div>
+            </div>
         </div>
     </div>
 }

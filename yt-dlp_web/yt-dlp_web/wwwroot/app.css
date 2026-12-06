@@ -76,6 +76,8 @@
     /* Motion System */
     --dur-fast: 120ms;
     --dur-base: 180ms;
+    --dur-collapse: 190ms;
+    --dur-reveal: 240ms;
     --dur-slow: 240ms;
     --ease-standard: cubic-bezier(0.2, 0, 0, 1);
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -563,13 +565,53 @@ a:focus {
     color: var(--text-main);
 }
 
+/* Smooth Height Slide-Open / Slide-Close (0fr <-> 1fr) */
+.collapsible-reveal {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+        grid-template-rows var(--dur-collapse) var(--ease-in),
+        opacity var(--dur-collapse) var(--ease-in);
+}
+
+.collapsible-reveal.is-open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition:
+        grid-template-rows var(--dur-reveal) var(--ease-out),
+        opacity var(--dur-reveal) var(--ease-out);
+}
+
+.collapsible-reveal-inner {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.collapsible-reveal.is-open > .collapsible-reveal-inner {
+    overflow: visible;
+    transition: overflow 0s linear var(--dur-reveal);
+}
+
+.arrive-reveal {
+    display: grid;
+    grid-template-rows: 1fr;
+    animation: revealOpen var(--dur-reveal) var(--ease-out) both;
+}
+
+.arrive-reveal-inner {
+    min-height: 0;
+    animation: revealClip var(--dur-reveal) linear both;
+}
+
 /* Options Grid Sections */
 .options-chevron {
-    transition: transform var(--dur-base) var(--ease-standard);
+    transition: transform var(--dur-collapse) var(--ease-in);
 }
 
 .options-chevron.is-open {
     transform: rotate(90deg);
+    transition: transform var(--dur-reveal) var(--ease-out);
 }
 
 .options-panel {
@@ -578,7 +620,6 @@ a:focus {
     border-radius: var(--radius-md);
     padding: var(--space-4);
     margin-top: var(--space-4);
-    animation: panelEnter var(--dur-base) var(--ease-out) both;
 }
 
 .options-section + .options-section {
@@ -608,7 +649,6 @@ a:focus {
     border-radius: var(--radius-md);
     background-color: var(--bg-card-secondary);
     overflow: hidden;
-    animation: cardEnter var(--dur-base) var(--ease-out) both;
 }
 
 .preview-image {
@@ -687,7 +727,6 @@ a:focus {
     box-shadow: var(--shadow-sm);
     position: relative;
     overflow: hidden;
-    animation: cardEnter var(--dur-slow) var(--ease-out) both;
 }
 
 .progress-track {
@@ -832,18 +871,19 @@ a:focus {
 .callout-success {
     background-color: var(--bg-card);
     border-color: var(--status-success-border);
-    animation: cardEnter var(--dur-base) var(--ease-out) both;
 }
 
 .download-error-card {
     border-color: var(--status-error-border);
     background-color: var(--status-error-bg);
-    animation: cardEnter var(--dur-slow) var(--ease-out) both;
+    scroll-margin-top: 1.5rem;
+    scroll-margin-bottom: 1.5rem;
 }
 
 .download-result-card {
     border-color: var(--status-success-border);
-    animation: cardEnter var(--dur-slow) var(--ease-out) both;
+    scroll-margin-top: 1.5rem;
+    scroll-margin-bottom: 1.5rem;
 }
 
 .cookie-warning-box {
@@ -862,7 +902,6 @@ a:focus {
     border-radius: var(--radius-sm);
     padding: 0.65rem 0.9rem;
     font-size: 0.875rem;
-    animation: panelEnter var(--dur-base) var(--ease-out) both;
 }
 
 .cookie-status-success {
@@ -1161,11 +1200,12 @@ a:focus {
 }
 
 .history-expand svg {
-    transition: transform var(--dur-base) var(--ease-standard);
+    transition: transform var(--dur-collapse) var(--ease-in);
 }
 
 .history-expand[aria-expanded="true"] svg {
     transform: rotate(180deg);
+    transition: transform var(--dur-reveal) var(--ease-out);
 }
 
 .history-group-row {
@@ -1182,13 +1222,25 @@ a:focus {
 
 .history-files-cell {
     padding: 0 !important;
+    border-bottom: none !important;
     background-color: var(--bg-card-secondary);
+}
+
+.history-subrow.is-open .history-files-cell {
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+.history-subrow:last-child .history-files-cell {
+    border-bottom: none !important;
+}
+
+.history-table tbody tr.history-group-row:nth-last-child(2):has(+ .history-subrow:not(.is-open)) td {
+    border-bottom: none;
 }
 
 .history-files-list {
     padding: var(--space-2) var(--space-3) var(--space-3) var(--space-5);
     border-top: 1px solid var(--border-color);
-    animation: panelEnter var(--dur-base) var(--ease-out) both;
 }
 
 .history-files-list .modern-table th {
@@ -1375,14 +1427,45 @@ a:focus {
     to { transform: translateY(0) scale(1); opacity: 1; }
 }
 
-@keyframes cardEnter {
-    from { transform: translateY(6px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
+@keyframes revealOpen {
+    from {
+        grid-template-rows: 0fr;
+        opacity: 0;
+    }
+    to {
+        grid-template-rows: 1fr;
+        opacity: 1;
+    }
 }
 
-@keyframes panelEnter {
-    from { transform: translateY(-4px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
+@keyframes revealClip {
+    0%, 99% { overflow: hidden; }
+    100% { overflow: visible; }
+}
+
+@supports (interpolate-size: allow-keywords) {
+    details {
+        interpolate-size: allow-keywords;
+    }
+
+    details::details-content {
+        block-size: 0;
+        opacity: 0;
+        overflow: hidden;
+        transition:
+            block-size var(--dur-collapse) var(--ease-in),
+            opacity var(--dur-collapse) var(--ease-in),
+            content-visibility var(--dur-collapse) allow-discrete;
+    }
+
+    details[open]::details-content {
+        block-size: auto;
+        opacity: 1;
+        transition:
+            block-size var(--dur-reveal) var(--ease-out),
+            opacity var(--dur-reveal) var(--ease-out),
+            content-visibility var(--dur-reveal) allow-discrete;
+    }
 }
 
 /* Blazor Error UI */
@@ -1443,7 +1526,7 @@ a:focus {
     }
 }
 
-/* Reduced Motion: keep functional indicators moving; drop decorative scale/translate/rotate */
+/* Reduced Motion: keep functional indicators moving; instant open/close (no height animation or decorative transform) */
 @media (prefers-reduced-motion: reduce) {
     *:not(.spinner-border):not(.progress-indeterminate):not(.progress-bar-red),
     *:not(.spinner-border):not(.progress-indeterminate):not(.progress-bar-red)::before,
@@ -1453,14 +1536,23 @@ a:focus {
         transition-duration: 0.01ms !important;
     }
 
-    .media-preview,
-    .options-panel,
-    .progress-card,
-    .download-result-card,
-    .download-error-card,
-    .callout-success,
-    .cookie-status,
-    .history-files-list,
+    .collapsible-reveal,
+    .collapsible-reveal.is-open,
+    .sidebar-collapse,
+    .sidebar-collapse.is-collapsed {
+        transition: opacity var(--dur-fast) linear !important;
+    }
+
+    .arrive-reveal {
+        grid-template-rows: 1fr !important;
+        animation: fadeIn var(--dur-fast) linear both !important;
+    }
+
+    .arrive-reveal-inner {
+        animation: none !important;
+        overflow: visible !important;
+    }
+
     .modal-backdrop-custom,
     .modal-content-custom,
     .preview-fade-in {
@@ -1510,7 +1602,9 @@ summary:focus-visible,
     .sidebar-collapse {
         display: grid;
         grid-template-rows: 1fr;
-        transition: grid-template-rows var(--dur-base) var(--ease-standard), opacity var(--dur-base) var(--ease-standard);
+        transition:
+            grid-template-rows var(--dur-reveal) var(--ease-out),
+            opacity var(--dur-reveal) var(--ease-out);
         opacity: 1;
     }
 
@@ -1518,11 +1612,21 @@ summary:focus-visible,
         grid-template-rows: 0fr;
         opacity: 0;
         pointer-events: none;
+        transition:
+            grid-template-rows var(--dur-collapse) var(--ease-in),
+            opacity var(--dur-collapse) var(--ease-in);
     }
 
     .sidebar-collapse-inner {
         overflow: hidden;
         min-height: 0;
+        visibility: visible;
+        transition: visibility 0s linear 0s;
+    }
+
+    .sidebar-collapse.is-collapsed .sidebar-collapse-inner {
+        visibility: hidden;
+        transition: visibility 0s linear var(--dur-collapse);
     }
 }
 

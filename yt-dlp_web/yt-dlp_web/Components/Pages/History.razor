@@ -213,12 +213,14 @@ else
                             </td>
                         </tr>
 
-                        @if (groupExpanded[group])
-                        {
-                            <tr>
-                                <td colspan="6" class="history-files-cell">
-                                    <div class="history-files-list" id="group-@group.Token">
-                                        <table class="modern-table">
+                        <tr class="history-subrow @(groupExpanded[group] ? "is-open" : "")">
+                            <td colspan="6" class="history-files-cell">
+                                <div class="collapsible-reveal @(groupExpanded[group] ? "is-open" : "")"
+                                     inert="@(!groupExpanded[group])"
+                                     aria-hidden="@(groupExpanded[group] ? "false" : "true")">
+                                    <div class="collapsible-reveal-inner">
+                                        <div class="history-files-list" id="group-@group.Token">
+                                            <table class="modern-table">
                                             <thead>
                                                 <tr>
                                                     <th scope="col">File</th>
@@ -309,11 +311,12 @@ else
                                                     </tr>
                                                 }
                                             </tbody>
-                                        </table>
+                                            </table>
+                                        </div>
                                     </div>
-                                </td>
-                            </tr>
-                        }
+                                </div>
+                            </td>
+                        </tr>
                     }
                 </tbody>
             </table>

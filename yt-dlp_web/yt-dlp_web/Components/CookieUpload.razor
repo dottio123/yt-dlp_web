@@ -10,7 +10,11 @@
 }
 @if (message is not null)
 {
-    <p class="cookie-status mt-3 mb-0 @(hasError ? "cookie-status-error" : "cookie-status-success")" role="status">@message</p>
+    <div class="arrive-reveal">
+        <div class="arrive-reveal-inner">
+            <p class="cookie-status mt-3 mb-0 @(hasError ? "cookie-status-error" : "cookie-status-success")" role="status">@message</p>
+        </div>
+    </div>
 }
 
 @code {
