@@ -1225,6 +1225,11 @@ a:focus {
         width: 100%;
         max-width: 0;
     }
+
+    .history-files-list .history-file-col {
+        width: 100%;
+        max-width: 0;
+    }
 }
 
 .history-title-cell,
