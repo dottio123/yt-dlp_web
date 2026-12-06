@@ -11,7 +11,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 217 tests in tests/yt-dlp_web.Tests.
 - Releases: v1.3.0 (2026-12-06) https://github.com/dottio123/yt-dlp_web/releases/tag/v1.3.0; image ghcr.io/dottio123/yt-dlp_web:1.3.0 + latest (image.yml run 47662737735 success, first run). Next release: bump csproj <Version> + About badge/changelog card first.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q29 (next-tag reserves a number; user answered Q11 as "Q12").
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q30 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
 - "History fit at laptop widths and CSS versioning" S3w:P1gws:G0q4o (W17 round 4), OpenCode Nemotron (free pool), branch ghostex/10c3699b, worktree D:/Git/yt-dlp_web-10c3699b, task tasks/history-fit-2.md. Why: user Q28 still saw side-scroll; Lead Playwright: fits >=1280 but at 1024 viewport needs ~811px in a 714px box; user browser also had stale app.css (no ?v, no Cache-Control).
@@ -48,6 +48,7 @@ Updated: 2026-12-06 (Lead #3: v1.3.0 released; next: pick backlog items)
 
 ## Decisions / notes
 - 2026-12-06 W20 answers: logo looks basic/derivative ("early AI quality"); rename the app AND the repo; name can stand alone (no yt-dlp hint); tone open; keep red; no likes/dislikes. Repo rename = repo setting -> ask before doing; GHCR path changes too.
+- 2026-12-06 Q29 (W20): users = me + people I share with, anyone can self-host from the repo; logo must work everywhere; OK that repo rename changes the image path. Q30 = EGM readiness gate.
 - 2026-12-06 Q28: History still side-scrolls (screenshot) -> round 4.
 - 2026-12-06 Q25: PWA design approved; make the logo more distinct from YouTube (current = red rounded square + white play triangle) and consider a new name; run an elephant/goldfish brainstorm. User asked to check skill repos for updates: pulled elephant-goldfish-model (+20), ui-ux-pro-max (+14), emilkowalski (+2).
 - 2026-12-06 Q23: tag v1.3.0 (done).
