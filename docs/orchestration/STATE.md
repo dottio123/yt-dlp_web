@@ -2,23 +2,23 @@ Lead: yt-dlp_web Project Lead #3 · S3w:P1gws:G6bty (Claude Opus 5.5)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-05 (Lead #3: DRH-238 merged; DRH-239 polish round 2 on Gemini)
+Updated: 2026-12-06 (Lead #3: DRH-238 + DRH-239 merged; next: release question)
 
 ## Snapshot
-- `master` @ a6054df (PR #18 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, currently detached @ 3c746cf (DRH-239 branch preview incl. motion + slide-open), healthy.
+- `master` @ 7f58a30 (PR #19 merged). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ origin/master 7f58a30 (same app code as tested 3c746cf), healthy.
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
 - Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 168 tests in tests/yt-dlp_web.Tests.
 - Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
-- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q22 (next-tag reserves a number; user answered Q11 as "Q12").
+- Ghostex numbers questions per coordinator: Lead #3 used Q1-Q23 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- "Visual polish round 2" S3w:P1gws:G9n8l (W14), Antigravity gemini-4-hydrogen, branch ghostex/12ff6e7c, worktree D:/Git/yt-dlp_web-12ff6e7c, task docs/orchestration/tasks/drh-239.md (port 7038). Full professional design pass + 5 user findings. Gemini done: 04861ff + report f39b730 (12 files +1962/-879; 217 tests; Playwright both themes 1280/390). Lead review: handlers/@bind identical to master, JS selectors/localStorage keys untouched, DRH-238 a11y rules kept. Branch pushed (no PR yet) and ON THE TEST SERVER :7023 (detached @ f39b730, NOT master) for user review. Q20: user "Looks very cleaned up. Nice." (direction approved); bug: collapsed rail footer icons hidden (`.nav-utility-btn > span` matches span.nav-icon) + "one final polish" = user clarified: a MOTION pass (add/tune animations, motion tokens, reduced-motion) -> G9n8l done: 05605ca (.nav-label fix + motion tokens/enter animations/reduced-motion) + report 3d13fab; 217 tests; Lead review OK (markup-only razor, no transition:all, every animation covered under reduced motion). Pushed, on :7023, asked user (Q21). Follow-up done: bd63452 (spinner aria-hidden, skeleton classes), pushed, on :7023. Q21 user: collapsibles and cards snap open, wants them to SLIDE open -> round 3 sent to G9n8l (grid 0fr/1fr height reveal, open+close for options/History row/mobile nav, open for cards; may always-render with class+inert from existing bools; Gemini pushes). Done c70b132 + report 2ae19d6 (pushed). Lead review: handlers/@bind identical; bug: overflow:visible on open flips at t=0 (discrete prop, no allow-discrete) -> content spills during slide; fixed 3c746cf (revealClip keyframe), 217 tests, pushed, on :7023; asked user (Q22). Then: PR, merge, test server back to master, ask about release.
+- None running.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
 
 ## Next up
-- DRH-239 visual polish round 2 (Gemini full pass, user open to drastic changes; "high-quality professional look"). Then release: ask before tagging v1.3.0.
+- Release: asked user (Q23) whether to tag v1.3.0 now (UI/UX tightening done).
 - Then pick next Linear P-DRH-4 backlog items with the user: DRH-219, 220, 222, 225, 226, 227.
 
 ## Pools note
@@ -26,7 +26,8 @@ Updated: 2026-12-05 (Lead #3: DRH-238 merged; DRH-239 polish round 2 on Gemini)
   See D:\Ghostex\ghostex-lead\skills\pools\SKILL.md "OpenRouter pool" and free-models.md. Paid OpenRouter models only with user approval.
 - Gemini 4 Hydrogen (Antigravity) hung twice on the DRH-224 review, but after the 2026-12-05 reset it reviewed DRH-238 cleanly and found 2 real blockers. Antigravity has no --read-only mode: start it in the worktree and tell it not to edit.
 
-## Done this session (2026-12-04/05)
+## Done this session (2026-12-04/06)
+- PR #19 DRH-239 visual polish round 2 (7f58a30), Gemini 4 Hydrogen (Antigravity), 4 rounds: full design pass + 5 user findings (Q19) -> approved look (Q20) + collapsed-rail icon fix + motion system -> user: slide open (Q21) -> grid 0fr/1fr reveals, always-rendered collapsibles with inert -> Ship it (Q22). Lead reviews: duplicate live-region announcement, overflow:visible discrete flip spilling content during open. 217 tests, CI pass.
 - PR #18 DRH-238 visual cleanup (a6054df), Codex Sol High: audit (27 items) -> user picked all 4 bundles (Q18) -> implement. Reviews: Lead (About trigger moved out of sidebar, global 40px buttons), Gemini 4 Hydrogen via Antigravity on user request (13 findings incl. 2 blockers: Bootstrap .text-muted !important beat the token; focus ring lost to Bootstrap focus rules), Lead (mouse-click red ring, toolbar grid lost to d-flex !important). Contrast >=4.90:1 both themes. 217 tests, Playwright 4 pages x 2 themes x 1280/390.
 - PR #17 DRH-218 link preview (9393c72), Codex Sol High, 3 Lead review rounds (cookie checkout leak blocker, per-browser cookie cache, null-height crash, fail-fast pipes, saved quality kept). 217 tests, Playwright YouTube jNQXAC9IVRw. User confirmed (Q17).
 - PR #16 DRH-237 History round 2 (5337a84): multi-select delete + /download-zip/{token}, OpenCode Nemotron free pool, 2 Lead review rounds (non-ASCII Content-Disposition, Results.Ok after body, select-all state, spaces in names). 206 tests, curl + Playwright. User confirmed (Q14).
@@ -42,6 +43,7 @@ Updated: 2026-12-05 (Lead #3: DRH-238 merged; DRH-239 polish round 2 on Gemini)
 - PR #7 DRH-233 friendlier errors (971e689). PR #8 DRH-224 cleanup + disk guard (55da5dd), env vars in docker-compose.yml + docs/docker-setup.md.
 
 ## Decisions / notes
+- 2026-12-06 Q21: collapsibles/cards should slide open (height), not snap. Q22: DRH-239 Ship it.
 - 2026-12-05 Q20: DRH-239 new look approved ("Looks very cleaned up. Nice."); fix collapsed-rail icons + one final polish pass.
 - 2026-12-05 Q19 (answered in chat): DRH-238 not ship-ready. User found 5 issues (Cookies info icon, History card corner bevel, Select all/Delete selected wrap, nav open jump, Bootstrap blue focus on tabs) and wants Gemini to do a full pass, open to drastic changes, professional look -> DRH-239.
 - 2026-12-05 Q18: DRH-238 do all 4 bundles (phone layout + History buttons, readability/focus/motion, page polish, CSS tokens/tidy).
@@ -60,4 +62,4 @@ Updated: 2026-12-05 (Lead #3: DRH-238 merged; DRH-239 polish round 2 on Gemini)
 
 ## Backlog
 - Linear P-DRH-4: https://linear.app/dontrehudson/project/yt-dlp-web-features-and-qol-bb74620fb02b (DRH-217..233).
-  Done: DRH-217, 218, 221, 223, 224, 228-238. Remaining: DRH-239 (running), 219, 220, 222, 225, 226, 227.
+  Done: DRH-217, 218, 221, 223, 224, 228-239. Remaining: 219, 220, 222, 225, 226, 227.
