@@ -1259,6 +1259,7 @@ a:focus {
 .history-date-part,
 .history-time-part {
     display: block;
+    white-space: nowrap;
 }
 @media (min-width: 1200px) {
     .history-date-part,
@@ -1268,6 +1269,10 @@ a:focus {
     .history-time-part::before {
         content: "\00a0";
     }
+}
+
+.history-col-size {
+    white-space: nowrap;
 }
 
 .history-files-cell {
