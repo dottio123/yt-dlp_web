@@ -61,10 +61,10 @@ else
             <table class="modern-table logs-table">
                 <thead>
                     <tr>
-                        <th scope="col" style="width: 175px;">Timestamp</th>
-                        <th scope="col" style="width: 135px;">Event</th>
+                        <th scope="col" class="log-col-timestamp">Timestamp</th>
+                        <th scope="col" class="log-col-event">Event</th>
                         <th scope="col">Details</th>
-                        <th scope="col" style="width: 140px;">Client IP</th>
+                        <th scope="col" class="log-col-client-ip">Client IP</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -107,7 +107,7 @@ else
                                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                                             <polyline points="14 2 14 8 20 8"></polyline>
                                         </svg>
-                                        <span class="text-truncate">@log.FileName</span>
+                                        <span class="log-file-name">@log.FileName</span>
                                     </div>
                                 }
                             </td>

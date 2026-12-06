@@ -1215,6 +1215,32 @@ a:focus {
     min-width: 180px;
 }
 
+.history-table {
+    table-layout: auto;
+}
+
+/* History title column shrinks to fit the card on desktop (>= 576px). */
+@media (min-width: 576px) {
+    .history-table .history-col-main {
+        width: 100%;
+        max-width: 0;
+    }
+
+    .history-files-list .history-file-col {
+        width: 100%;
+        max-width: 0;
+    }
+}
+
+.history-title-cell,
+.history-file-cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    display: block;
+}
+
 .history-col-date {
     white-space: nowrap;
 }
@@ -1259,6 +1285,19 @@ a:focus {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+}
+
+/* History actions column: fixed Play | Save | Zip | Delete slots so buttons
+   never shift when Play or Zip is absent. Placeholders match an icon button. */
+.history-action-group {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.history-action-slot {
+    visibility: hidden;
+    pointer-events: none;
 }
 
 /* Logs Page */
@@ -1308,16 +1347,37 @@ a:focus {
     white-space: nowrap;
 }
 
+.log-col-timestamp {
+    width: 175px;
+}
+
+.log-col-event {
+    width: 135px;
+}
+
+.log-col-client-ip {
+    width: 140px;
+}
+
 .log-message {
     overflow-wrap: anywhere;
+    word-wrap: break-word;
+    min-width: 0;
 }
 
 .log-file-meta {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 0.375rem;
-    max-width: min(500px, 100%);
+    max-width: 100%;
     min-width: 0;
+    flex-wrap: wrap;
+}
+
+.log-file-name {
+    overflow-wrap: anywhere;
+    word-wrap: break-word;
+    white-space: normal;
 }
 
 /* Empty States */

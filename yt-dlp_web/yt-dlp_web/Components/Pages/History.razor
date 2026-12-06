@@ -155,7 +155,7 @@ else
                                         </svg>
                                     </button>
                                     <div class="overflow-hidden" style="min-width: 0;">
-                                        <div class="fw-semibold text-truncate" style="max-width: 340px;" title="@group.MainFile.Name">@group.Title</div>
+                                        <div class="fw-semibold text-truncate history-title-cell" title="@group.MainFile.Name">@group.Title</div>
                                         <div class="text-xs text-muted font-monospace tabular-nums">@group.Token</div>
                                     </div>
                                 </div>
@@ -173,7 +173,7 @@ else
                                 @group.Date.ToString("MMM d, yyyy h:mm tt")
                             </td>
                             <td class="history-col-actions text-end">
-                                <div class="d-inline-flex align-items-center gap-1">
+                                <div class="history-action-group d-inline-flex align-items-center gap-1">
                                     @if (MediaFileTypes.IsPlayable(group.MainFile.Name))
                                     {
                                         <button type="button" class="btn btn-sm btn-secondary" @onclick="() => PlayMedia(group.MainFile)" @onclick:stopPropagation aria-label="Play @group.Title" title="Preview Media">
@@ -182,6 +182,10 @@ else
                                             </svg>
                                             <span>Play</span>
                                         </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="btn btn-sm btn-secondary history-action-slot" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24"></svg><span>Play</span></span>
                                     }
 
                                     <a href="@group.MainFile.DownloadUrl" class="btn btn-sm btn-ghost px-2" @onclick:stopPropagation aria-label="Download @group.MainFile.Name" title="Save File" download>
@@ -196,11 +200,15 @@ else
                                     {
                                         <a href="@($"/download-zip/{group.Token}")" class="btn btn-sm btn-ghost px-2" @onclick:stopPropagation title="Download group as zip" download aria-label="@($"Download {group.Title} as zip")">
                                             <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                                                <polyline points="8 11 12 15 16 11"></polyline>
-                                                <line x1="12" y1="15" x2="12" y2="7"></line>
+                                                <rect width="20" height="5" x="2" y="3" rx="1"></rect>
+                                                <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"></path>
+                                                <path d="M10 12h4"></path>
                                             </svg>
                                         </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="btn btn-sm btn-ghost px-2 history-action-slot" aria-hidden="true"><svg class="icon-sm" viewBox="0 0 24 24"></svg></span>
                                     }
 
                                     <button type="button" class="btn btn-sm btn-ghost btn-danger-ghost px-2" @onclick="() => DeleteGroup(group)" @onclick:stopPropagation aria-label="Delete @group.Title" title="Delete Group">
@@ -232,7 +240,7 @@ else
                                                 @foreach (var file in group.Files)
                                                 {
                                                     <tr>
-                                                        <td class="text-secondary small">
+                                                        <td class="text-secondary small history-file-col">
                                                             <div class="d-flex align-items-center gap-2">
                                                                 @if (MediaFileTypes.IsAudio(file.Name))
                                                                 {
@@ -274,7 +282,7 @@ else
                                                                     </span>
                                                                 }
                                                                 <div class="overflow-hidden" style="min-width: 0;">
-                                                                    <div class="text-truncate" style="max-width: 300px;" title="@file.Name">@file.Name</div>
+                                                                    <div class="text-truncate history-file-cell" title="@file.Name">@file.Name</div>
                                                                 </div>
                                                             </div>
                                                         </td>

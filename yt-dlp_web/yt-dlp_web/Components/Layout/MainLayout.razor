@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@inject NavigationManager Nav
 
 <div class="page">
     <aside class="sidebar">
@@ -6,11 +7,20 @@
     </aside>
 
     <main class="main-content">
-        <div class="content-container">
+        <div class="content-container @(IsWidePage() ? "content-container--wide" : "")">
             @Body
         </div>
     </main>
 </div>
+
+@code {
+    private bool IsWidePage()
+    {
+        var path = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
+        return string.Equals(path, "/history", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(path, "/logs", StringComparison.OrdinalIgnoreCase);
+    }
+}
 
 <div id="blazor-error-ui">
     An unhandled error has occurred.
