@@ -163,7 +163,8 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
                 if [ "$1" = "-U" ]; then echo "yt-dlp is up to date (2026.11.20)"; exit 0; fi
                 exit 1
                 """.ReplaceLineEndings("\n") + "\n");
-            File.SetUnixFileMode(_fakeYtDlpPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(_fakeYtDlpPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)

@@ -63,7 +63,8 @@ public class UpdateServiceTests
                 if [ "$1" = "-U" ]; then echo "yt-dlp is up to date (2026.11.20)"; exit 0; fi
                 exit 1
                 """.ReplaceLineEndings("\n") + "\n");
-            File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
             var service = new UpdateService(new LoggingService(logDir), NullLogger<UpdateService>.Instance,
                 Options.Create(new YtDlpOptions { ExecutablePath = script }));
@@ -94,7 +95,8 @@ public class UpdateServiceTests
                 if [ "$1" = "-U" ]; then echo "Updated yt-dlp to 2026.12.01"; exit 0; fi
                 exit 1
                 """.ReplaceLineEndings("\n") + "\n");
-            File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
             var service = new UpdateService(new LoggingService(logDir), NullLogger<UpdateService>.Instance,
                 Options.Create(new YtDlpOptions { ExecutablePath = script }));
@@ -125,7 +127,8 @@ public class UpdateServiceTests
                 echo "ERROR: network error" >&2
                 exit 1
                 """.ReplaceLineEndings("\n") + "\n");
-            File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
             var service = new UpdateService(new LoggingService(logDir), NullLogger<UpdateService>.Instance,
                 Options.Create(new YtDlpOptions { ExecutablePath = script }));
