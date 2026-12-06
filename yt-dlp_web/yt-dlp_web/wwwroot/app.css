@@ -510,8 +510,13 @@ a:focus {
 .form-control[type="file"]::file-selector-button {
     background-color: var(--bg-card-secondary);
     color: var(--text-main);
-    border-color: var(--border-color-strong);
+    border: none;
+    border-right: 1px solid var(--border-color-strong);
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
     font-weight: 500;
+    height: 100%;
+    margin: 0;
+    transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .form-control[type="file"]:hover:not(:disabled)::file-selector-button {
@@ -521,7 +526,6 @@ a:focus {
 .form-control[type="file"]:disabled::file-selector-button {
     background-color: var(--bg-input);
     color: var(--text-muted);
-    border-color: var(--border-color);
 }
 
 .form-check-input {
