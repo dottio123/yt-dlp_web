@@ -170,7 +170,8 @@ else
                                 <span class="size-pill">@FormatFileSize(group.TotalSize)</span>
                             </td>
                             <td class="history-col-date text-secondary small text-end tabular-nums">
-                                @group.Date.ToString("MMM d, yyyy h:mm tt")
+                                <span class="history-date-part">@group.Date.ToString("MMM d, yyyy")</span>
+                                <span class="history-time-part">@group.Date.ToString("h:mm tt")</span>
                             </td>
                             <td class="history-col-actions text-end">
                                 <div class="history-action-group d-inline-flex align-items-center gap-1">
@@ -180,12 +181,12 @@ else
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                                 <polygon points="6 4 20 12 6 20 6 4"></polygon>
                                             </svg>
-                                            <span>Play</span>
+                                            <span class="play-label">Play</span>
                                         </button>
                                     }
                                     else
                                     {
-                                        <span class="btn btn-sm btn-secondary history-action-slot" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24"></svg><span>Play</span></span>
+                                        <span class="btn btn-sm btn-secondary history-action-slot" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24"></svg></span>
                                     }
 
                                     <a href="@group.MainFile.DownloadUrl" class="btn btn-sm btn-ghost px-2" @onclick:stopPropagation aria-label="Download @group.MainFile.Name" title="Save File" download>
@@ -286,7 +287,7 @@ else
                                                                 </div>
                                                             </div>
                                                         </td>
-                                                        <td class="text-end text-secondary small tabular-nums">
+                                                        <td class="history-col-size text-end text-secondary small tabular-nums">
                                                             @FormatFileSize(file.Size)
                                                         </td>
                                                         <td class="text-end">

@@ -887,7 +887,7 @@ a:focus {
 
 .cookie-warning-box {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--space-3);
     padding: var(--space-3);
     border-radius: var(--radius-sm);
@@ -1212,7 +1212,7 @@ a:focus {
 }
 
 .history-table .history-group-row .history-col-main {
-    min-width: 180px;
+    min-width: 140px;
 }
 
 .history-table {
@@ -1242,6 +1242,36 @@ a:focus {
 }
 
 .history-col-date {
+    /* nowrap removed: date/time wrap to two lines below 1200px */
+}
+
+/* Play button: icon-only below 1200px, show "Play" text at >= 1200px */
+.play-label {
+    display: none;
+}
+@media (min-width: 1200px) {
+    .play-label {
+        display: inline;
+    }
+}
+
+/* Date/time: two stacked lines below 1200px, one line at >= 1200px */
+.history-date-part,
+.history-time-part {
+    display: block;
+    white-space: nowrap;
+}
+@media (min-width: 1200px) {
+    .history-date-part,
+    .history-time-part {
+        display: inline;
+    }
+    .history-time-part::before {
+        content: "\00a0";
+    }
+}
+
+.history-col-size {
     white-space: nowrap;
 }
 

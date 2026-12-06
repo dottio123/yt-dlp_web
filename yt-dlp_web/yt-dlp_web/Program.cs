@@ -56,6 +56,10 @@ builder.Services.AddSingleton<DownloadLimiter>();
 builder.Services.AddScoped<IDownloadService, DownloadService>();
 builder.Services.AddSingleton<IMediaPreviewService, MediaPreviewService>();
 
+// Cache-busting versions for wwwroot assets (hashed once at startup)
+builder.Services.AddSingleton<IFileVersionService>(sp =>
+    new FileVersionService(sp.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider));
+
 // Register circuit connection tracker for browser tab disconnect handling
 builder.Services.AddScoped<CircuitConnectionTracker>();
 builder.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<CircuitConnectionTracker>());
