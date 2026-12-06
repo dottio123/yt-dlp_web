@@ -1,5 +1,6 @@
 @inject NavigationManager navManager
 @inject BrowserCookieSession BrowserSession
+@inject IFileVersionService FileVersion
 <!DOCTYPE html>
 <html lang="en">
 
@@ -33,21 +34,21 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="bootstrap/bootstrap.min.css" />
-    <link rel="stylesheet" href="app.css" />
-    <link rel="stylesheet" href="yt-dlp_web.styles.css" />
+    <link rel="stylesheet" href="app.css?v=@FileVersion.Version("app.css")" />
+    <link rel="stylesheet" href="yt-dlp_web.styles.css?v=@FileVersion.Version("yt-dlp_web.styles.css")" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="theme-color" content="#d90429" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0b0c10" media="(prefers-color-scheme: dark)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="YT-DLP Web" />
-    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3" />
-    <link rel="icon" type="image/png" href="favicon.png?v=3" />
-    <link rel="shortcut icon" href="favicon.ico?v=3" />
-    <script src="theme.js?v=2"></script>
-    <script src="nav.js?v=1"></script>
-    <script src="scroll.js?v=1"></script>
-    <script src="options.js"></script>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=@FileVersion.Version("favicon.svg")" />
+    <link rel="icon" type="image/png" href="favicon.png?v=@FileVersion.Version("favicon.png")" />
+    <link rel="shortcut icon" href="favicon.ico?v=@FileVersion.Version("favicon.ico")" />
+    <script src="theme.js?v=@FileVersion.Version("theme.js")"></script>
+    <script src="nav.js?v=@FileVersion.Version("nav.js")"></script>
+    <script src="scroll.js?v=@FileVersion.Version("scroll.js")"></script>
+    <script src="options.js?v=@FileVersion.Version("options.js")"></script>
     <HeadOutlet />
 </head>
 
