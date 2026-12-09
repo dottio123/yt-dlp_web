@@ -1,11 +1,32 @@
 namespace yt_dlp_web.Services;
 
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Net;
 using System.Net.Sockets;
 
 public static partial class YtDlpArguments
 {
+    // Allow-list from docs/orchestration/designs/clip-sponsor-queue.md (Q6). The order is
+    // also the order used for the --sponsorblock-* value, so output is deterministic.
+    public static readonly IReadOnlyList<string> SponsorBlockCategoryOptions =
+    [
+        "sponsor",
+        "selfpromo",
+        "interaction",
+        "intro",
+        "outro",
+        "preview",
+        "filler",
+        "music_offtopic"
+    ];
+
+    private static readonly IReadOnlySet<string> SponsorBlockCategorySet =
+        new HashSet<string>(SponsorBlockCategoryOptions, StringComparer.Ordinal);
+
+    public static bool IsSponsorBlockCategory(string? category) =>
+        category is not null && SponsorBlockCategorySet.Contains(category);
+
     public static readonly IReadOnlySet<string> AudioFormats = new HashSet<string>(StringComparer.Ordinal)
     {
         "mp3",
@@ -73,6 +94,37 @@ public static partial class YtDlpArguments
         if (req.Quality != null && req.Quality != "best" && req.Quality != "smallest" && !QualityFormats.ContainsKey(req.Quality))
         {
             return "Unsupported quality";
+        }
+
+        if (ClipRange.Validate(req.ClipStart, req.ClipEnd) is { } clipError)
+        {
+            return clipError;
+        }
+
+        var sponsorMode = NormalizeSponsorBlockMode(req.SponsorBlockMode);
+        if (sponsorMode is null)
+        {
+            return "Unsupported sponsor block mode";
+        }
+
+        if (req.SponsorBlockCategories is { } categories)
+        {
+            foreach (var category in categories)
+            {
+                if (!SponsorBlockCategorySet.Contains(category))
+                {
+                    return "Unsupported sponsor block category";
+                }
+            }
+
+            if (sponsorMode != "off" && categories.Count == 0)
+            {
+                return "No sponsor block categories selected";
+            }
+        }
+        else if (sponsorMode != "off")
+        {
+            return "No sponsor block categories selected";
         }
 
         uri = parsedUri;
@@ -167,6 +219,31 @@ public static partial class YtDlpArguments
         args.Insert(0, "--js-runtimes");
         args.Insert(1, string.IsNullOrWhiteSpace(denoPath) ? "node" : $"deno:{denoPath}");
 
+        if (ClipRange.Parse(req.ClipStart, req.ClipEnd) is { } clip)
+        {
+            args.Add("--download-sections");
+            args.Add(clip.DownloadSection);
+            args.Add("--force-keyframes-at-cuts");
+        }
+
+        var sponsorMode = NormalizeSponsorBlockMode(req.SponsorBlockMode);
+        if (sponsorMode is null)
+        {
+            throw new ArgumentException("Unsupported sponsor block mode", nameof(req));
+        }
+
+        if (sponsorMode != "off")
+        {
+            var categories = SponsorBlockCategoryList(req);
+            if (categories.Length == 0)
+            {
+                throw new ArgumentException("No sponsor block categories selected", nameof(req));
+            }
+
+            args.Add(sponsorMode == "remove" ? "--sponsorblock-remove" : "--sponsorblock-mark");
+            args.Add(categories);
+        }
+
         args.Add("--match-filter");
         args.Add("!is_live");
 
@@ -232,8 +309,184 @@ public static partial class YtDlpArguments
             : address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && (bytes[0] & 0xfe) == 0xfc;
     }
 
-    public static string OutputTemplate(string downloadsPath, string jobToken)
+    public static string? ClipSuffix(DownloadRequest req) =>
+        ClipRange.Parse(req.ClipStart, req.ClipEnd)?.Suffix;
+
+    internal static string? NormalizeSponsorBlockMode(string? mode)
     {
-        return Path.Combine(downloadsPath, $"%(title).150B_{jobToken}.%(ext)s");
+        var value = mode?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(value))
+        {
+            return "off";
+        }
+
+        return value is "off" or "remove" or "mark" ? value : null;
+    }
+
+    private static string SponsorBlockCategoryList(DownloadRequest req)
+    {
+        if (req.SponsorBlockCategories is not { } categories)
+        {
+            return string.Empty;
+        }
+
+        var requested = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var category in categories)
+        {
+            if (!SponsorBlockCategorySet.Contains(category))
+            {
+                throw new ArgumentException("Unsupported sponsor block category", nameof(req));
+            }
+
+            requested.Add(category);
+        }
+
+        return string.Join(",", SponsorBlockCategoryOptions.Where(requested.Contains));
+    }
+
+    public static string OutputTemplate(string downloadsPath, string jobToken, string? clipSuffix = null)
+    {
+        return Path.Combine(downloadsPath, $"%(title).150B{clipSuffix}_{jobToken}.%(ext)s");
+    }
+}
+
+// One validated clip range: start seconds plus an optional end (null means "inf" in
+// yt-dlp, i.e. to the end of the media).
+public sealed class ClipRange
+{
+    private ClipRange(int start, int? end)
+    {
+        Start = start;
+        End = end;
+    }
+
+    public int Start { get; }
+    public int? End { get; }
+
+    public string DownloadSection =>
+        $"*{Start.ToString(CultureInfo.InvariantCulture)}-{(End is { } end ? end.ToString(CultureInfo.InvariantCulture) : "inf")}";
+
+    public string Suffix =>
+        $" (clip {Format(Start)}-{(End is { } end ? Format(end) : "end")})";
+
+    public static ClipRange? Parse(string? startText, string? endText)
+    {
+        if (TryParse(startText, endText, out var range, out var error))
+        {
+            return range;
+        }
+
+        throw new ArgumentException(error ?? "Invalid clip range", nameof(startText));
+    }
+
+    public static string? Validate(string? startText, string? endText) =>
+        TryParse(startText, endText, out _, out var error) ? null : error;
+
+    public static bool TryParse(string? startText, string? endText, out ClipRange? range, out string? error)
+    {
+        range = null;
+        error = null;
+
+        var hasStart = !string.IsNullOrWhiteSpace(startText);
+        var hasEnd = !string.IsNullOrWhiteSpace(endText);
+        if (!hasStart && !hasEnd)
+        {
+            return true;
+        }
+
+        var start = 0;
+        if (hasStart && !TryParseTime(startText, out start))
+        {
+            error = "Invalid clip start time";
+            return false;
+        }
+
+        int? end = null;
+        if (hasEnd)
+        {
+            if (!TryParseTime(endText, out var endValue))
+            {
+                error = "Invalid clip end time";
+                return false;
+            }
+
+            end = endValue;
+        }
+
+        if (end is { } endSeconds && start >= endSeconds)
+        {
+            error = "Clip end must be after clip start";
+            return false;
+        }
+
+        range = new ClipRange(start, end);
+        return true;
+    }
+
+    // Accepts plain seconds ("90"), m:ss ("1:30") and h:mm:ss ("0:01:30").
+    // Blank input is handled by the caller (blank start = 0, blank end = inf).
+    public static bool TryParseTime(string? text, out int seconds)
+    {
+        seconds = 0;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        var parts = text.Trim().Split(':');
+        if (parts.Length is < 1 or > 3)
+        {
+            return false;
+        }
+
+        foreach (var part in parts)
+        {
+            if (part.Length is 0 or > 6 || !part.All(char.IsAsciiDigit))
+            {
+                return false;
+            }
+        }
+
+        // A minute or second field must stay below 60; only the leading field may grow.
+        for (var index = 1; index < parts.Length; index++)
+        {
+            if (!int.TryParse(parts[index], NumberStyles.None, CultureInfo.InvariantCulture, out var field) || field >= 60)
+            {
+                return false;
+            }
+        }
+
+        long total = 0;
+        foreach (var part in parts)
+        {
+            if (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var field))
+            {
+                return false;
+            }
+
+            total = total * 60 + field;
+            if (total > int.MaxValue)
+            {
+                return false;
+            }
+        }
+
+        seconds = (int)total;
+        return true;
+    }
+
+    private static string Format(int seconds)
+    {
+        var hours = seconds / 3600;
+        var minutes = seconds % 3600 / 60;
+        var remaining = seconds % 60;
+        if (hours > 0)
+        {
+            return $"{hours}h{minutes:00}m{remaining:00}s";
+        }
+
+        return minutes > 0
+            ? $"{minutes}m{remaining:00}s"
+            : $"{remaining}s";
     }
 }

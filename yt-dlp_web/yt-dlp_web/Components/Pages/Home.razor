@@ -118,6 +118,21 @@
         </button>
     </div>
 
+    <!-- Active option summary pills (layout C) -->
+    <div class="options-summary-row">
+        <div class="options-summary-pills" aria-label="Active download options">
+            <span class="options-pill">@QualityPill</span>
+            @if (ClipPill is { } clipPill)
+            {
+                <span class="options-pill is-accent">@clipPill</span>
+            }
+            @if (SponsorBlockPill is { } sponsorPill)
+            {
+                <span class="options-pill is-accent">@sponsorPill</span>
+            }
+        </div>
+    </div>
+
     <!-- Collapsible Options -->
     <DownloadOptionsPanel Options="options"
                           MaxHeight="@preview?.MaxHeight"
@@ -131,6 +146,8 @@
                           HasCookieRetry="@(cookieRetryRequest is not null)"
                           SavedCookiesRejected="savedCookiesRejected"
                           CookieUploadSummary="@cookieUploadSummary"
+                          ClipError="@ClipError"
+                          SponsorBlockError="@SponsorBlockError"
                           OnOptionsChanged="SaveOptions"
                           OnQualityChanged="QualityChanged"
                           UploadingChanged="@(value => uploadingCookies = value)"
@@ -317,6 +334,13 @@
                 options.EmbedChapters = saved.EmbedChapters;
                 options.EmbedThumbnail = saved.EmbedThumbnail;
                 options.EmbedSubs = saved.EmbedSubs;
+                options.SponsorBlockMode = saved.SponsorBlockMode is "remove" or "mark" ? saved.SponsorBlockMode : "off";
+                if (saved.SponsorBlockCategories is { } savedCategories)
+                {
+                    options.SponsorBlockCategories = savedCategories
+                        .Where(YtDlpArguments.IsSponsorBlockCategory)
+                        .ToList();
+                }
                 options.ShowOptions = saved.ShowOptions;
                 StateHasChanged();
             }
@@ -387,6 +411,10 @@
                 EmbedChapters = options.EmbedChapters,
                 EmbedThumbnail = options.EmbedThumbnail,
                 EmbedSubs = options.EmbedSubs,
+                SponsorBlockMode = options.SponsorBlockMode,
+                SponsorBlockCategories = YtDlpArguments.SponsorBlockCategoryOptions
+                    .Where(options.SponsorBlockCategories.Contains)
+                    .ToList(),
                 ShowOptions = options.ShowOptions
             });
         }
@@ -397,7 +425,88 @@
     }
 
     private bool CanStartDownload => !isBusy && !isUpdating && !uploadingCookies &&
-        !string.IsNullOrWhiteSpace(videoUrl) && (!useCookies || cookieStatus is not null);
+        !string.IsNullOrWhiteSpace(videoUrl) && (!useCookies || cookieStatus is not null) &&
+        ClipError is null && SponsorBlockError is null;
+
+    private string? ClipError
+    {
+        get
+        {
+            var hasStart = !string.IsNullOrWhiteSpace(options.ClipStart);
+            var hasEnd = !string.IsNullOrWhiteSpace(options.ClipEnd);
+            if (!hasStart && !hasEnd)
+                return null;
+
+            var start = 0;
+            if (hasStart && !ClipRange.TryParseTime(options.ClipStart, out start))
+                return "Clip start must be seconds, m:ss or h:mm:ss.";
+
+            int? end = null;
+            if (hasEnd)
+            {
+                if (!ClipRange.TryParseTime(options.ClipEnd, out var parsedEnd))
+                    return "Clip end must be seconds, m:ss or h:mm:ss.";
+                end = parsedEnd;
+            }
+
+            if (end is { } endSeconds && start >= endSeconds)
+                return "Clip end must be after clip start.";
+
+            if (end is { } beyond && preview?.Duration is { } duration && beyond > duration)
+                return $"Clip end is past the video length ({FormatClock(duration)}).";
+
+            return null;
+        }
+    }
+
+    private string? SponsorBlockError =>
+        options.SponsorBlockMode is "remove" or "mark" && options.SponsorBlockCategories.Count == 0
+            ? "Select at least one sponsor category."
+            : null;
+
+    private string QualityPill =>
+        options.ExtractAudio
+            ? options.AudioFormat.ToUpperInvariant()
+            : options.Quality switch
+            {
+                "best" => options.PreferMp4 ? "Best · MP4" : "Best",
+                "smallest" => options.PreferMp4 ? "Smallest · MP4" : "Smallest",
+                var quality => options.PreferMp4 ? $"{quality}p · MP4" : $"{quality}p"
+            };
+
+    private string? ClipPill
+    {
+        get
+        {
+            if (ClipError is not null) return null;
+            if (!ClipRange.TryParse(options.ClipStart, options.ClipEnd, out var range, out _) || range is null)
+                return null;
+            var end = range.End is { } endSeconds ? FormatPillTime(endSeconds) : "end";
+            return $"Clip {FormatPillTime(range.Start)}–{end}";
+        }
+    }
+
+    private string? SponsorBlockPill =>
+        options.SponsorBlockMode is "remove" or "mark"
+            ? $"{(options.SponsorBlockMode == "remove" ? "Remove" : "Mark")} ({options.SponsorBlockCategories.Count})"
+            : null;
+
+    private static string FormatPillTime(int seconds)
+    {
+        var hours = seconds / 3600;
+        var minutes = seconds % 3600 / 60;
+        var remaining = seconds % 60;
+        return hours > 0 ? $"{hours}:{minutes:00}:{remaining:00}" : $"{minutes}:{remaining:00}";
+    }
+
+    private static string FormatClock(double seconds)
+    {
+        var span = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        var hours = (int)span.TotalHours;
+        return hours >= 1
+            ? $"{hours}:{span.Minutes:00}:{span.Seconds:00}"
+            : $"{span.Minutes}:{span.Seconds:00}";
+    }
 
     protected override void OnInitialized()
     {
@@ -558,7 +667,11 @@
             EmbedMetadata = options.EmbedMetadata,
             EmbedChapters = options.EmbedChapters,
             EmbedThumbnail = options.EmbedThumbnail,
-            EmbedSubs = options.EmbedSubs
+            EmbedSubs = options.EmbedSubs,
+            ClipStart = string.IsNullOrWhiteSpace(options.ClipStart) ? null : options.ClipStart.Trim(),
+            ClipEnd = string.IsNullOrWhiteSpace(options.ClipEnd) ? null : options.ClipEnd.Trim(),
+            SponsorBlockMode = options.SponsorBlockMode,
+            SponsorBlockCategories = options.SponsorBlockCategories.ToList()
         });
     }
 

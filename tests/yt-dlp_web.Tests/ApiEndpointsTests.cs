@@ -126,6 +126,44 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
     }
 
     [Fact]
+    public async Task ApiDownload_InvalidClipTime_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/api/download", new { url = "https://example.com/v", clipStart = "abc" });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ApiDownload_ClipEndBeforeStart_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/api/download", new { url = "https://example.com/v", clipStart = "2:00", clipEnd = "1:00" });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ApiDownload_UnknownSponsorCategory_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/api/download", new
+        {
+            url = "https://example.com/v",
+            sponsorBlockMode = "remove",
+            sponsorBlockCategories = new[] { "sponsor", "not-a-category" }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ApiDownload_ActiveSponsorBlockWithNoCategories_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/api/download", new
+        {
+            url = "https://example.com/v",
+            sponsorBlockMode = "remove",
+            sponsorBlockCategories = Array.Empty<string>()
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task ApiDownload_ValidRequest_ReturnsOk()
     {
         var response = await _client.PostAsJsonAsync("/api/download", new { url = "https://example.com/v" });
