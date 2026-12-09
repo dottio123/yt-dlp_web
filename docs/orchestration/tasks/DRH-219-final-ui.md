@@ -1,0 +1,7 @@
+# Task DRH-219-final-ui: final UI pass + screenshots for the user (read-only)
+
+PR https://github.com/dottio123/yt-dlp_web/pull/33, branch `origin/feat/drh-219-queue` (checked out here). Your earlier pass passed at 56e2551; since then: Home lifecycle/retry fixes (1670e4e, 051d49d) and polish c5a278e (one HTTP note, batch error card names the failing item, URL box auto-grows 2-8 rows). Read-only: do NOT edit, commit or push anything except your report and screenshots.
+Run: `docker build -f yt-dlp_web/yt-dlp_web/Dockerfile -t ytdlp-review .`, `docker run --rm -d -p 7031:8080 --name ytdlp-review ytdlp-review`, http://localhost:7031; stop/remove when done. Test video: https://www.youtube.com/watch?v=jNQXAC9IVRw (audio-only); failing URL https://example.com/nothing.
+Check at 1280 and 390, dark and light: textarea growth with 1, 4, 10 URLs; batch error card naming; job list; 1-URL result + auto-scroll; reload restore. Regressions from your earlier pass only, plus the polish.
+Screenshots to docs/orchestration/reports/DRH-219-ui-final/: 1280-dark, 1280-light, 390-dark, 390-light, batch-mixed.png (4 URLs, one failed, error card visible). List full paths.
+Report: docs/orchestration/reports/DRH-219-final-ui.md, BLOCKER / SHOULD-FIX / NIT + pass/fail per check, 15 lines max; end your turn with it. Do not publish pages. Report tersely: fragments, no filler. Logs over about 200 lines are never read whole: read only the failing lines.
