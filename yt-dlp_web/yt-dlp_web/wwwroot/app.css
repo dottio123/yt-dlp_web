@@ -570,6 +570,33 @@ a:focus {
     color: var(--text-main);
 }
 
+/* Multi-line URL box (layout C) */
+.url-textarea {
+    min-height: 3.25rem;
+    line-height: 1.45;
+    resize: vertical;
+}
+
+.url-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 6px;
+}
+
+.url-count {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.url-note {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
 /* Smooth Height Slide-Open / Slide-Close (0fr <-> 1fr) */
 .collapsible-reveal {
     display: grid;

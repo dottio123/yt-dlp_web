@@ -35,10 +35,10 @@
                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
                 </svg>
             </span>
-            <input id="mediaUrl" class="form-control" @bind="videoUrl" @bind:event="oninput" @bind:after="UrlChanged" placeholder="https://www.youtube.com/watch?v=..." disabled="@(isSubmitting || isUpdating)" />
+            <textarea id="mediaUrl" class="form-control url-textarea" rows="2" @bind="videoUrl" @bind:event="oninput" @bind:after="UrlChanged" placeholder="Paste one or more links (one per line)..." disabled="@(isSubmitting || isUpdating)" aria-describedby="url-help"></textarea>
             @if (!string.IsNullOrEmpty(videoUrl) && !isSubmitting && !isUpdating)
             {
-                <button class="btn url-clear-btn" type="button" @onclick="ClearUrl" title="Clear" aria-label="Clear URL">
+                <button class="btn url-clear-btn" type="button" @onclick="ClearUrl" title="Clear" aria-label="Clear URLs">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -46,9 +46,20 @@
                 </button>
             }
         </div>
+        <div class="url-meta" id="url-help">
+            <span class="url-count">@UrlCountLabel</span>
+            @if (!HasSecureBrowserId)
+            {
+                <span class="url-note">Use HTTPS to keep jobs across reloads.</span>
+            }
+        </div>
+        @if (UrlError is { } urlError)
+        {
+            <p class="small text-danger mt-2 mb-0" role="alert">@urlError</p>
+        }
         @if (!HasSecureBrowserId)
         {
-            <p class="small text-muted mt-2 mb-0">Jobs stay in this tab only. Use HTTPS to keep jobs across reloads.</p>
+            <p class="small text-muted mt-1 mb-0">Jobs stay in this tab only.</p>
         }
         @if (previewLoading || preview is not null || previewFailed)
         {
@@ -159,6 +170,7 @@
                           SavedCookiesRejected="savedCookiesRejected"
                           CookieUploadSummary="@cookieUploadSummary"
                           ClipError="@ClipError"
+                          MultipleUrls="@IsMultiUrl"
                           SponsorBlockError="@SponsorBlockError"
                           OnOptionsChanged="SaveOptions"
                           OnQualityChanged="QualityChanged"
@@ -278,6 +290,7 @@
 @code {
     private static readonly string[] AudioFormats = ["mp3", "m4a", "aac"];
     private static readonly string[] SubtitleLanguages = ["en", "all"];
+    private const int MaxUrls = 25;
 
     // Share target / bookmarklet query params (set by "Share -> YT-DLP Web" or ?url=).
     [SupplyParameterFromQuery(Name = "url")]
@@ -333,6 +346,41 @@
     private DownloadJobOwner Owner => owner ??= BrowserSession.BrowserId is { } id
         ? DownloadJobOwner.ForBrowser(id)
         : DownloadJobOwner.NewTab();
+
+    private IReadOnlyList<string> NormalizedUrls => videoUrl
+        .Split('\n')
+        .Select(line => line.Trim())
+        .Where(line => line.Length > 0)
+        .ToArray();
+
+    private bool IsMultiUrl => NormalizedUrls.Count > 1;
+
+    private string UrlCountLabel
+    {
+        get
+        {
+            var count = NormalizedUrls.Count;
+            return count == 1 ? "1 of 25 links" : $"{count} of 25 links";
+        }
+    }
+
+    private string? UrlError
+    {
+        get
+        {
+            var urls = NormalizedUrls;
+            if (urls.Count == 0) return null;
+            if (urls.Count > MaxUrls)
+                return $"Add at most {MaxUrls} links per batch ({urls.Count} entered).";
+            for (var i = 0; i < urls.Count; i++)
+                if (!IsHttpUrl(urls[i]))
+                    return $"Line {i + 1} isn't a valid http(s) link.";
+            return null;
+        }
+    }
+
+    private static bool IsHttpUrl(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -607,13 +655,16 @@
     }
 
     private bool CanStartDownload => !isSubmitting && !isUpdating && !uploadingCookies &&
-        !string.IsNullOrWhiteSpace(videoUrl) && (!useCookies || cookieStatus is not null) &&
+        NormalizedUrls.Count is >= 1 and <= MaxUrls && UrlError is null &&
+        (!useCookies || cookieStatus is not null) &&
         ClipError is null && SponsorBlockError is null;
 
     private string? ClipError
     {
         get
         {
+            if (IsMultiUrl) return null;
+
             var hasStart = !string.IsNullOrWhiteSpace(options.ClipStart);
             var hasEnd = !string.IsNullOrWhiteSpace(options.ClipEnd);
             if (!hasStart && !hasEnd)
@@ -660,7 +711,7 @@
     {
         get
         {
-            if (ClipError is not null) return null;
+            if (IsMultiUrl || ClipError is not null) return null;
             if (!ClipRange.TryParse(options.ClipStart, options.ClipEnd, out var range, out _) || range is null)
                 return null;
             var end = range.End is { } endSeconds ? FormatPillTime(endSeconds) : "end";
@@ -720,11 +771,17 @@
         var version = ++previewVersion;
         previewCts?.Cancel(); previewCts?.Dispose(); previewCts = null;
         RestoreRememberedQuality();
-        preview = null; previewFailed = false; previewLoading = false;
-        if (!Uri.TryCreate(videoUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
+        preview = null;
+        previewFailed = false;
+        previewLoading = false;
+
+        var urls = NormalizedUrls;
+        if (urls.Count != 1) return;
+        var url = urls[0];
+        if (!IsHttpUrl(url)) return;
         previewLoading = true;
         previewCts = new CancellationTokenSource();
-        _ = LoadPreviewAsync(videoUrl, version, previewCts);
+        _ = LoadPreviewAsync(url, version, previewCts);
     }
 
     private async Task LoadPreviewAsync(string url, int version, CancellationTokenSource cts)
@@ -860,22 +917,30 @@
         updateMessage = null;
         updateError = null;
 
-        var request = BuildRequest(videoUrl);
-        var validation = YtDlpArguments.Validate(request, out _, YtDlpSettings.Value.AllowPrivateNetworkUrls);
-        if (validation is not null)
+        var urls = NormalizedUrls;
+        var allowClip = urls.Count == 1;
+        var submissions = new List<DownloadJobSubmission>(urls.Count);
+        for (var i = 0; i < urls.Count; i++)
         {
-            error = validation;
-            _scrollErrorPending = true;
-            return Task.CompletedTask;
+            var request = BuildRequest(urls[i], allowClip);
+            var validation = YtDlpArguments.Validate(request, out _, YtDlpSettings.Value.AllowPrivateNetworkUrls);
+            if (validation is not null)
+            {
+                error = urls.Count > 1 ? $"Line {i + 1}: {validation}." : validation;
+                _scrollErrorPending = true;
+                return Task.CompletedTask;
+            }
+
+            submissions.Add(new DownloadJobSubmission(
+                request,
+                UseSavedCookies: useCookies && HasSecureBrowserId,
+                KeepRunning: false));
         }
 
         isSubmitting = true;
         try
         {
-            return SubmitRequests([new DownloadJobSubmission(
-                request,
-                UseSavedCookies: useCookies && HasSecureBrowserId,
-                KeepRunning: false)]);
+            return SubmitRequests(submissions);
         }
         finally
         {
@@ -908,7 +973,7 @@
         return Task.CompletedTask;
     }
 
-    private DownloadRequest BuildRequest(string url) => new()
+    private DownloadRequest BuildRequest(string url, bool allowClip) => new()
     {
         Url = url,
         ClientIp = ClientInfo.GetClientIp(),
@@ -923,8 +988,8 @@
         EmbedChapters = options.EmbedChapters,
         EmbedThumbnail = options.EmbedThumbnail,
         EmbedSubs = options.EmbedSubs,
-        ClipStart = string.IsNullOrWhiteSpace(options.ClipStart) ? null : options.ClipStart.Trim(),
-        ClipEnd = string.IsNullOrWhiteSpace(options.ClipEnd) ? null : options.ClipEnd.Trim(),
+        ClipStart = !allowClip || string.IsNullOrWhiteSpace(options.ClipStart) ? null : options.ClipStart.Trim(),
+        ClipEnd = !allowClip || string.IsNullOrWhiteSpace(options.ClipEnd) ? null : options.ClipEnd.Trim(),
         SponsorBlockMode = options.SponsorBlockMode,
         SponsorBlockCategories = options.SponsorBlockCategories.ToList()
     };
