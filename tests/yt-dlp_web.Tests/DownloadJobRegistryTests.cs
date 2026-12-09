@@ -17,8 +17,15 @@ public sealed class DownloadJobRegistryTests
 
         Assert.Equal("https://example.com/a", Assert.Single(registry.List(one)).Url);
         Assert.Empty(registry.List(two));
+        Assert.False(registry.TryCancel(two, created.Id));
+        Assert.False(registry.TryRetry(two, created.Id, out _));
+        Assert.False(registry.ClearFinished(two));
         Assert.False(registry.UpdateProgress(two, created.Id, new() { IsAcquired = true }));
         Assert.False(registry.Finish(two, created.Id, new() { Success = true }));
+        Assert.True(registry.Finish(one, created.Id, new() { ErrorMessage = "failed" }));
+        Assert.False(registry.TryRetry(two, created.Id, out _));
+        Assert.False(registry.ClearFinished(two));
+        Assert.Equal(DownloadJobState.Failed, Assert.Single(registry.List(one)).State);
     }
 
     [Fact]
@@ -38,7 +45,7 @@ public sealed class DownloadJobRegistryTests
     }
 
     [Fact]
-    public async Task CancelRunsOutsideLockAndRetryReplacesOnlyFailedOrCancelledRows()
+    public async Task RetryBindsCancelBeforeDispatchAndSignalsOutsideTheRegistryLock()
     {
         var registry = new DownloadJobRegistry();
         var owner = DownloadJobOwner.ForBrowser("browser");
@@ -47,20 +54,38 @@ public sealed class DownloadJobRegistryTests
         Assert.False(registry.TryRetry(owner, job.Id, out _));
         Assert.True(registry.Finish(owner, job.Id, new() { ErrorMessage = "failed" }));
         Assert.False(registry.UpdateProgress(owner, job.Id, new() { Percent = 50 }));
-        Assert.True(registry.TryRetry(owner, job.Id, out var retry));
+        var attempts = new List<DownloadJobAttempt>();
+        Assert.True(registry.TryRetry(owner, job.Id, out var retry, attempts.Add));
         Assert.NotEqual(job.Id, retry!.Id);
         Assert.Equal(job.Url, retry.Url);
         Assert.False(registry.TryRetry(owner, job.Id, out _));
 
         using var entered = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        Assert.True(registry.SetCancelCallback(owner, retry.Id, () => { entered.Set(); release.Wait(); }));
+        var attempt = Assert.Single(attempts);
+        using var registration = attempt.Cancellation.Register(() =>
+        {
+            entered.Set();
+            release.Wait(TimeSpan.FromSeconds(10));
+        });
         var cancel = Task.Run(() => registry.TryCancel(owner, retry.Id));
-        Assert.True(entered.Wait(TimeSpan.FromSeconds(2)));
-        try { Assert.Single(registry.List(owner)); }
-        finally { release.Set(); }
-        Assert.True(await cancel);
-        Assert.False(registry.TryCancel(owner, retry.Id));
+        Task? cleanup = null;
+        try
+        {
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+            Assert.False(registry.CanStart(attempt));
+            Assert.True(registry.Finish(owner, retry.Id, new() { ErrorMessage = "failed before token observation" }));
+            Assert.Equal(DownloadJobState.Cancelled, Assert.Single(registry.List(owner)).State);
+            Assert.False(registry.TryCancel(owner, retry.Id));
+            cleanup = attempt.DisposeAsync().AsTask();
+            Assert.False(cleanup.IsCompleted);
+        }
+        finally
+        {
+            release.Set();
+            Assert.True(await cancel.WaitAsync(TimeSpan.FromSeconds(5)));
+            await (cleanup ?? attempt.DisposeAsync().AsTask());
+        }
     }
 
     [Fact]
@@ -70,6 +95,9 @@ public sealed class DownloadJobRegistryTests
         var tab = DownloadJobOwner.NewTab();
         var rows = registry.Submit(tab, [new(new DownloadRequest { Url = "https://example.com" }, KeepRunning: true)]).Jobs;
         var active = Assert.Single(rows);
+        var reloaded = DownloadJobOwner.NewTab();
+        Assert.Empty(registry.List(reloaded));
+        Assert.False(registry.TryCancel(reloaded, active.Id));
         Assert.False(registry.ClearFinished(tab));
         Assert.Single(registry.List(tab));
         Assert.True(registry.Finish(tab, active.Id, new() { Success = true }));
@@ -99,6 +127,57 @@ public sealed class DownloadJobRegistryTests
         Assert.Equal(0, registry.SweepIdle());
         clock.Advance(TimeSpan.FromHours(1));
         Assert.Equal(1, registry.SweepIdle());
+    }
+
+    [Fact]
+    public void OpeningUnusedPageDoesNotCreatePartition()
+    {
+        var clock = new TestClock(DateTimeOffset.UnixEpoch);
+        var registry = new DownloadJobRegistry(clock);
+        registry.RecordPageOpened(DownloadJobOwner.NewTab());
+        clock.Advance(TimeSpan.FromHours(24));
+        Assert.Equal(0, registry.SweepIdle());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SubmitRetryClearAndSweepRaceAtCapacity(bool allTerminal)
+    {
+        var clock = new TestClock(DateTimeOffset.UnixEpoch);
+        var registry = new DownloadJobRegistry(clock);
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        var batch = Enumerable.Range(0, 25).Select(_ => Submission()).ToArray();
+        var rows = registry.Submit(owner, batch).Jobs.Concat(registry.Submit(owner, batch).Jobs).ToArray();
+        var originalLive = allTerminal ? Array.Empty<string>() : rows.Skip(25).Select(row => row.Id).ToArray();
+        foreach (var row in allTerminal ? rows : rows.Take(25))
+            Assert.True(registry.Finish(owner, row.Id, new() { ErrorMessage = "failed" }));
+        clock.Advance(TimeSpan.FromHours(24));
+
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<T> AtGate<T>(Func<T> action)
+        {
+            await gate.Task;
+            return action();
+        }
+
+        var submit = AtGate(() => registry.Submit(owner, batch));
+        var retry = AtGate(() => registry.TryRetry(owner, rows[0].Id, out var row) ? row : null);
+        var duplicateRetry = AtGate(() => registry.TryRetry(owner, rows[0].Id, out var row) ? row : null);
+        var clear = AtGate(() => registry.ClearFinished(owner));
+        var sweep = AtGate(registry.SweepIdle);
+        gate.SetResult();
+        await Task.WhenAll(submit, retry, duplicateRetry, clear, sweep);
+
+        var visible = registry.List(owner);
+        Assert.InRange(visible.Count, 0, 50);
+        Assert.All(originalLive, id => Assert.Contains(visible, row => row.Id == id && row.State == DownloadJobState.Queued));
+        Assert.All((await submit).Jobs, row => Assert.Contains(visible, item => item.Id == row.Id));
+        var retried = await retry;
+        var alsoRetried = await duplicateRetry;
+        Assert.True(retried == null || alsoRetried == null);
+        if ((retried ?? alsoRetried) is { } replacement)
+            Assert.Contains(visible, row => row.Id == replacement.Id);
     }
 
     private static DownloadJobSubmission Submission(string url = "https://example.com") => new(new DownloadRequest { Url = url });

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using yt_dlp_web.Services;
@@ -12,7 +13,7 @@ public sealed class DownloadJobRunnerTests
     {
         var harness = new Harness();
         await using var provider = Provider(harness);
-        var runner = Runner(provider);
+        using var runner = Runner(provider, harness.Clock);
         await runner.StartAsync(CancellationToken.None);
         var owner = DownloadJobOwner.ForBrowser("secure-browser-id");
         using var disconnected = new CancellationTokenSource();
@@ -50,7 +51,7 @@ public sealed class DownloadJobRunnerTests
     {
         var harness = new Harness();
         await using var provider = Provider(harness);
-        var runner = Runner(provider);
+        using var runner = Runner(provider, harness.Clock);
         await runner.StartAsync(CancellationToken.None);
         var owner = DownloadJobOwner.ForBrowser("browser");
         var accepted = runner.Submit(owner, [new(new DownloadRequest { Url = "hold:manual" })], null, CancellationToken.None);
@@ -71,17 +72,105 @@ public sealed class DownloadJobRunnerTests
     {
         var harness = new Harness { FailFirst = true };
         await using var provider = Provider(harness);
-        var runner = Runner(provider);
+        using var runner = Runner(provider, harness.Clock);
         await runner.StartAsync(CancellationToken.None);
         var owner = DownloadJobOwner.ForBrowser("browser");
-        var accepted = runner.Submit(owner, [new(new DownloadRequest { Url = "retry:video" })], "192.0.2.9", CancellationToken.None);
+        var accepted = runner.Submit(owner,
+            [new(new DownloadRequest { Url = "retry:video", ClientIp = "spoofed" })],
+            "192.0.2.9", CancellationToken.None);
         var first = Assert.Single(accepted.Jobs).Id;
         Assert.Equal(DownloadJobState.Failed, await harness.WaitTerminal(runner, owner, first));
         Assert.True(runner.Retry(owner, first, CancellationToken.None));
-        await WaitFor(() => runner.List(owner).Single().State == DownloadJobState.Done);
-        Assert.Equal("retry:video", Assert.Single(runner.List(owner)).Url);
+        var retry = Assert.Single(runner.List(owner));
+        Assert.Equal(DownloadJobState.Done, await harness.WaitTerminal(runner, owner, retry.Id));
+        Assert.Equal("retry:video", retry.Url);
+        Assert.Equal(new[] { "192.0.2.9", "192.0.2.9" }, harness.ClientIps);
         await runner.StopAsync(CancellationToken.None);
         Assert.False(runner.Submit(owner, [new(new DownloadRequest { Url = "late" })], null, CancellationToken.None).Accepted);
+    }
+
+    [Fact]
+    public async Task ShutdownDiscardsBufferedJobs()
+    {
+        var harness = new Harness();
+        await using var provider = Provider(harness);
+        using var dispatchClock = new GatedTimerClock();
+        using var runner = Runner(provider, harness.Clock, dispatchClock);
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        var start = Task.Run(() => runner.StartAsync(CancellationToken.None));
+        try
+        {
+            await dispatchClock.Entered.Task.WaitAsync(TestDeadline);
+            var queued = runner.Submit(owner, [new(new() { Url = "buffered" })], null, CancellationToken.None);
+            Assert.True(queued.Accepted);
+            await runner.StopAsync(CancellationToken.None).WaitAsync(TestDeadline);
+        }
+        finally
+        {
+            dispatchClock.Release.Set();
+        }
+        await start.WaitAsync(TestDeadline);
+        await runner.ExecuteTask!.WaitAsync(TestDeadline);
+        Assert.Equal(DownloadJobState.Cancelled, Assert.Single(runner.List(owner)).State);
+        Assert.Equal(0, harness.CreatedScopes);
+    }
+
+    [Theory]
+    [InlineData("manual", DownloadJobState.Done)]
+    [InlineData("disconnect", DownloadJobState.Failed)]
+    [InlineData("shutdown", DownloadJobState.Cancelled)]
+    public async Task CancellationKeepsWorkerTrackedUntilSignalReturns(string signal, DownloadJobState expected)
+    {
+        const string url = "hold:race";
+        var harness = new Harness
+        {
+            GatedResult = new()
+            {
+                Success = expected == DownloadJobState.Done,
+                TimedOut = expected == DownloadJobState.Failed,
+                ErrorMessage = expected == DownloadJobState.Failed ? "Download timed out" : null
+            }
+        };
+        await using var provider = Provider(harness);
+        using var runner = Runner(provider, harness.Clock);
+        await runner.StartAsync(CancellationToken.None);
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        using var disconnect = new CancellationTokenSource();
+        var job = Assert.Single(runner.Submit(owner, [new(new() { Url = url })], null, disconnect.Token).Jobs);
+        await harness.WaitStarted(url);
+
+        var signaling = NewSignal();
+        using var releaseSignal = new ManualResetEventSlim();
+        using var registration = harness.Tokens[url].Register(() =>
+        {
+            signaling.SetResult();
+            releaseSignal.Wait(TestDeadline);
+        });
+        var cancellation = Task.Run(async () =>
+        {
+            switch (signal)
+            {
+                case "manual": Assert.True(runner.Cancel(owner, job.Id)); break;
+                case "disconnect": disconnect.Cancel(); break;
+                case "shutdown": await runner.StopAsync(CancellationToken.None); break;
+            }
+        });
+        try
+        {
+            await signaling.Task.WaitAsync(TestDeadline);
+            harness.Release(url);
+            Assert.Equal(expected, await harness.WaitTerminal(runner, owner, job.Id));
+            Assert.False(runner.Cancel(owner, job.Id));
+            var drain = signal == "shutdown" ? cancellation : runner.StopAsync(CancellationToken.None);
+            Assert.False(drain.IsCompleted);
+            releaseSignal.Set();
+            await drain.WaitAsync(TestDeadline);
+        }
+        finally
+        {
+            releaseSignal.Set();
+        }
+        await cancellation.WaitAsync(TestDeadline);
     }
 
     private static ServiceProvider Provider(Harness harness) => new ServiceCollection()
@@ -90,15 +179,53 @@ public sealed class DownloadJobRunnerTests
         .AddScoped<IDownloadService>(_ => { Interlocked.Increment(ref harness.CreatedScopes); return new FakeDownloadService(harness); })
         .BuildServiceProvider();
 
-    private static DownloadJobRunner Runner(IServiceProvider provider) =>
-        new(new DownloadJobRegistry(), provider.GetRequiredService<IServiceScopeFactory>(),
-            provider.GetRequiredService<ILogger<DownloadJobRunner>>());
+    internal static readonly TimeSpan TestDeadline = TimeSpan.FromSeconds(10);
 
-    private static async Task WaitFor(Func<bool> condition)
+    internal static DownloadJobRunner Runner(IServiceProvider provider, ObservingClock clock, TimeProvider? dispatchClock = null) =>
+        new(new DownloadJobRegistry(clock), provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<ILogger<DownloadJobRunner>>(), dispatchClock);
+
+    private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    internal sealed class ObservingClock : TimeProvider
     {
-        var until = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-        while (!condition() && DateTime.UtcNow < until) await Task.Delay(10);
-        Assert.True(condition(), "Condition was not reached before timeout.");
+        private readonly Channel<bool> _changes = Channel.CreateUnbounded<bool>();
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            _changes.Writer.TryWrite(true);
+            return base.GetUtcNow();
+        }
+
+        public async Task<DownloadJobSnapshot> WaitForRow(DownloadJobRunner runner, DownloadJobOwner owner,
+            string id, Func<DownloadJobSnapshot, bool> condition)
+        {
+            using var timeout = new CancellationTokenSource(TestDeadline);
+            while (true)
+            {
+                var row = Assert.Single(runner.List(owner), job => job.Id == id);
+                if (condition(row)) return row;
+                await _changes.Reader.ReadAsync(timeout.Token);
+            }
+        }
+
+        public Task<DownloadJobSnapshot> WaitTerminal(DownloadJobRunner runner, DownloadJobOwner owner, string id) =>
+            WaitForRow(runner, owner, id, row => row.State is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled);
+    }
+
+    private sealed class GatedTimerClock : TimeProvider, IDisposable
+    {
+        public TaskCompletionSource Entered { get; } = NewSignal();
+        public ManualResetEventSlim Release { get; } = new();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Entered.SetResult();
+            Assert.True(Release.Wait(TestDeadline));
+            return base.CreateTimer(callback, state, dueTime, period);
+        }
+
+        public void Dispose() => Release.Dispose();
     }
 
     private sealed class Harness
@@ -106,6 +233,9 @@ public sealed class DownloadJobRunnerTests
         private readonly ConcurrentDictionary<string, TaskCompletionSource> _started = new();
         private readonly ConcurrentDictionary<string, TaskCompletionSource> _release = new();
         private readonly ConcurrentDictionary<string, int> _attempts = new();
+        public ObservingClock Clock { get; } = new();
+        public ConcurrentDictionary<string, CancellationToken> Tokens { get; } = new();
+        public DownloadResult? GatedResult { get; init; }
         public ConcurrentQueue<string?> BrowserIds { get; } = new();
         public ConcurrentQueue<string?> ClientIps { get; } = new();
         public int CreatedScopes;
@@ -117,8 +247,7 @@ public sealed class DownloadJobRunnerTests
         public void Release(string key) => ReleaseSignal(key).TrySetResult();
         public async Task<DownloadJobState> WaitTerminal(DownloadJobRunner runner, DownloadJobOwner owner, string id)
         {
-            await WaitFor(() => runner.List(owner).SingleOrDefault(job => job.Id == id)?.State is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled);
-            return Assert.Single(runner.List(owner), job => job.Id == id).State;
+            return (await Clock.WaitTerminal(runner, owner, id)).State;
         }
         public async Task<DownloadResult> Run(DownloadRequest request, Action<DownloadProgressUpdate>? progress,
             CancellationToken cancellationToken, string? browserId)
@@ -129,7 +258,13 @@ public sealed class DownloadJobRunnerTests
             var url = request.Url ?? "";
             if (url.StartsWith("hold:", StringComparison.Ordinal))
             {
+                Tokens[url] = cancellationToken;
                 Started(url).TrySetResult();
+                if (GatedResult is { } result)
+                {
+                    await ReleaseSignal(url).Task;
+                    return result;
+                }
                 try { await ReleaseSignal(url).Task.WaitAsync(cancellationToken); }
                 catch (OperationCanceledException) { return new() { ErrorMessage = "Download cancelled" }; }
                 return new() { Success = true, Url = url, File = "done.mp4" };
@@ -138,7 +273,6 @@ public sealed class DownloadJobRunnerTests
                 return new() { ErrorMessage = "synthetic failure" };
             return new() { Success = true, Url = url, File = "done.mp4" };
         }
-        private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private sealed class FakeDownloadService(Harness harness) : IDownloadService, IDisposable

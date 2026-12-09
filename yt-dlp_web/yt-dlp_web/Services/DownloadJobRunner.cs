@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,8 +11,8 @@ public sealed class DownloadJobRunner : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<DownloadJobRunner> _logger;
     private readonly TimeProvider _clock;
-    private readonly Channel<WorkItem> _dispatch = Channel.CreateUnbounded<WorkItem>(new() { SingleReader = true, SingleWriter = false });
-    private readonly ConcurrentDictionary<string, Task> _operations = new(StringComparer.Ordinal);
+    private readonly Channel<DownloadJobAttempt> _dispatch = Channel.CreateUnbounded<DownloadJobAttempt>(new() { SingleReader = true, SingleWriter = false });
+    private readonly Dictionary<string, DownloadJobAttempt> _attempts = new(StringComparer.Ordinal);
     private bool _accepting = true;
 
     public DownloadJobRunner(DownloadJobRegistry registry, IServiceScopeFactory scopeFactory,
@@ -32,9 +31,9 @@ public sealed class DownloadJobRunner : BackgroundService
         {
             if (!_accepting)
                 return new(false, "Download queue is shutting down.", Array.Empty<DownloadJobSnapshot>());
-            var accepted = _registry.Submit(owner, submissions, clientIp);
-            if (!accepted.Accepted) return accepted;
-            foreach (var job in accepted.Jobs) Queue(owner, job.Id, disconnectedToken);
+            var attempts = new List<DownloadJobAttempt>();
+            var accepted = _registry.Submit(owner, submissions, clientIp, attempts.Add);
+            foreach (var attempt in attempts) Queue(attempt, disconnectedToken);
             return accepted;
         }
     }
@@ -43,8 +42,9 @@ public sealed class DownloadJobRunner : BackgroundService
     {
         lock (_lifecycle)
         {
-            if (!_accepting || !_registry.TryRetry(owner, id, out var job) || job is null) return false;
-            Queue(owner, job.Id, disconnectedToken);
+            DownloadJobAttempt? attempt = null;
+            if (!_accepting || !_registry.TryRetry(owner, id, out _, work => attempt = work)) return false;
+            Queue(attempt!, disconnectedToken);
             return true;
         }
     }
@@ -69,114 +69,123 @@ public sealed class DownloadJobRunner : BackgroundService
                 continue;
             }
             if (!await available) break;
-            while (_dispatch.Reader.TryRead(out var work)) Start(work);
+            while (_dispatch.Reader.TryRead(out var attempt))
+                if (!TryDispatch(attempt))
+                    await FinishAsync(attempt, CancelledResult(), skipped: true);
             available = _dispatch.Reader.WaitToReadAsync().AsTask();
         }
-        while (!_operations.IsEmpty)
-            await Task.WhenAll(_operations.Values.ToArray());
+        Task[] operations;
+        lock (_lifecycle)
+            operations = _attempts.Values.Select(attempt => attempt.Operation!).ToArray();
+        await Task.WhenAll(operations);
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
-        WorkItem[] active;
+        DownloadJobAttempt[] active;
         lock (_lifecycle)
         {
             _accepting = false;
             _dispatch.Writer.TryComplete();
-            active = _workItems.Values.ToArray();
+            active = _attempts.Values.ToArray();
         }
-        foreach (var item in active) item.Cancel(explicitCancellation: true);
+        foreach (var attempt in active) Cancel(attempt.Owner, attempt.Id);
         await base.StopAsync(cancellationToken);
     }
 
-    private readonly ConcurrentDictionary<string, WorkItem> _workItems = new(StringComparer.Ordinal);
-
-    private void Queue(DownloadJobOwner owner, string id, CancellationToken disconnectedToken)
+    private void Queue(DownloadJobAttempt attempt, CancellationToken disconnectedToken)
     {
-        if (!_registry.TryGetExecution(owner, id, out var execution) || execution is null)
+        _attempts.Add(attempt.Id, attempt);
+        if (!attempt.KeepRunning)
+            attempt.DisconnectRegistration = disconnectedToken.UnsafeRegister(_ => Cancel(attempt.Owner, attempt.Id), null);
+        _dispatch.Writer.TryWrite(attempt);
+    }
+
+    private bool TryDispatch(DownloadJobAttempt attempt)
+    {
+        lock (_lifecycle)
         {
-            _registry.Finish(owner, id, Failure(FriendlyFailure), explicitlyCancelled: false);
-            return;
-        }
-        var cts = execution.KeepRunning && !execution.IsTabScoped
-            ? new CancellationTokenSource()
-            : CancellationTokenSource.CreateLinkedTokenSource(disconnectedToken);
-        var work = new WorkItem(owner, execution, cts);
-        _workItems[id] = work;
-        _registry.SetCancelCallback(owner, id, () => work.Cancel(explicitCancellation: true));
-        if (!_dispatch.Writer.TryWrite(work))
-        {
-            _registry.Finish(owner, id, CancelledResult(), explicitlyCancelled: true);
-            _workItems.TryRemove(id, out _);
-            work.Dispose();
+            if (!_accepting) return false;
+            attempt.Operation = Task.Run(() => RunAsync(attempt));
+            return true;
         }
     }
 
-    private void Start(WorkItem work)
+    private async Task RunAsync(DownloadJobAttempt attempt)
     {
-        if (work.Cancellation.IsCancellationRequested)
-        {
-            _registry.Finish(work.Owner, work.Id, CancelledResult(), explicitlyCancelled: true);
-            _workItems.TryRemove(work.Id, out _);
-            work.Dispose();
-            return;
-        }
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _operations[work.Id] = done.Task;
-        _ = Task.Run(async () =>
-        {
-            try { await RunAsync(work); }
-            finally
-            {
-                _workItems.TryRemove(work.Id, out _);
-                work.Dispose();
-                _operations.TryRemove(work.Id, out _);
-                done.TrySetResult();
-            }
-        });
-    }
+        DownloadResult result;
+        bool canStart;
+        lock (_lifecycle)
+            canStart = _accepting && _registry.CanStart(attempt);
 
-    private async Task RunAsync(WorkItem work)
-    {
         try
         {
-            await using var scope = _scopeFactory.CreateAsyncScope();
-            var downloads = scope.ServiceProvider.GetRequiredService<IDownloadService>();
-            var result = await downloads.DownloadAsync(work.Execution.Request,
-                update => _registry.UpdateProgress(work.Owner, work.Id, update),
-                work.Cancellation, work.Execution.UseSavedCookies ? work.Owner.Id : null);
-            _registry.Finish(work.Owner, work.Id, result, work.ExplicitCancellation || work.Cancellation.IsCancellationRequested);
+            if (canStart)
+            {
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                var downloads = scope.ServiceProvider.GetRequiredService<IDownloadService>();
+                result = await downloads.DownloadAsync(attempt.Request,
+                    update => _registry.UpdateProgress(attempt.Owner, attempt.Id, update),
+                    attempt.Cancellation, attempt.UseSavedCookies ? attempt.Owner.Id : null);
+            }
+            else
+            {
+                result = CancelledResult();
+            }
         }
-        catch (OperationCanceledException) when (work.Cancellation.IsCancellationRequested)
+        catch (OperationCanceledException) when (attempt.Cancellation.IsCancellationRequested)
         {
-            _registry.Finish(work.Owner, work.Id, CancelledResult(), explicitlyCancelled: true);
+            result = CancelledResult();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Download worker failed for job {JobId}", work.Id);
-            _registry.Finish(work.Owner, work.Id, Failure(FriendlyFailure), explicitlyCancelled: false);
+            _logger.LogError(ex, "Download worker failed for job {JobId}", attempt.Id);
+            result = Failure(FriendlyFailure);
         }
+
+        await FinishAsync(attempt, result, skipped: !canStart);
+    }
+
+    private async Task FinishAsync(DownloadJobAttempt attempt, DownloadResult result, bool skipped)
+    {
+        _registry.Finish(attempt.Owner, attempt.Id, result, explicitlyCancelled: skipped);
+        await attempt.DisposeAsync();
+        lock (_lifecycle)
+            _attempts.Remove(attempt.Id);
     }
 
     private static DownloadResult CancelledResult() => new() { Success = false, ErrorMessage = "Download cancelled", FriendlyError = "Download cancelled" };
     private static DownloadResult Failure(string message) => new() { Success = false, ErrorMessage = message, FriendlyError = message };
+}
 
-    private sealed class WorkItem(DownloadJobOwner owner, DownloadJobExecution execution, CancellationTokenSource cancellation) : IDisposable
+internal sealed class DownloadJobAttempt(
+    DownloadJobOwner owner, string id, DownloadRequest request, bool useSavedCookies, bool keepRunning) : IAsyncDisposable
+{
+    private readonly CancellationTokenSource _source = new();
+    public DownloadJobOwner Owner { get; } = owner;
+    public string Id { get; } = id;
+    public DownloadRequest Request { get; } = request;
+    public bool UseSavedCookies { get; } = useSavedCookies;
+    public bool KeepRunning { get; } = keepRunning;
+    public CancellationToken Cancellation => _source.Token;
+    public CancellationTokenRegistration DisconnectRegistration { get; set; }
+    public Task? Operation { get; set; }
+
+    // Set under the registry lock before signaling outside it.
+    public TaskCompletionSource? CancellationFinished { get; set; }
+
+    public void SignalCancellation()
     {
-        private int _explicitCancellation;
-        public DownloadJobOwner Owner { get; } = owner;
-        public DownloadJobExecution Execution { get; } = execution;
-        public string Id => Execution.Id;
-        public CancellationTokenSource Source { get; } = cancellation;
-        public CancellationToken Cancellation => Source.Token;
-        public bool ExplicitCancellation => Volatile.Read(ref _explicitCancellation) != 0;
-        public void Cancel(bool explicitCancellation)
-        {
-            if (explicitCancellation) Interlocked.Exchange(ref _explicitCancellation, 1);
-            try { Source.Cancel(); }
-            catch (ObjectDisposedException) { }
-            catch (AggregateException) { }
-        }
-        public void Dispose() => Source.Dispose();
+        try { _source.Cancel(); }
+        catch (AggregateException) { }
+        finally { CancellationFinished!.SetResult(); }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await DisconnectRegistration.DisposeAsync();
+        if (CancellationFinished is { } signal)
+            await signal.Task;
+        _source.Dispose();
     }
 }

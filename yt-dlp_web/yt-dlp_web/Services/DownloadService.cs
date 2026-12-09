@@ -50,6 +50,7 @@ public class DownloadFileResult
 public class DownloadResult
 {
     public bool Success { get; set; }
+    internal bool TimedOut { get; init; }
     public string? ErrorMessage { get; set; }
     public string? ErrorDetails { get; set; }
     public YtDlpErrorCategory? ErrorCategory { get; set; }
@@ -85,8 +86,10 @@ public class DownloadService : IDownloadService
     private readonly YtDlpOptions _options;
     private readonly DownloadLimiter _limiter;
     private readonly ICookieStore _cookies;
+    private readonly TimeProvider _clock;
 
-    public DownloadService(ILoggingService logger, IDownloadStore store, IOptions<YtDlpOptions> options, DownloadLimiter limiter, ICookieStore cookies)
+    public DownloadService(ILoggingService logger, IDownloadStore store, IOptions<YtDlpOptions> options, DownloadLimiter limiter, ICookieStore cookies,
+        TimeProvider? clock = null)
     {
         _logger = logger;
         _downloadsPath = store.RootPath;
@@ -94,6 +97,7 @@ public class DownloadService : IDownloadService
         _denoPath = _options.DenoPath;
         _limiter = limiter;
         _cookies = cookies;
+        _clock = clock ?? TimeProvider.System;
     }
 
     public async Task<DownloadResult> DownloadAsync(
@@ -138,10 +142,21 @@ public class DownloadService : IDownloadService
         }
 
         using var activity = browserId == null ? null : _cookies.BeginDownload(browserId);
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        if (_options.TimeoutMinutes > 0)
+        const int callerCancelled = 1;
+        const int timedOut = 2;
+        var cancellationReason = 0;
+        using var linkedCts = new CancellationTokenSource();
+        using var callerRegistration = cancellationToken.UnsafeRegister(_ => Cancel(callerCancelled), null);
+        using var timeout = _options.TimeoutMinutes > 0
+            ? new CancellationTokenSource(TimeSpan.FromMinutes(_options.TimeoutMinutes), _clock)
+            : null;
+        using var timeoutRegistration = timeout?.Token.UnsafeRegister(_ => Cancel(timedOut), null);
+
+        void Cancel(int reason)
         {
-            linkedCts.CancelAfter(TimeSpan.FromMinutes(_options.TimeoutMinutes));
+            // Cleanup may outlast the timeout or a subsequent caller cancellation.
+            if (Interlocked.CompareExchange(ref cancellationReason, reason, 0) == 0)
+                linkedCts.Cancel();
         }
 
         if (_limiter.IsSaturated)
@@ -160,7 +175,7 @@ public class DownloadService : IDownloadService
         }
         catch (OperationCanceledException)
         {
-            return Cancelled(clientIp, cancellationToken);
+            return Cancelled(clientIp, Volatile.Read(ref cancellationReason) == timedOut);
         }
 
         string? activeToken = null;
@@ -206,7 +221,7 @@ public class DownloadService : IDownloadService
         }
         catch (OperationCanceledException) when (linkedCts.IsCancellationRequested)
         {
-            return Cancelled(clientIp, cancellationToken);
+            return Cancelled(clientIp, Volatile.Read(ref cancellationReason) == timedOut);
         }
         finally
         {
@@ -548,13 +563,13 @@ public class DownloadService : IDownloadService
         }
     }
 
-    private DownloadResult Cancelled(string clientIp, CancellationToken callerToken)
+    private DownloadResult Cancelled(string clientIp, bool timedOut)
     {
-        var message = callerToken.IsCancellationRequested
-            ? "Download cancelled"
-            : $"Download timed out after {_options.TimeoutMinutes} minutes";
+        var message = timedOut
+            ? $"Download timed out after {_options.TimeoutMinutes} minutes"
+            : "Download cancelled";
         _logger.LogError(message, clientIp, "Download");
-        return new DownloadResult { ErrorMessage = message };
+        return new DownloadResult { ErrorMessage = message, TimedOut = timedOut };
     }
 
     private void DeleteJobFiles(string jobToken)
