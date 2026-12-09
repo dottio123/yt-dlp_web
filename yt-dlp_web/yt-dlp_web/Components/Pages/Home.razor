@@ -2,7 +2,6 @@
 @rendermode InteractiveServer
 @implements IDisposable
 @using yt_dlp_web.Services
-@inject IDownloadService DownloadService
 @inject IMediaPreviewService MediaPreviewService
 @inject IUpdateService UpdateService
 @inject NavigationManager Nav
@@ -10,6 +9,8 @@
 @inject CircuitConnectionTracker ConnectionTracker
 @inject BrowserCookieSession BrowserSession
 @inject ICookieStore CookieStore
+@inject DownloadJobRunner JobRunner
+@inject Microsoft.Extensions.Options.IOptions<YtDlpOptions> YtDlpSettings
 @inject IJSRuntime JS
 @inject ILogger<Home> Logger
 
@@ -34,8 +35,8 @@
                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
                 </svg>
             </span>
-            <input id="mediaUrl" class="form-control" @bind="videoUrl" @bind:event="oninput" @bind:after="UrlChanged" placeholder="https://www.youtube.com/watch?v=..." disabled="@(isBusy || isUpdating)" />
-            @if (!string.IsNullOrEmpty(videoUrl) && !isBusy && !isUpdating)
+            <input id="mediaUrl" class="form-control" @bind="videoUrl" @bind:event="oninput" @bind:after="UrlChanged" placeholder="https://www.youtube.com/watch?v=..." disabled="@(isSubmitting || isUpdating)" />
+            @if (!string.IsNullOrEmpty(videoUrl) && !isSubmitting && !isUpdating)
             {
                 <button class="btn url-clear-btn" type="button" @onclick="ClearUrl" title="Clear" aria-label="Clear URL">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -45,6 +46,10 @@
                 </button>
             }
         </div>
+        @if (!HasSecureBrowserId)
+        {
+            <p class="small text-muted mt-2 mb-0">Jobs stay in this tab only. Use HTTPS to keep jobs across reloads.</p>
+        }
         @if (previewLoading || preview is not null || previewFailed)
         {
             <div class="arrive-reveal">
@@ -83,15 +88,22 @@
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div class="d-flex align-items-center flex-wrap gap-2">
             <button type="button" class="btn btn-youtube" @onclick="StartDownload" disabled="@(!CanStartDownload)">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="7 10 12 15 17 10"></polyline>
-                    <line x1="12" y1="15" x2="12" y2="3"></line>
-                </svg>
+                @if (isSubmitting)
+                {
+                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                }
+                else
+                {
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                }
                 <span>Download</span>
             </button>
 
-            <button type="button" class="btn btn-secondary" @onclick="ManualUpdate" disabled="@(isBusy || isUpdating || uploadingCookies)">
+            <button type="button" class="btn btn-secondary" @onclick="ManualUpdate" disabled="@(isSubmitting || isUpdating || uploadingCookies)">
                 @if (isUpdating)
                 {
                     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -139,11 +151,11 @@
                           UseCookies="useCookies"
                           UseCookiesChanged="HandleUseCookiesChanged"
                           BrowserId="@BrowserSession.BrowserId"
-                          IsBusy="isBusy"
+                          IsBusy="isSubmitting"
                           IsUpdating="isUpdating"
                           UploadingCookies="uploadingCookies"
                           CookieStatus="cookieStatus"
-                          HasCookieRetry="@(cookieRetryRequest is not null)"
+                          HasCookieRetry="@(cookieRetryJobId is not null)"
                           SavedCookiesRejected="savedCookiesRejected"
                           CookieUploadSummary="@cookieUploadSummary"
                           ClipError="@ClipError"
@@ -155,9 +167,9 @@
 </div>
 
 <!-- Real-Time Progress Component -->
-@if (isBusy)
+@if (ActiveProgress is { } activeProgress)
 {
-    <DownloadProgressCard Progress="currentProgress" OnCancel="CancelDownload" />
+    <DownloadProgressCard Progress="activeProgress" OnCancel="CancelActiveDownload" />
 }
 
 <!-- Update Notification Banner -->
@@ -218,8 +230,8 @@
     <DownloadErrorCard Error="@error"
                        ErrorHint="@errorHint"
                        ErrorDetails="@errorDetails"
-                       CanRetry="CanStartDownload"
-                       OnRetry="StartDownload" />
+                       CanRetry="errorJobId is not null"
+                       OnRetry="RetryFailedJob" />
 }
 
 <!-- Modern Media Result Card with Embedded Video Player -->
@@ -232,7 +244,7 @@
                         IsAudio="IsCurrentResultAudio"
                         ThumbFullUrl="@thumbFullUrl"
                         Subtitles="resultSubtitles"
-                        OnReset="ResetForm" />
+                        OnReset="CloseResult" />
 }
 
 <!-- Info Callout Card -->
@@ -277,18 +289,19 @@
     private MediaPreview? preview;
     private bool previewLoading, previewFailed;
     private CancellationTokenSource? previewCts;
-    private string? lastPreviewUrl;
+    private int previewVersion;
     private string? rememberedQuality;
-    private bool isBusy;
+    private bool isSubmitting;
     private bool isUpdating;
     private string? error;
     private string? errorDetails;
     private string? errorHint;
+    private string? errorJobId;
     private bool useCookies;
     private bool uploadingCookies;
     private bool savedCookiesRejected;
     private CookieStatus? cookieStatus;
-    private DownloadRequest? cookieRetryRequest;
+    private string? cookieRetryJobId;
     private string? cookieUploadSummary;
     private string? updateMessage;
     private string? updateError;
@@ -302,10 +315,22 @@
     private List<DownloadResultSubtitle> resultSubtitles = new();
     private readonly DownloadOptionsState options = new();
 
-    private DownloadProgressUpdate currentProgress = new();
-    private CancellationTokenSource? downloadCts;
+    private DownloadJobOwner? owner;
+    private IReadOnlyList<DownloadJobSnapshot> jobs = Array.Empty<DownloadJobSnapshot>();
+    private readonly HashSet<string> localJobIds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DownloadRequest> localRequests = new(StringComparer.Ordinal);
+    private readonly HashSet<string> presentedResults = new(StringComparer.Ordinal);
+    private readonly HashSet<string> presentedErrors = new(StringComparer.Ordinal);
+    private string? focusedJobId;
+    private CancellationTokenSource? refreshCts;
+    private bool disposed;
     private bool _scrollResultPending;
     private bool _scrollErrorPending;
+
+    private bool HasSecureBrowserId => BrowserSession.BrowserId is not null;
+    private DownloadJobOwner Owner => owner ??= BrowserSession.BrowserId is { } id
+        ? DownloadJobOwner.ForBrowser(id)
+        : DownloadJobOwner.NewTab();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -361,8 +386,14 @@
 
             if (ShareUrl is not null || ShareText is not null || ShareTitle is not null)
                 Nav.NavigateTo("/", replace: true);
+
+            JobRunner.OpenPage(Owner);
+            RefreshJobs();
+            StartRefreshLoop();
             return;
         }
+
+        if (disposed) return;
 
         // Scroll to the result card once after it renders (not on first render, option
         // changes, or progress updates). One-shot flag is set where resultUrl is assigned.
@@ -392,6 +423,155 @@
                 Logger.LogWarning(ex, "Failed to scroll to the download error.");
             }
         }
+    }
+
+    private void StartRefreshLoop()
+    {
+        if (refreshCts is not null) return;
+        var cts = new CancellationTokenSource();
+        refreshCts = cts;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (!cts.IsCancellationRequested)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(1), cts.Token);
+                    if (disposed) break;
+                    await InvokeAsync(RefreshJobs);
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (ObjectDisposedException) { }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "Failed to refresh the download queue.");
+            }
+        }, cts.Token);
+    }
+
+    private void RefreshJobs()
+    {
+        if (disposed) return;
+        var snapshot = JobRunner.List(Owner);
+        ApplySnapshot(snapshot);
+        jobs = snapshot;
+        StateHasChanged();
+    }
+
+    private void ApplySnapshot(IReadOnlyList<DownloadJobSnapshot> snapshot)
+    {
+        var liveIds = snapshot.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
+        localJobIds.IntersectWith(liveIds);
+        presentedResults.IntersectWith(liveIds);
+        presentedErrors.IntersectWith(liveIds);
+        foreach (var stale in localRequests.Keys.Where(id => !liveIds.Contains(id)).ToArray())
+            localRequests.Remove(stale);
+
+        if (focusedJobId is not null && !liveIds.Contains(focusedJobId))
+            CloseResult();
+        if (errorJobId is not null && !liveIds.Contains(errorJobId))
+        {
+            error = null;
+            errorDetails = null;
+            errorHint = null;
+            errorJobId = null;
+        }
+        if (cookieRetryJobId is not null && !liveIds.Contains(cookieRetryJobId))
+            cookieRetryJobId = null;
+
+        DownloadJobSnapshot? completed = null;
+        foreach (var job in snapshot)
+            if (job.State == DownloadJobState.Done && localJobIds.Contains(job.Id) && presentedResults.Add(job.Id))
+                completed = job;
+        if (completed is not null)
+        {
+            ShowResult(completed);
+            _scrollResultPending = true;
+        }
+
+        DownloadJobSnapshot? failed = null;
+        foreach (var job in snapshot)
+            if (job.State == DownloadJobState.Failed && localJobIds.Contains(job.Id) && presentedErrors.Add(job.Id))
+                failed = job;
+        if (failed is not null)
+            ShowFailure(failed);
+    }
+
+    private void ShowResult(DownloadJobSnapshot job)
+    {
+        focusedJobId = job.Id;
+        ClearResultCard();
+        var result = job.Result;
+        if (result is null || string.IsNullOrEmpty(result.Url)) return;
+
+        resultUrl = result.Url;
+        fileName = result.File ?? Path.GetFileName(result.Url);
+        resultWarning = result.Warning;
+        resultFullUrl = Nav.ToAbsoluteUri($"download/{Uri.EscapeDataString(fileName ?? "download")}").ToString();
+
+        if (!string.IsNullOrEmpty(result.ThumbnailUrl))
+        {
+            thumbUrl = result.ThumbnailUrl;
+            thumbFileName = result.ThumbnailFile ?? Path.GetFileName(result.ThumbnailUrl);
+            thumbFullUrl = Nav.ToAbsoluteUri($"download/{Uri.EscapeDataString(thumbFileName ?? "thumbnail")}").ToString();
+        }
+
+        foreach (var sub in result.Subtitles)
+        {
+            if (!string.IsNullOrEmpty(sub.Url) && !string.IsNullOrEmpty(sub.File))
+            {
+                var absUrl = Nav.ToAbsoluteUri($"download/{Uri.EscapeDataString(sub.File)}").ToString();
+                resultSubtitles.Add(new DownloadResultSubtitle(absUrl, sub.File));
+            }
+        }
+    }
+
+    private void ShowFailure(DownloadJobSnapshot job)
+    {
+        errorJobId = job.Id;
+        var result = job.Result;
+        error = result?.FriendlyError ?? result?.ErrorMessage ?? job.Diagnostic ?? "Download failed.";
+        errorDetails = result?.ErrorDetails;
+        errorHint = result?.ErrorHint;
+        _scrollErrorPending = true;
+
+        if (result?.IsSignInError == true && HasSecureBrowserId)
+        {
+            options.ShowOptions = true;
+            RefreshCookieStatus();
+            useCookies = true;
+            cookieRetryJobId = job.Id;
+            savedCookiesRejected = result.SavedCookiesRejected;
+            _ = SaveOptions();
+        }
+    }
+
+    private DownloadJobSnapshot? ActiveLocalJob =>
+        jobs.LastOrDefault(job => localJobIds.Contains(job.Id) &&
+            job.State is DownloadJobState.Queued or DownloadJobState.Downloading);
+
+    private DownloadProgressUpdate? ActiveProgress
+    {
+        get
+        {
+            var job = ActiveLocalJob;
+            if (job is null) return null;
+            if (job.Progress is { } progress) return progress;
+            return new DownloadProgressUpdate
+            {
+                Percent = 0,
+                StatusMessage = job.State == DownloadJobState.Queued ? "Queued..." : "Starting yt-dlp engine...",
+                IsIndeterminate = true
+            };
+        }
+    }
+
+    private void CancelActiveDownload()
+    {
+        if (ActiveLocalJob is not { } job) return;
+        JobRunner.Cancel(Owner, job.Id);
+        RefreshJobs();
     }
 
     private async Task SaveOptions()
@@ -424,7 +604,7 @@
         }
     }
 
-    private bool CanStartDownload => !isBusy && !isUpdating && !uploadingCookies &&
+    private bool CanStartDownload => !isSubmitting && !isUpdating && !uploadingCookies &&
         !string.IsNullOrWhiteSpace(videoUrl) && (!useCookies || cookieStatus is not null) &&
         ClipError is null && SponsorBlockError is null;
 
@@ -529,32 +709,49 @@
     {
         RefreshCookieStatus();
         if (!useCookies)
-            cookieRetryRequest = null;
+            cookieRetryJobId = null;
         QueuePreview();
     }
 
     private void QueuePreview()
     {
+        var version = ++previewVersion;
         previewCts?.Cancel(); previewCts?.Dispose(); previewCts = null;
         RestoreRememberedQuality();
         preview = null; previewFailed = false; previewLoading = false;
-        lastPreviewUrl = videoUrl;
         if (!Uri.TryCreate(videoUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
         previewLoading = true;
         previewCts = new CancellationTokenSource();
-        _ = LoadPreviewAsync(videoUrl, previewCts);
+        _ = LoadPreviewAsync(videoUrl, version, previewCts);
     }
 
-    private async Task LoadPreviewAsync(string url, CancellationTokenSource cts)
+    private async Task LoadPreviewAsync(string url, int version, CancellationTokenSource cts)
     {
         try
         {
             await Task.Delay(600, cts.Token);
             var result = await MediaPreviewService.GetAsync(url, useCookies, BrowserSession.BrowserId, cts.Token);
-            await InvokeAsync(() => { if (!cts.IsCancellationRequested && videoUrl == url) { preview = result; previewFailed = result is null; previewLoading = false; ApplyPreviewQuality(); StateHasChanged(); } });
+            await InvokeAsync(() =>
+            {
+                if (cts.IsCancellationRequested || version != previewVersion) return;
+                preview = result;
+                previewFailed = result is null;
+                previewLoading = false;
+                ApplyPreviewQuality();
+                StateHasChanged();
+            });
         }
         catch (OperationCanceledException) { }
-        catch { await InvokeAsync(() => { if (!cts.IsCancellationRequested && videoUrl == url) { previewLoading = false; previewFailed = true; StateHasChanged(); } }); }
+        catch
+        {
+            await InvokeAsync(() =>
+            {
+                if (cts.IsCancellationRequested || version != previewVersion) return;
+                previewLoading = false;
+                previewFailed = true;
+                StateHasChanged();
+            });
+        }
     }
 
     private void ApplyPreviewQuality()
@@ -583,6 +780,7 @@
     private void CancelPreviewForDownload()
     {
         if (!previewLoading) return;
+        previewVersion++;
         previewCts?.Cancel();
         previewLoading = false;
         previewCts?.Dispose();
@@ -596,7 +794,17 @@
     {
         RefreshCookieStatus();
         cookieUploadSummary = summary;
-        return cookieRetryRequest is { } request ? RunDownload(request) : Task.CompletedTask;
+        var id = cookieRetryJobId;
+        cookieRetryJobId = null;
+        if (id is null || !useCookies || !HasSecureBrowserId) return Task.CompletedTask;
+
+        var job = jobs.FirstOrDefault(item => item.Id == id);
+        if (job is not { State: DownloadJobState.Failed }) return Task.CompletedTask;
+
+        if (!localRequests.TryGetValue(id, out var request)) return Task.CompletedTask;
+        // The job failed while it was not sending cookies. Submit the same request with saved cookies
+        // for this explicit retry; the failed row stays available to clear.
+        return SubmitRequests([new DownloadJobSubmission(CloneRequest(request), UseSavedCookies: true, KeepRunning: false)]);
     }
 
     private bool IsCurrentResultAudio =>
@@ -608,18 +816,14 @@
         await SaveOptions();
     }
 
-    private void ResetForm()
+    private void CloseResult()
     {
-        downloadCts?.Cancel();
-        downloadCts?.Dispose();
-        downloadCts = null;
-        videoUrl = string.Empty;
-        QueuePreview();
-        error = null;
-        errorDetails = null;
-        errorHint = null;
-        cookieRetryRequest = null;
-        cookieUploadSummary = null;
+        focusedJobId = null;
+        ClearResultCard();
+    }
+
+    private void ClearResultCard()
+    {
         fileName = null;
         resultWarning = null;
         resultUrl = null;
@@ -628,20 +832,15 @@
         thumbFileName = null;
         thumbFullUrl = null;
         resultSubtitles.Clear();
-        currentProgress = new();
-    }
-
-    private void CancelDownload()
-    {
-        downloadCts?.Cancel();
     }
 
     public void Dispose()
     {
+        disposed = true;
         UpdateService.StatusChanged -= UpdateStatusChanged;
-        downloadCts?.Cancel();
-        downloadCts?.Dispose();
-        downloadCts = null;
+        refreshCts?.Cancel();
+        refreshCts?.Dispose();
+        refreshCts = null;
         previewCts?.Cancel(); previewCts?.Dispose();
     }
 
@@ -651,124 +850,143 @@
             return Task.CompletedTask;
 
         CancelPreviewForDownload();
-
         cookieUploadSummary = null;
-        return RunDownload(new DownloadRequest
-        {
-            Url = videoUrl,
-            ClientIp = ClientInfo.GetClientIp(),
-            ExtractAudio = options.ExtractAudio,
-            AudioFormat = options.AudioFormat,
-            DownloadSubs = options.DownloadSubs,
-            SubLangs = options.SubLangs,
-            IncludeThumbnail = options.IncludeThumbnail,
-            Quality = options.Quality,
-            PreferMp4 = options.PreferMp4,
-            EmbedMetadata = options.EmbedMetadata,
-            EmbedChapters = options.EmbedChapters,
-            EmbedThumbnail = options.EmbedThumbnail,
-            EmbedSubs = options.EmbedSubs,
-            ClipStart = string.IsNullOrWhiteSpace(options.ClipStart) ? null : options.ClipStart.Trim(),
-            ClipEnd = string.IsNullOrWhiteSpace(options.ClipEnd) ? null : options.ClipEnd.Trim(),
-            SponsorBlockMode = options.SponsorBlockMode,
-            SponsorBlockCategories = options.SponsorBlockCategories.ToList()
-        });
-    }
-
-    private async Task RunDownload(DownloadRequest req)
-    {
         error = null;
         errorDetails = null;
         errorHint = null;
-        cookieRetryRequest = null;
-        fileName = null;
-        resultWarning = null;
-        resultUrl = null;
-        resultFullUrl = null;
-        thumbUrl = null;
-        thumbFileName = null;
-        thumbFullUrl = null;
-        resultSubtitles.Clear();
+        errorJobId = null;
         updateMessage = null;
         updateError = null;
 
-        isBusy = true;
-        downloadCts = CancellationTokenSource.CreateLinkedTokenSource(ConnectionTracker.DisconnectedToken);
-        currentProgress = new DownloadProgressUpdate
+        var request = BuildRequest(videoUrl);
+        var validation = YtDlpArguments.Validate(request, out _, YtDlpSettings.Value.AllowPrivateNetworkUrls);
+        if (validation is not null)
         {
-            Percent = 0,
-            StatusMessage = "Starting yt-dlp engine...",
-            IsIndeterminate = true
-        };
+            error = validation;
+            _scrollErrorPending = true;
+            return Task.CompletedTask;
+        }
 
+        isSubmitting = true;
         try
         {
-            var result = await DownloadService.DownloadAsync(req, progress =>
-            {
-                _ = InvokeAsync(() =>
-                {
-                    currentProgress = progress;
-                    StateHasChanged();
-                });
-            }, downloadCts.Token, browserId: useCookies ? BrowserSession.BrowserId : null);
-
-            if (!result.Success)
-            {
-                _scrollErrorPending = true;
-                error = result.FriendlyError ?? result.ErrorMessage ?? "Unexpected server error.";
-                errorDetails = result.ErrorDetails;
-                errorHint = result.ErrorHint;
-                if (result.IsSignInError)
-                {
-                    options.ShowOptions = true;
-                    if (BrowserSession.BrowserId is not null)
-                    {
-                        RefreshCookieStatus();
-                        useCookies = true;
-                        cookieRetryRequest = req;
-                        savedCookiesRejected = result.SavedCookiesRejected;
-                    }
-                }
-                return;
-            }
-
-            resultUrl = result.Url;
-            _scrollResultPending = true;
-            fileName = result.File ?? (result.Url != null ? Path.GetFileName(result.Url) : "download");
-            resultWarning = result.Warning;
-            resultFullUrl = Nav.ToAbsoluteUri($"download/{Uri.EscapeDataString(fileName ?? "download")}").ToString();
-
-            if (!string.IsNullOrEmpty(result.ThumbnailUrl))
-            {
-                thumbUrl = result.ThumbnailUrl;
-                thumbFileName = result.ThumbnailFile ?? Path.GetFileName(result.ThumbnailUrl);
-                thumbFullUrl = Nav.ToAbsoluteUri($"download/{Uri.EscapeDataString(thumbFileName ?? "thumbnail")}").ToString();
-            }
-
-            foreach (var sub in result.Subtitles)
-            {
-                if (!string.IsNullOrEmpty(sub.Url) && !string.IsNullOrEmpty(sub.File))
-                {
-                    var absUrl = Nav.ToAbsoluteUri($"download/{Uri.EscapeDataString(sub.File)}").ToString();
-                    resultSubtitles.Add(new DownloadResultSubtitle(absUrl, sub.File));
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            error = "Download cancelled";
-        }
-        catch (Exception ex)
-        {
-            _scrollErrorPending = true;
-            error = ex.Message;
+            return SubmitRequests([new DownloadJobSubmission(
+                request,
+                UseSavedCookies: useCookies && HasSecureBrowserId,
+                KeepRunning: false)]);
         }
         finally
         {
-            isBusy = false;
-            downloadCts?.Dispose();
-            downloadCts = null;
+            isSubmitting = false;
         }
+    }
+
+    private Task SubmitRequests(IReadOnlyList<DownloadJobSubmission> submissions)
+    {
+        var admission = JobRunner.Submit(Owner, submissions, ClientInfo.GetClientIp(), ConnectionTracker.DisconnectedToken);
+        if (!admission.Accepted)
+        {
+            error = admission.Error ?? "Could not start the download.";
+            errorDetails = null;
+            errorHint = null;
+            _scrollErrorPending = true;
+            return Task.CompletedTask;
+        }
+
+        JobRunner.OpenPage(Owner);
+        for (var i = 0; i < admission.Jobs.Count && i < submissions.Count; i++)
+        {
+            var job = admission.Jobs[i];
+            localJobIds.Add(job.Id);
+            localRequests[job.Id] = CloneRequest(submissions[i].Request);
+            presentedResults.Remove(job.Id);
+            presentedErrors.Remove(job.Id);
+        }
+        RefreshJobs();
+        return Task.CompletedTask;
+    }
+
+    private DownloadRequest BuildRequest(string url) => new()
+    {
+        Url = url,
+        ClientIp = ClientInfo.GetClientIp(),
+        ExtractAudio = options.ExtractAudio,
+        AudioFormat = options.AudioFormat,
+        DownloadSubs = options.DownloadSubs,
+        SubLangs = options.SubLangs,
+        IncludeThumbnail = options.IncludeThumbnail,
+        Quality = options.Quality,
+        PreferMp4 = options.PreferMp4,
+        EmbedMetadata = options.EmbedMetadata,
+        EmbedChapters = options.EmbedChapters,
+        EmbedThumbnail = options.EmbedThumbnail,
+        EmbedSubs = options.EmbedSubs,
+        ClipStart = string.IsNullOrWhiteSpace(options.ClipStart) ? null : options.ClipStart.Trim(),
+        ClipEnd = string.IsNullOrWhiteSpace(options.ClipEnd) ? null : options.ClipEnd.Trim(),
+        SponsorBlockMode = options.SponsorBlockMode,
+        SponsorBlockCategories = options.SponsorBlockCategories.ToList()
+    };
+
+    private static DownloadRequest CloneRequest(DownloadRequest value) => new()
+    {
+        Url = value.Url,
+        Format = value.Format,
+        Quality = value.Quality,
+        PreferMp4 = value.PreferMp4,
+        ClientIp = value.ClientIp,
+        ExtractAudio = value.ExtractAudio,
+        AudioFormat = value.AudioFormat,
+        DownloadSubs = value.DownloadSubs,
+        SubLangs = value.SubLangs,
+        IncludeThumbnail = value.IncludeThumbnail,
+        EmbedMetadata = value.EmbedMetadata,
+        EmbedChapters = value.EmbedChapters,
+        EmbedThumbnail = value.EmbedThumbnail,
+        EmbedSubs = value.EmbedSubs,
+        ClipStart = value.ClipStart,
+        ClipEnd = value.ClipEnd,
+        SponsorBlockMode = value.SponsorBlockMode,
+        SponsorBlockCategories = value.SponsorBlockCategories.ToList()
+    };
+
+    private Task RetryFailedJob()
+    {
+        if (errorJobId is not { } id)
+            return Task.CompletedTask;
+        if (!TryRetryJob(id))
+        {
+            error = null;
+            errorDetails = null;
+            errorHint = null;
+            errorJobId = null;
+        }
+        return Task.CompletedTask;
+    }
+
+    private bool TryRetryJob(string id)
+    {
+        var before = jobs.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
+        if (!JobRunner.Retry(Owner, id, ConnectionTracker.DisconnectedToken))
+            return false;
+
+        var replacement = JobRunner.List(Owner).FirstOrDefault(job => !before.Contains(job.Id));
+        if (replacement is not null)
+        {
+            localJobIds.Add(replacement.Id);
+            if (localRequests.TryGetValue(id, out var request))
+            {
+                localRequests[replacement.Id] = request;
+                localRequests.Remove(id);
+            }
+        }
+
+        error = null;
+        errorDetails = null;
+        errorHint = null;
+        errorJobId = null;
+        cookieRetryJobId = null;
+        RefreshJobs();
+        return true;
     }
 
     private async Task ManualUpdate()
