@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ghostex-page" content="v2">
+<title>Download queue: visual check</title>
+</head>
+<body>
+<gx-questions submit="Send answer">
+  <header>
+    <span class="gx-eyebrow">Download page</span>
+    <h1>Download queue: visual check</h1>
+    <p class="gx-lede">Paste up to 25 URLs, one per line; every download is a job in the list under the form with Cancel, Retry and Clear finished. Jobs survive a reload, and "Keep downloading if I close this tab" lets them finish after the tab closes. Try it live at <a href="http://localhost:7023">localhost:7023</a>. <a href="https://github.com/dottio123/yt-dlp_web/pull/33">PR #33</a>.</p>
+  </header>
+  <gx-question tag="Q26" title="Download queue with job list and multi-URL box: merge PR #33?">
+    <p>Checked by Codex Sol (6 review rounds, now clean) and Gemini Hydrogen (browser tests: single and batch downloads, cancel, retry, clear, reload, keep-running across a closed tab, 26-URL limit, URL box growth). 377 tests and GitHub checks pass. Merging puts it on master for the next release. Changes go back to OpenCode Go, then another review.</p>
+    <gx-choice value="merge" recommended>Looks good, merge it</gx-choice>
+    <gx-choice value="changes">Change something<small>Say what in the note.</small></gx-choice>
+  </gx-question>
+  <h2>A batch with one failure</h2>
+  <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-219-ui-final/batch-mixed.png" alt="Four URLs queued, one failed, error card naming the failed item"><figcaption>4 URLs, one failed: the error card names the failing item</figcaption></figure>
+  <h2>Desktop, dark and light</h2>
+  <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-219-ui-final/1280-dark.png" alt="Download page with job list at 1280px, dark"><figcaption>1280px, dark</figcaption></figure>
+  <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-219-ui-final/1280-light.png" alt="Download page with job list at 1280px, light"><figcaption>1280px, light</figcaption></figure>
+  <h2>Phone, dark and light</h2>
+  <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-219-ui-final/390-dark.png" alt="Download page with job list at 390px, dark"><figcaption>390px, dark</figcaption></figure>
+  <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-219-ui-final/390-light.png" alt="Download page with job list at 390px, light"><figcaption>390px, light</figcaption></figure>
+  <p>Over plain HTTP (not localhost), jobs belong to the tab only and a note suggests HTTPS, as decided earlier.</p>
+</gx-questions>
+</body>
+</html>
