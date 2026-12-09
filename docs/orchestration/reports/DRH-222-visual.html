@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ghostex-page" content="v2">
+<title>Clip range and sponsor skipping: visual check</title>
+</head>
+<body>
+<gx-questions submit="Send answer">
+  <header>
+    <span class="gx-eyebrow">Download options</span>
+    <h1>Clip range and sponsor skipping: visual check</h1>
+    <p class="gx-lede">The new Clip and SponsorBlock sections in the download options, after Gemini Hydrogen's code and UI review. All 327 tests pass. Try it live at <a href="http://localhost:7023">localhost:7023</a> (test server runs this branch). <a href="https://github.com/dottio123/yt-dlp_web/pull/32">PR #32</a>.</p>
+  </header>
+  <p>Since these shots: the phone keypad now shows ":" for times, the time fields' hints read 1:30 and 2:05, and the category checkboxes use a wider column so they balance on desktop.</p>
+  <h2>Desktop, dark and light</h2>
+  <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-222-ui/1280-dark.png" alt="Download options at 1280px, dark theme"><figcaption>1280px, dark</figcaption></figure>
+  <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-222-ui/1280-light.png" alt="Download options at 1280px, light theme"><figcaption>1280px, light</figcaption></figure>
+  <h2>Phone, dark and light</h2>
+  <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-222-ui/390-dark.png" alt="Download options at 390px, dark theme"><figcaption>390px, dark</figcaption></figure>
+  <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-222-ui/390-light.png" alt="Download options at 390px, light theme"><figcaption>390px, light</figcaption></figure>
+  <gx-question tag="Q23" title="Clip range and sponsor skipping: merge PR #32 as it looks?">
+    <p>Merging ships it to master (released with the next version). Changes go back to OpenCode Go for another round, then another review.</p>
+    <gx-choice value="merge" recommended>Looks good, merge it</gx-choice>
+    <gx-choice value="changes">Change something<small>Say what in the note.</small></gx-choice>
+  </gx-question>
+</gx-questions>
+</body>
+</html>

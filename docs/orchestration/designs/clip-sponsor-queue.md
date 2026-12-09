@@ -1,6 +1,6 @@
 # Design draft: clip, sponsor skipping, download queue (DRH-222, DRH-219)
 
-Status: rounds 1-2 answered 2026-12-09; awaiting sign-off.
+Status: approved by user (Q21) 2026-12-09.
 
 ## Clip a time range (DRH-222)
 - Q1: flexible input (90, 1:30, 0:01:30); start or end may be blank. Server validates, then `--download-sections "*start-end"`.
@@ -35,3 +35,7 @@ Status: rounds 1-2 answered 2026-12-09; awaiting sign-off.
 ## Build order
 1. Clip + sponsor skipping (small; OpenCode Go DeepSeek V4.1 Flash high; Gemini Hydrogen review).
 2. Queue: Codex Sol 6.2 medium writes the plan (job registry, Home refactor); Go implements; Codex Sol 6.2 review (concurrency).
+
+## Decisions after sign-off
+- 2026-12-09 Q22 (plain HTTP, non-loopback, no secure browser ID): per-tab fallback. Downloads, batch box and job list still work, but jobs belong to that tab only: not restored on reload, always cancelled on tab close (keep-running checkbox hidden). Note: "Use HTTPS to keep jobs across reloads." Full features over HTTPS or localhost. BrowserCookieSession unchanged. Overrides plan "Open questions" gating.
+- 2026-12-09 Q23/Q24: options panel redesigned to layout C (two-column grid, summary pills, SponsorBlock chips, compact inline clip fields); mockup designs/options-panel-mockups.html. User: auto-scroll to result must still work well.

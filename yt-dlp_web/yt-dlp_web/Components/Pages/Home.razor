@@ -118,6 +118,21 @@
         </button>
     </div>
 
+    <!-- Active option summary pills (layout C) -->
+    <div class="options-summary-row">
+        <div class="options-summary-pills" aria-label="Active download options">
+            <span class="options-pill">@QualityPill</span>
+            @if (ClipPill is { } clipPill)
+            {
+                <span class="options-pill is-accent">@clipPill</span>
+            }
+            @if (SponsorBlockPill is { } sponsorPill)
+            {
+                <span class="options-pill is-accent">@sponsorPill</span>
+            }
+        </div>
+    </div>
+
     <!-- Collapsible Options -->
     <DownloadOptionsPanel Options="options"
                           MaxHeight="@preview?.MaxHeight"
@@ -448,6 +463,41 @@
         options.SponsorBlockMode is "remove" or "mark" && options.SponsorBlockCategories.Count == 0
             ? "Select at least one sponsor category."
             : null;
+
+    private string QualityPill =>
+        options.ExtractAudio
+            ? options.AudioFormat.ToUpperInvariant()
+            : options.Quality switch
+            {
+                "best" => options.PreferMp4 ? "Best · MP4" : "Best",
+                "smallest" => options.PreferMp4 ? "Smallest · MP4" : "Smallest",
+                var quality => options.PreferMp4 ? $"{quality}p · MP4" : $"{quality}p"
+            };
+
+    private string? ClipPill
+    {
+        get
+        {
+            if (ClipError is not null) return null;
+            if (!ClipRange.TryParse(options.ClipStart, options.ClipEnd, out var range, out _) || range is null)
+                return null;
+            var end = range.End is { } endSeconds ? FormatPillTime(endSeconds) : "end";
+            return $"Clip {FormatPillTime(range.Start)}–{end}";
+        }
+    }
+
+    private string? SponsorBlockPill =>
+        options.SponsorBlockMode is "remove" or "mark"
+            ? $"{(options.SponsorBlockMode == "remove" ? "Remove" : "Mark")} ({options.SponsorBlockCategories.Count})"
+            : null;
+
+    private static string FormatPillTime(int seconds)
+    {
+        var hours = seconds / 3600;
+        var minutes = seconds % 3600 / 60;
+        var remaining = seconds % 60;
+        return hours > 0 ? $"{hours}:{minutes:00}:{remaining:00}" : $"{minutes}:{remaining:00}";
+    }
 
     private static string FormatClock(double seconds)
     {

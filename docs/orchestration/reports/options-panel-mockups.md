@@ -1,0 +1,7 @@
+- HTML mockup: created `D:\Git\yt-dlp_web-a9d1df16\docs\orchestration\designs\options-panel-mockups.html` using `app.css` tokens and real `DownloadOptionsPanel.razor` labels at ~720px desktop and 390px phone widths.
+- Shared fixes: shrunk Clip `Start`/`End` to 78px inline `tabular-nums` fields; added 2-row URL textarea and `Keep downloading if I close this tab` row.
+- Option A (Tabs): 4 interactive tabs (`Format`, `Embeds`, `Clip & SponsorBlock`, `Access`) keep height ~220px, but hide active overrides on inactive tabs.
+- Option B (Accordion): 4 collapsible rows show live one-line summaries when closed, but still grow tall when 2+ groups open.
+- Option C (Recommended): 2-column desktop bento grid (`1fr` on 390px) + SponsorBlock chip toggles + live summary pills; cuts desktop height ~50% with zero hidden tabs, includes light variant.
+- Verification: `ghostex visual check` passed 6/6 viewports (`360px`, `600px`, `900px`, `1280px`, `360px@130%`, `900px@130%`) and `1280px --light`; published via `ghostex show`.
+- Live page: [Download options panel: three layout directions](http://127.0.0.1:58746/visual/1fc83502c503741165e8525c5a0c0cea) (`Q1` auto-assigned).
