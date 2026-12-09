@@ -91,6 +91,60 @@
             </div>
 
             <div class="options-section">
+                <span class="options-section-label">Clip</span>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label small text-muted mb-1" for="clipStart">Start</label>
+                        <input id="clipStart" class="form-control form-control-sm tabular-nums" inputmode="numeric"
+                               placeholder="0:00" @bind="Options.ClipStart" @bind:after="HandleOptionsChanged" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small text-muted mb-1" for="clipEnd">End</label>
+                        <input id="clipEnd" class="form-control form-control-sm tabular-nums" inputmode="numeric"
+                               placeholder="End" @bind="Options.ClipEnd" @bind:after="HandleOptionsChanged" />
+                    </div>
+                </div>
+                <p class="small text-secondary mt-2 mb-0">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30). Leave blank for the start or end.</p>
+                @if (!string.IsNullOrEmpty(ClipError))
+                {
+                    <p class="small text-danger mt-1 mb-0" role="alert">@ClipError</p>
+                }
+            </div>
+
+            <div class="options-section">
+                <span class="options-section-label">SponsorBlock</span>
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <label class="form-label small text-muted mb-1" for="sponsorBlockMode">Segments</label>
+                        <select id="sponsorBlockMode" class="form-select form-select-sm" @bind="Options.SponsorBlockMode" @bind:after="HandleOptionsChanged">
+                            <option value="off">Off</option>
+                            <option value="remove">Remove</option>
+                            <option value="mark">Mark as chapters</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7">
+                        <span class="form-label small text-muted d-block mb-1">Categories</span>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var category in YtDlpArguments.SponsorBlockCategoryOptions)
+                            {
+                                var id = $"sponsor-{category}";
+                                <div class="form-check form-check-inline m-0">
+                                    <input class="form-check-input" type="checkbox" id="@id"
+                                           checked="@Options.SponsorBlockCategories.Contains(category)"
+                                           @onchange="e => ToggleSponsorCategory(category, e)" />
+                                    <label class="form-check-label" for="@id">@SponsorCategoryLabel(category)</label>
+                                </div>
+                            }
+                        </div>
+                        @if (!string.IsNullOrEmpty(SponsorBlockError))
+                        {
+                            <p class="small text-danger mt-1 mb-0" role="alert">@SponsorBlockError</p>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="options-section">
                 <span class="options-section-label">Access</span>
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="useCookies"
@@ -145,12 +199,36 @@
     [Parameter] public bool HasCookieRetry { get; set; }
     [Parameter] public bool SavedCookiesRejected { get; set; }
     [Parameter] public string? CookieUploadSummary { get; set; }
+    [Parameter] public string? ClipError { get; set; }
+    [Parameter] public string? SponsorBlockError { get; set; }
     [Parameter] public EventCallback OnOptionsChanged { get; set; }
     [Parameter] public EventCallback OnQualityChanged { get; set; }
     [Parameter] public EventCallback<bool> UploadingChanged { get; set; }
     [Parameter] public EventCallback<string?> CookiesSubmitted { get; set; }
 
     private Task HandleOptionsChanged() => OnOptionsChanged.InvokeAsync();
+
+    private Task ToggleSponsorCategory(string category, ChangeEventArgs e)
+    {
+        if (e.Value is bool selected && selected)
+        {
+            if (!Options.SponsorBlockCategories.Contains(category))
+                Options.SponsorBlockCategories.Add(category);
+        }
+        else
+        {
+            Options.SponsorBlockCategories.Remove(category);
+        }
+
+        return OnOptionsChanged.InvokeAsync();
+    }
+
+    private static string SponsorCategoryLabel(string category) => category switch
+    {
+        "selfpromo" => "Self-promotion",
+        "music_offtopic" => "Music (non-music)",
+        _ => char.ToUpperInvariant(category[0]) + category[1..]
+    };
 
     private Task HandleQualityChanged() => OnQualityChanged.InvokeAsync();
 

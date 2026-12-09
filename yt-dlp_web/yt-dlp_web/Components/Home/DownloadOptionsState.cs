@@ -13,6 +13,11 @@ public sealed class DownloadOptionsState
     public bool EmbedChapters { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedSubs { get; set; }
+    public string ClipStart { get; set; } = string.Empty;
+    public string ClipEnd { get; set; } = string.Empty;
+    public string SponsorBlockMode { get; set; } = "off";
+    public List<string> SponsorBlockCategories { get; set; } =
+        ["sponsor", "selfpromo", "interaction", "music_offtopic"];
     public bool ShowOptions { get; set; }
 }
 

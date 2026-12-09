@@ -34,6 +34,10 @@ public class DownloadRequest
     public bool EmbedChapters { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedSubs { get; set; }
+    public string? ClipStart { get; set; }
+    public string? ClipEnd { get; set; }
+    public string SponsorBlockMode { get; set; } = "off";
+    public List<string> SponsorBlockCategories { get; set; } = new();
 }
 
 public class DownloadFileResult
@@ -213,7 +217,7 @@ public class DownloadService : IDownloadService
         {
             attemptToken.ThrowIfCancellationRequested();
             var cookiesPath = checkout?.Path;
-            var outTemplate = YtDlpArguments.OutputTemplate(_downloadsPath, jobToken);
+            var outTemplate = YtDlpArguments.OutputTemplate(_downloadsPath, jobToken, YtDlpArguments.ClipSuffix(req));
 
             var denoPath = !string.IsNullOrWhiteSpace(_denoPath) && File.Exists(_denoPath) ? _denoPath : null;
             var args = YtDlpArguments.Build(req, uri, outTemplate, denoPath, cookiesPath);
