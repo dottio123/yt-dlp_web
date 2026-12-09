@@ -143,6 +143,13 @@
 
     <!-- Active option summary pills (layout C) -->
     <div class="options-summary-row">
+        @if (HasSecureBrowserId)
+        {
+            <div class="form-check keep-running-check mb-0">
+                <input class="form-check-input" type="checkbox" id="keepRunning" @bind="keepRunning" @bind:after="KeepRunningChanged" />
+                <label class="form-check-label" for="keepRunning">Keep downloading if I close this tab</label>
+            </div>
+        }
         <div class="options-summary-pills" aria-label="Active download options">
             <span class="options-pill">@QualityPill</span>
             @if (ClipPill is { } clipPill)
@@ -315,6 +322,8 @@
     private bool useCookies;
     private bool uploadingCookies;
     private bool savedCookiesRejected;
+    private bool keepRunning;
+    private bool keepRunningTouched;
     private CookieStatus? cookieStatus;
     private string? cookieRetryJobId;
     private string? cookieUploadSummary;
@@ -417,6 +426,8 @@
                         .ToList();
                 }
                 options.ShowOptions = saved.ShowOptions;
+                if (!keepRunningTouched)
+                    keepRunning = saved.KeepRunning;
                 StateHasChanged();
             }
 
@@ -645,13 +656,20 @@
                 SponsorBlockCategories = YtDlpArguments.SponsorBlockCategoryOptions
                     .Where(options.SponsorBlockCategories.Contains)
                     .ToList(),
-                ShowOptions = options.ShowOptions
+                ShowOptions = options.ShowOptions,
+                KeepRunning = keepRunning
             });
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
         {
             Logger.LogWarning(ex, "Failed to persist download options.");
         }
+    }
+
+    private async Task KeepRunningChanged()
+    {
+        keepRunningTouched = true;
+        await SaveOptions();
     }
 
     private bool CanStartDownload => !isSubmitting && !isUpdating && !uploadingCookies &&
@@ -863,7 +881,9 @@
         if (!localRequests.TryGetValue(id, out var request)) return Task.CompletedTask;
         // The job failed while it was not sending cookies. Submit the same request with saved cookies
         // for this explicit retry; the failed row stays available to clear.
-        return SubmitRequests([new DownloadJobSubmission(CloneRequest(request), UseSavedCookies: true, KeepRunning: false)]);
+        return SubmitRequests([new DownloadJobSubmission(CloneRequest(request),
+            UseSavedCookies: true,
+            KeepRunning: keepRunning && HasSecureBrowserId)]);
     }
 
     private bool IsCurrentResultAudio =>
@@ -934,7 +954,7 @@
             submissions.Add(new DownloadJobSubmission(
                 request,
                 UseSavedCookies: useCookies && HasSecureBrowserId,
-                KeepRunning: false));
+                KeepRunning: keepRunning && HasSecureBrowserId));
         }
 
         isSubmitting = true;

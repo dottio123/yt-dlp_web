@@ -858,7 +858,10 @@ a:focus {
 
 .options-summary-row {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 14px;
     margin-top: 10px;
 }
 
@@ -867,6 +870,19 @@ a:focus {
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
+    margin-left: auto;
+}
+
+.keep-running-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.keep-running-check .form-check-label {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
 }
 
 .options-pill {
@@ -897,6 +913,10 @@ a:focus {
 
     .options-summary-row {
         justify-content: flex-start;
+    }
+
+    .options-summary-pills {
+        margin-left: 0;
     }
 }
 
