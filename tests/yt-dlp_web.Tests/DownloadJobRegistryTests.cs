@@ -93,6 +93,22 @@ public sealed class DownloadJobRegistryTests
     }
 
     [Fact]
+    public async Task RetryWithSavedCookiesKeepsTheRecordedKeepRunningChoice()
+    {
+        var registry = new DownloadJobRegistry();
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        var job = Assert.Single(registry.Submit(owner,
+            [new(new DownloadRequest { Url = "https://example.com/keep" }, KeepRunning: true)], null).Jobs);
+        Assert.True(registry.Finish(owner, job.Id, new() { ErrorMessage = "failed" }));
+
+        Assert.True(registry.TryRetry(owner, job.Id, out var replacement, out var attempt, useSavedCookies: true));
+        await using var retry = Assert.IsType<DownloadJobAttempt>(attempt);
+        Assert.NotNull(replacement);
+        Assert.True(retry.KeepRunning);
+        Assert.True(retry.UseSavedCookies);
+    }
+
+    [Fact]
     public async Task ClearRemovesOnlyTerminalRowsAndTabOwnerDoesNotRetainKeepRunning()
     {
         var registry = new DownloadJobRegistry();

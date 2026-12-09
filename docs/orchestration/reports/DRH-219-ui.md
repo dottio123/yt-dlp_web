@@ -16,4 +16,4 @@
 - Item 2: `DownloadQueueRefresh` is created before the storage await, the post-await continuation stops when disposed, `DisposeAsync` cancels and joins the loop, and preview/update callbacks guard `disposed`.
 - Items 3/4: `DownloadJobRunner.Retry` returns the exact replacement id now (registry gained an optional `useSavedCookies` override for item 1), and the page picks the latest completion by `UpdatedAt`.
 - Item 5: API tests use the real browser identity, gate both waiting snapshots through a TCS (300 ms delay removed), and new tests cover atomic/cleared/cookie retry and refresh-loop disposal.
-- Checks: Docker fallback 369 passed, image build and `/` smoke OK. Not checked: dispose during the init JS await (no bUnit); that guard is inspection-only, loop join is tested.
+- Checks: Docker fallback 370 passed, image build and `/` smoke OK. Not checked: dispose during the init JS await (no bUnit); that guard is inspection-only, loop join is tested.
