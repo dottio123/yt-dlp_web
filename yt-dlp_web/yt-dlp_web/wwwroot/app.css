@@ -572,9 +572,11 @@ a:focus {
 
 /* Multi-line URL box (layout C) */
 .url-textarea {
-    min-height: 3.25rem;
-    line-height: 1.45;
-    resize: vertical;
+    min-height: 4.25rem;
+    max-height: 14rem;
+    line-height: 1.5;
+    overflow-y: auto;
+    resize: none;
 }
 
 .url-meta {
@@ -595,6 +597,10 @@ a:focus {
 .url-note {
     font-size: 0.75rem;
     color: var(--text-muted);
+}
+
+.download-error-card .text-main {
+    overflow-wrap: anywhere;
 }
 
 /* Smooth Height Slide-Open / Slide-Close (0fr <-> 1fr) */

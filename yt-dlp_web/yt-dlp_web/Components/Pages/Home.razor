@@ -50,16 +50,12 @@
             <span class="url-count">@UrlCountLabel</span>
             @if (!HasSecureBrowserId)
             {
-                <span class="url-note">Use HTTPS to keep jobs across reloads.</span>
+                <span class="url-note">Jobs stay in this tab only. Use HTTPS to keep jobs across reloads.</span>
             }
         </div>
         @if (UrlError is { } urlError)
         {
             <p class="small text-danger mt-2 mb-0" role="alert">@urlError</p>
-        }
-        @if (!HasSecureBrowserId)
-        {
-            <p class="small text-muted mt-1 mb-0">Jobs stay in this tab only.</p>
         }
         @if (previewLoading || preview is not null || previewFailed)
         {
@@ -343,6 +339,7 @@
     private DownloadJobOwner? owner;
     private IReadOnlyList<DownloadJobSnapshot> jobs = Array.Empty<DownloadJobSnapshot>();
     private readonly HashSet<string> localJobIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> batchJobIds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DownloadRequest> localRequests = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedResults = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedErrors = new(StringComparer.Ordinal);
@@ -351,6 +348,7 @@
     private bool disposed;
     private bool _scrollResultPending;
     private bool _scrollErrorPending;
+    private bool _urlGrowPending;
 
     private bool HasSecureBrowserId => BrowserSession.BrowserId is not null;
     private DownloadJobOwner Owner => owner ??= BrowserSession.BrowserId is { } id
@@ -424,6 +422,7 @@
                 {
                     videoUrl = link;
                     QueuePreview();
+                    _urlGrowPending = true;
                     StateHasChanged();
                 }
             }
@@ -434,10 +433,17 @@
             JobRunner.OpenPage(Owner);
             RefreshJobs();
             refresh?.Start();
+            await AutoGrowUrlBox();
             return;
         }
 
         if (disposed) return;
+
+        if (_urlGrowPending)
+        {
+            _urlGrowPending = false;
+            await AutoGrowUrlBox();
+        }
 
         // Scroll to the result card once after it renders (not on first render, option
         // changes, or progress updates). One-shot flag is set where resultUrl is assigned.
@@ -482,6 +488,7 @@
     {
         var liveIds = snapshot.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
         localJobIds.IntersectWith(liveIds);
+        batchJobIds.IntersectWith(liveIds);
         presentedResults.IntersectWith(liveIds);
         presentedErrors.IntersectWith(liveIds);
         foreach (var stale in localRequests.Keys.Where(id => !liveIds.Contains(id)).ToArray())
@@ -552,7 +559,11 @@
     {
         errorJobId = job.Id;
         var result = job.Result;
-        error = result?.FriendlyError ?? result?.ErrorMessage ?? job.Diagnostic ?? "Download failed.";
+        var message = result?.FriendlyError ?? result?.ErrorMessage ?? job.Diagnostic ?? "Download failed.";
+        error = DownloadFailureText.For(batchJobIds.Contains(job.Id),
+            string.IsNullOrEmpty(result?.File) ? null : Path.GetFileName(result.File),
+            job.Url,
+            message);
         errorDetails = result?.ErrorDetails;
         errorHint = result?.ErrorHint;
         _scrollErrorPending = true;
@@ -828,8 +839,31 @@
         previewCts = null;
     }
 
-    private void UrlChanged() => QueuePreview();
-    private void ClearUrl() { videoUrl = string.Empty; QueuePreview(); }
+    private async Task UrlChanged()
+    {
+        QueuePreview();
+        await AutoGrowUrlBox();
+    }
+
+    private Task ClearUrl()
+    {
+        videoUrl = string.Empty;
+        QueuePreview();
+        _urlGrowPending = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task AutoGrowUrlBox()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("ytTextarea.autoGrow", "mediaId");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to resize the URL box.");
+        }
+    }
 
     private void HandleUploadingChanged(bool uploading)
     {
@@ -861,6 +895,8 @@
         }
 
         localJobIds.Add(replacementId);
+        if (batchJobIds.Remove(id))
+            batchJobIds.Add(replacementId);
         if (localRequests.TryGetValue(id, out var request))
         {
             localRequests[replacementId] = request;
@@ -970,10 +1006,12 @@
         }
 
         JobRunner.OpenPage(Owner);
+        var isBatch = submissions.Count > 1;
         for (var i = 0; i < admission.Jobs.Count && i < submissions.Count; i++)
         {
             var job = admission.Jobs[i];
             localJobIds.Add(job.Id);
+            if (isBatch) batchJobIds.Add(job.Id);
             localRequests[job.Id] = CloneRequest(submissions[i].Request);
             presentedResults.Remove(job.Id);
             presentedErrors.Remove(job.Id);
@@ -1046,6 +1084,8 @@
             return false;
 
         localJobIds.Add(replacementId);
+        if (batchJobIds.Remove(id))
+            batchJobIds.Add(replacementId);
         if (localRequests.TryGetValue(id, out var request))
         {
             localRequests[replacementId] = request;

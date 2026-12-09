@@ -17,3 +17,8 @@
 - Items 3/4: `DownloadJobRunner.Retry` returns the exact replacement id now (registry gained an optional `useSavedCookies` override for item 1), and the page picks the latest completion by `UpdatedAt`.
 - Item 5: API tests use the real browser identity, gate both waiting snapshots through a TCS (300 ms delay removed), and new tests cover atomic/cleared/cookie retry and refresh-loop disposal.
 - Checks: Docker fallback 370 passed, image build and `/` smoke OK. Not checked: dispose during the init JS await (no bUnit); that guard is inspection-only, loop join is tested.
+
+## Round 3
+- Merged the two non-HTTPS notes into `Jobs stay in this tab only. Use HTTPS to keep jobs across reloads.`
+- Batch failures now name the item (`DownloadFailureText`: file title or URL); single-URL failures keep the plain message.
+- URL box auto-grows 2→8 rows then scrolls (`textarea.js` + `max-height`) for typing and programmatic changes; Docker fallback 375 passed, image build and `/` smoke OK; visual growth not browser-tested here.
