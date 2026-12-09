@@ -215,11 +215,17 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
         using var factory = new WebFactory();
         using var client = factory.CreateClient();
         var registry = factory.Services.GetRequiredService<DownloadJobRegistry>();
+        var browserId = new string('A', 64);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/download")
+        {
+            Content = JsonContent.Create(new { url = "https://example.com/v" })
+        };
+        request.Headers.Add("Cookie", $"__Host-ytdlp_browser={browserId}");
 
-        using var response = await client.PostAsJsonAsync("/api/download", new { url = "https://example.com/v" });
+        using var response = await client.SendAsync(request);
         response.EnsureSuccessStatusCode();
 
-        Assert.Empty(registry.List(DownloadJobOwner.ForBrowser("api-owner")));
+        Assert.Empty(registry.List(DownloadJobOwner.ForBrowser(browserId)));
         Assert.Empty(registry.List(DownloadJobOwner.NewTab()));
     }
 
@@ -230,18 +236,32 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
         using var client = factory.CreateClient();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(40));
         var runner = factory.Services.GetRequiredService<DownloadJobRunner>();
+        var registry = factory.Services.GetRequiredService<DownloadJobRegistry>();
         var limiter = factory.Services.GetRequiredService<DownloadLimiter>();
         var owner = DownloadJobOwner.ForBrowser("browser-a");
         const string Base = "https://example.com/video";
 
         var apiHold = client.PostAsJsonAsync("/api/download", new { url = Base + "?mode=api" }, timeout.Token);
         await WaitForFile(factory.PathOf("api-ready"), timeout.Token);
+        Assert.Empty(registry.List(owner));
 
         var hold = Assert.Single(runner.Submit(owner,
             [new(new DownloadRequest { Url = Base + "?mode=hold" })], "192.0.2.7", timeout.Token).Jobs);
         var waiter = Assert.Single(runner.Submit(owner,
             [new(new DownloadRequest { Url = Base + "?mode=cancel" })], "192.0.2.7", timeout.Token).Jobs);
-        await Task.Delay(300, timeout.Token);
+
+        var bothWaiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = Task.Run(async () =>
+        {
+            while (!bothWaiting.Task.IsCompleted)
+            {
+                var waiting = runner.List(owner)
+                    .Count(job => job.Progress?.StatusMessage == "Waiting for another download to finish...");
+                if (waiting >= 2) bothWaiting.TrySetResult();
+                else await Task.Delay(10);
+            }
+        });
+        await bothWaiting.Task.WaitAsync(TimeSpan.FromSeconds(10), timeout.Token);
         Assert.Equal(DownloadJobState.Queued, Assert.Single(runner.List(owner), job => job.Id == hold.Id).State);
         Assert.Equal(DownloadJobState.Queued, Assert.Single(runner.List(owner), job => job.Id == waiter.Id).State);
         Assert.False(File.Exists(factory.PathOf("ui-pids")), "a waiter must not launch a process");

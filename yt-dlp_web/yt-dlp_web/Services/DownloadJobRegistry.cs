@@ -148,7 +148,7 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
         => TryRetry(owner, id, out replacement, out _, createAttempt: false);
 
     internal bool TryRetry(DownloadJobOwner owner, string id, out DownloadJobSnapshot? replacement,
-        out DownloadJobAttempt? attempt, bool createAttempt = true)
+        out DownloadJobAttempt? attempt, bool createAttempt = true, bool? useSavedCookies = null)
     {
         lock (_gate)
         {
@@ -158,7 +158,8 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
                 old.State is not (DownloadJobState.Failed or DownloadJobState.Cancelled))
                 return false;
             var now = partition.LastActivity = _clock.GetUtcNow();
-            var retry = NewJob(owner, new(old.Request, old.UseSavedCookies, old.KeepRunning), now, old.Request.ClientIp, createAttempt);
+            var retry = NewJob(owner, new(old.Request, useSavedCookies ?? old.UseSavedCookies, old.KeepRunning),
+                now, old.Request.ClientIp, createAttempt);
             partition.Jobs.Remove(id);
             partition.Jobs.Add(retry.Id, retry);
             replacement = Snapshot(retry);

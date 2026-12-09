@@ -1,6 +1,6 @@
 @page "/"
 @rendermode InteractiveServer
-@implements IDisposable
+@implements IAsyncDisposable
 @using yt_dlp_web.Services
 @inject IMediaPreviewService MediaPreviewService
 @inject IUpdateService UpdateService
@@ -181,7 +181,7 @@
                           SponsorBlockError="@SponsorBlockError"
                           OnOptionsChanged="SaveOptions"
                           OnQualityChanged="QualityChanged"
-                          UploadingChanged="@(value => uploadingCookies = value)"
+                          UploadingChanged="HandleUploadingChanged"
                           CookiesSubmitted="CookiesSubmitted" />
 </div>
 
@@ -322,6 +322,7 @@
     private bool useCookies;
     private bool uploadingCookies;
     private bool savedCookiesRejected;
+    private string? signInRetryJobId;
     private bool keepRunning;
     private bool keepRunningTouched;
     private CookieStatus? cookieStatus;
@@ -346,7 +347,7 @@
     private readonly HashSet<string> presentedResults = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedErrors = new(StringComparer.Ordinal);
     private string? focusedJobId;
-    private CancellationTokenSource? refreshCts;
+    private DownloadQueueRefresh? refresh;
     private bool disposed;
     private bool _scrollResultPending;
     private bool _scrollErrorPending;
@@ -368,6 +369,13 @@
     {
         if (firstRender)
         {
+            // Created before the first await so DisposeAsync can always cancel and join it.
+            refresh ??= new DownloadQueueRefresh(async () =>
+            {
+                if (disposed) return;
+                await InvokeAsync(RefreshJobs);
+            }, TimeSpan.FromSeconds(1));
+
             DownloadOptionsState? saved = null;
             try
             {
@@ -377,6 +385,8 @@
             {
                 Logger.LogWarning(ex, "Failed to load saved download options.");
             }
+
+            if (disposed) return;
 
             if (saved is not null)
             {
@@ -423,7 +433,7 @@
 
             JobRunner.OpenPage(Owner);
             RefreshJobs();
-            StartRefreshLoop();
+            refresh?.Start();
             return;
         }
 
@@ -459,31 +469,6 @@
         }
     }
 
-    private void StartRefreshLoop()
-    {
-        if (refreshCts is not null) return;
-        var cts = new CancellationTokenSource();
-        refreshCts = cts;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                while (!cts.IsCancellationRequested)
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(1), cts.Token);
-                    if (disposed) break;
-                    await InvokeAsync(RefreshJobs);
-                }
-            }
-            catch (OperationCanceledException) { }
-            catch (ObjectDisposedException) { }
-            catch (Exception ex)
-            {
-                Logger.LogWarning(ex, "Failed to refresh the download queue.");
-            }
-        }, cts.Token);
-    }
-
     private void RefreshJobs()
     {
         if (disposed) return;
@@ -516,7 +501,8 @@
 
         DownloadJobSnapshot? completed = null;
         foreach (var job in snapshot)
-            if (job.State == DownloadJobState.Done && localJobIds.Contains(job.Id) && presentedResults.Add(job.Id))
+            if (job.State == DownloadJobState.Done && localJobIds.Contains(job.Id) && presentedResults.Add(job.Id) &&
+                (completed is null || job.UpdatedAt > completed.UpdatedAt))
                 completed = job;
         if (completed is not null)
         {
@@ -526,7 +512,8 @@
 
         DownloadJobSnapshot? failed = null;
         foreach (var job in snapshot)
-            if (job.State == DownloadJobState.Failed && localJobIds.Contains(job.Id) && presentedErrors.Add(job.Id))
+            if (job.State == DownloadJobState.Failed && localJobIds.Contains(job.Id) && presentedErrors.Add(job.Id) &&
+                (failed is null || job.UpdatedAt > failed.UpdatedAt))
                 failed = job;
         if (failed is not null)
             ShowFailure(failed);
@@ -739,7 +726,11 @@
         useCookies = cookieStatus is not null;
     }
 
-    private void UpdateStatusChanged() => _ = InvokeAsync(StateHasChanged);
+    private void UpdateStatusChanged()
+    {
+        if (!disposed)
+            _ = InvokeAsync(StateHasChanged);
+    }
 
     private void RefreshCookieStatus() =>
         cookieStatus = BrowserSession.BrowserId is { } id ? CookieStore.GetStatus(id) : null;
@@ -783,7 +774,7 @@
             var result = await MediaPreviewService.GetAsync(url, useCookies, BrowserSession.BrowserId, cts.Token);
             await InvokeAsync(() =>
             {
-                if (cts.IsCancellationRequested || version != previewVersion) return;
+                if (disposed || cts.IsCancellationRequested || version != previewVersion) return;
                 preview = result;
                 previewFailed = result is null;
                 previewLoading = false;
@@ -796,7 +787,7 @@
         {
             await InvokeAsync(() =>
             {
-                if (cts.IsCancellationRequested || version != previewVersion) return;
+                if (disposed || cts.IsCancellationRequested || version != previewVersion) return;
                 previewLoading = false;
                 previewFailed = true;
                 StateHasChanged();
@@ -840,23 +831,43 @@
     private void UrlChanged() => QueuePreview();
     private void ClearUrl() { videoUrl = string.Empty; QueuePreview(); }
 
+    private void HandleUploadingChanged(bool uploading)
+    {
+        uploadingCookies = uploading;
+        if (uploading)
+            signInRetryJobId = cookieRetryJobId;
+    }
+
     private Task CookiesSubmitted(string? summary)
     {
         RefreshCookieStatus();
         cookieUploadSummary = summary;
-        var id = cookieRetryJobId;
+        // The ID was bound when the upload started; never resolve it from the live prompt or the
+        // current row list, which another tab may have changed.
+        var id = signInRetryJobId;
+        signInRetryJobId = null;
         cookieRetryJobId = null;
-        if (id is null || !useCookies || !HasSecureBrowserId) return Task.CompletedTask;
+        if (summary is null || id is null || !useCookies || !HasSecureBrowserId)
+            return Task.CompletedTask;
 
-        var job = jobs.FirstOrDefault(item => item.Id == id);
-        if (job is not { State: DownloadJobState.Failed }) return Task.CompletedTask;
+        // Atomically claims the failed row and replaces it with saved cookies enabled; the
+        // replacement keeps the failed row's keep-running choice.
+        var replacementId = JobRunner.Retry(Owner, id, ConnectionTracker.DisconnectedToken, useSavedCookies: true);
+        if (replacementId is null)
+        {
+            cookieUploadSummary = "That failed download was already cleared or retried. Nothing to retry.";
+            RefreshJobs();
+            return Task.CompletedTask;
+        }
 
-        if (!localRequests.TryGetValue(id, out var request)) return Task.CompletedTask;
-        // The job failed while it was not sending cookies. Submit the same request with saved cookies
-        // for this explicit retry; the failed row stays available to clear.
-        return SubmitRequests([new DownloadJobSubmission(CloneRequest(request),
-            UseSavedCookies: true,
-            KeepRunning: keepRunning && HasSecureBrowserId)]);
+        localJobIds.Add(replacementId);
+        if (localRequests.TryGetValue(id, out var request))
+        {
+            localRequests[replacementId] = request;
+            localRequests.Remove(id);
+        }
+        RefreshJobs();
+        return Task.CompletedTask;
     }
 
     private bool IsCurrentResultAudio =>
@@ -886,14 +897,19 @@
         resultSubtitles.Clear();
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        if (disposed) return;
         disposed = true;
         UpdateService.StatusChanged -= UpdateStatusChanged;
-        refreshCts?.Cancel();
-        refreshCts?.Dispose();
-        refreshCts = null;
-        previewCts?.Cancel(); previewCts?.Dispose();
+        if (refresh is { } queueRefresh)
+        {
+            refresh = null;
+            await queueRefresh.DisposeAsync();
+        }
+        previewCts?.Cancel();
+        previewCts?.Dispose();
+        previewCts = null;
     }
 
     private Task StartDownload()
@@ -1023,21 +1039,17 @@
         return Task.CompletedTask;
     }
 
-    private bool TryRetryJob(string id)
+    private bool TryRetryJob(string id, bool? useSavedCookies = null)
     {
-        var before = jobs.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
-        if (!JobRunner.Retry(Owner, id, ConnectionTracker.DisconnectedToken))
+        var replacementId = JobRunner.Retry(Owner, id, ConnectionTracker.DisconnectedToken, useSavedCookies);
+        if (replacementId is null)
             return false;
 
-        var replacement = JobRunner.List(Owner).FirstOrDefault(job => !before.Contains(job.Id));
-        if (replacement is not null)
+        localJobIds.Add(replacementId);
+        if (localRequests.TryGetValue(id, out var request))
         {
-            localJobIds.Add(replacement.Id);
-            if (localRequests.TryGetValue(id, out var request))
-            {
-                localRequests[replacement.Id] = request;
-                localRequests.Remove(id);
-            }
+            localRequests[replacementId] = request;
+            localRequests.Remove(id);
         }
 
         error = null;

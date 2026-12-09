@@ -9,4 +9,11 @@
 - Checks: full Docker fallback 363 passed, 0 failed, 0 skipped; `docker build -f yt-dlp_web/yt-dlp_web/Dockerfile -t ytdlp-queue .` OK; smoke container `/` renders textarea, queue and note paths.
 - Not checked: real-browser journies (reload/reconnect/opt-in, cookie upload after sign-in, localStorage persistence, dark/light visual pass); no browser tool in this environment.
 - Services untouched; no extra accessor was needed.
-- Caveat: backend retry keeps the row's recorded cookie choice. Sign-in retry after uploading cookies therefore submits a fresh job with `UseSavedCookies: true`; the failed row stays until Clear finished.
+- Caveat (superseded by Round 2): the original sign-in retry submitted a fresh job and left the failed row; the atomic cookie-enabled retry replaced it.
+
+## Round 2
+- Item 1: upload binds the failed job id at `UploadingChanged(true)`; completion calls `Retry(..., useSavedCookies: true)` which atomically replaces the row, keeps its keep-running choice, and reports "already cleared or retried" on a null claim.
+- Item 2: `DownloadQueueRefresh` is created before the storage await, the post-await continuation stops when disposed, `DisposeAsync` cancels and joins the loop, and preview/update callbacks guard `disposed`.
+- Items 3/4: `DownloadJobRunner.Retry` returns the exact replacement id now (registry gained an optional `useSavedCookies` override for item 1), and the page picks the latest completion by `UpdatedAt`.
+- Item 5: API tests use the real browser identity, gate both waiting snapshots through a TCS (300 ms delay removed), and new tests cover atomic/cleared/cookie retry and refresh-loop disposal.
+- Checks: Docker fallback 369 passed, image build and `/` smoke OK. Not checked: dispose during the init JS await (no bUnit); that guard is inspection-only, loop join is tested.

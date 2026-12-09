@@ -128,13 +128,73 @@ public sealed class DownloadJobRunnerTests
             "192.0.2.9", CancellationToken.None);
         var first = Assert.Single(accepted.Jobs).Id;
         Assert.Equal(DownloadJobState.Failed, await harness.WaitTerminal(runner, owner, first));
-        Assert.True(runner.Retry(owner, first, CancellationToken.None));
+        var retryId = runner.Retry(owner, first, CancellationToken.None);
+        Assert.NotNull(retryId);
         var retry = Assert.Single(runner.List(owner));
+        Assert.Equal(retryId, retry.Id);
         Assert.Equal(DownloadJobState.Done, await harness.WaitTerminal(runner, owner, retry.Id));
         Assert.Equal("retry:video", retry.Url);
         Assert.Equal(new[] { "192.0.2.9", "192.0.2.9" }, harness.ClientIps);
         await runner.StopAsync(CancellationToken.None);
         Assert.False(runner.Submit(owner, [new(new DownloadRequest { Url = "late" })], null, CancellationToken.None).Accepted);
+        Assert.Null(runner.Retry(owner, first, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RetryReturnsTheReplacementIdAndOnlyOneClaimWins()
+    {
+        var harness = new Harness { FailFirst = true };
+        await using var provider = Provider(harness);
+        using var runner = Runner(provider, harness.Clock);
+        await runner.StartAsync(CancellationToken.None);
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        var first = Assert.Single(runner.Submit(owner,
+            [new(new DownloadRequest { Url = "retry:atomic" })], null, CancellationToken.None).Jobs).Id;
+        Assert.Equal(DownloadJobState.Failed, await harness.WaitTerminal(runner, owner, first));
+
+        var claims = new ConcurrentQueue<string?>();
+        await Task.WhenAll(
+            Task.Run(() => claims.Enqueue(runner.Retry(owner, first, CancellationToken.None))),
+            Task.Run(() => claims.Enqueue(runner.Retry(owner, first, CancellationToken.None))));
+
+        var winner = Assert.Single(claims, id => id is not null);
+        Assert.Single(claims, id => id is null);
+        Assert.Equal(winner, Assert.Single(runner.List(owner)).Id);
+        Assert.Equal(DownloadJobState.Done, await harness.WaitTerminal(runner, owner, winner!));
+    }
+
+    [Fact]
+    public async Task RetryCanEnableSavedCookiesForTheReplacement()
+    {
+        var harness = new Harness { FailFirst = true };
+        await using var provider = Provider(harness);
+        using var runner = Runner(provider, harness.Clock);
+        await runner.StartAsync(CancellationToken.None);
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        var first = Assert.Single(runner.Submit(owner,
+            [new(new DownloadRequest { Url = "retry:cookies" }, UseSavedCookies: false)], null, CancellationToken.None).Jobs).Id;
+        Assert.Equal(DownloadJobState.Failed, await harness.WaitTerminal(runner, owner, first));
+
+        var replacementId = runner.Retry(owner, first, CancellationToken.None, useSavedCookies: true);
+        Assert.NotNull(replacementId);
+        Assert.Equal(DownloadJobState.Done, await harness.WaitTerminal(runner, owner, replacementId!));
+        Assert.Equal(new string?[] { null, "browser" }, harness.BrowserIds.ToArray());
+    }
+
+    [Fact]
+    public async Task RetryReturnsNullWhenTheRowWasCleared()
+    {
+        var harness = new Harness { FailFirst = true };
+        await using var provider = Provider(harness);
+        using var runner = Runner(provider, harness.Clock);
+        await runner.StartAsync(CancellationToken.None);
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        var first = Assert.Single(runner.Submit(owner,
+            [new(new DownloadRequest { Url = "retry:cleared" })], null, CancellationToken.None).Jobs).Id;
+        Assert.Equal(DownloadJobState.Failed, await harness.WaitTerminal(runner, owner, first));
+
+        Assert.True(runner.ClearFinished(owner));
+        Assert.Null(runner.Retry(owner, first, CancellationToken.None, useSavedCookies: true));
     }
 
     [Fact]

@@ -37,13 +37,16 @@ public sealed class DownloadJobRunner : BackgroundService
         }
     }
 
-    public bool Retry(DownloadJobOwner owner, string id, CancellationToken disconnectedToken)
+    public string? Retry(DownloadJobOwner owner, string id, CancellationToken disconnectedToken, bool? useSavedCookies = null)
     {
         lock (_lifecycle)
         {
-            if (!_accepting || !_registry.TryRetry(owner, id, out _, out var attempt)) return false;
-            Queue(attempt!, disconnectedToken);
-            return true;
+            if (!_accepting) return null;
+            if (!_registry.TryRetry(owner, id, out var replacement, out var attempt, useSavedCookies: useSavedCookies) ||
+                replacement is null || attempt is null)
+                return null;
+            Queue(attempt, disconnectedToken);
+            return replacement.Id;
         }
     }
 
