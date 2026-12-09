@@ -68,6 +68,54 @@ public sealed class DownloadJobRunnerTests
     }
 
     [Fact]
+    public async Task ShutdownSignalsAllAttemptsAndHonorsHostDeadline()
+    {
+        const string first = "hold:first";
+        const string second = "hold:second";
+        var harness = new Harness();
+        await using var provider = Provider(harness);
+        using var runner = Runner(provider, harness.Clock);
+        await runner.StartAsync(CancellationToken.None);
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        var jobs = runner.Submit(owner,
+            [new(new() { Url = first }), new(new() { Url = second }, KeepRunning: true)], null, CancellationToken.None).Jobs;
+        await Task.WhenAll(harness.WaitStarted(first), harness.WaitStarted(second));
+
+        using var release = new ManualResetEventSlim();
+        var firstSignal = NewSignal();
+        var secondSignal = NewSignal();
+        using var firstRegistration = harness.Tokens[first].Register(() =>
+        {
+            firstSignal.SetResult();
+            release.Wait();
+        });
+        using var secondRegistration = harness.Tokens[second].Register(() =>
+        {
+            secondSignal.SetResult();
+            release.Wait();
+        });
+        using var deadline = new CancellationTokenSource();
+        var stop = Task.Run(() => runner.StopAsync(deadline.Token));
+        try
+        {
+            await Task.WhenAll(firstSignal.Task, secondSignal.Task).WaitAsync(TestDeadline);
+            Assert.False(stop.IsCompleted);
+            deadline.Cancel();
+            await stop.WaitAsync(TestDeadline);
+            Assert.False(runner.ExecuteTask!.IsCompleted);
+        }
+        finally
+        {
+            release.Set();
+            await stop.WaitAsync(TestDeadline);
+            await runner.ExecuteTask!.WaitAsync(TestDeadline);
+        }
+
+        foreach (var job in jobs)
+            Assert.Equal(DownloadJobState.Cancelled, await harness.WaitTerminal(runner, owner, job.Id));
+    }
+
+    [Fact]
     public async Task RetryUsesStoredRequestAndAdmissionClosesOnShutdown()
     {
         var harness = new Harness { FailFirst = true };

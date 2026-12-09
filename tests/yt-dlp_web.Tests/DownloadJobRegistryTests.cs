@@ -5,13 +5,14 @@ namespace yt_dlp_web.Tests;
 public sealed class DownloadJobRegistryTests
 {
     [Fact]
-    public void PartitionsAreIsolatedAndSnapshotsAreDetached()
+    public async Task PartitionsAreIsolatedAndSnapshotsAreDetached()
     {
         var registry = new DownloadJobRegistry();
         var one = DownloadJobOwner.ForBrowser("browser-one");
         var two = DownloadJobOwner.ForBrowser("browser-two");
         var request = new DownloadRequest { Url = "https://example.com/a", SponsorBlockCategories = ["sponsor"] };
-        var created = Assert.Single(registry.Submit(one, [new(request)]).Jobs);
+        var created = Assert.Single(registry.Submit(one, [new(request)], null, out var attempts).Jobs);
+        await using var attempt = Assert.Single(attempts);
         request.Url = "mutated";
         request.SponsorBlockCategories.Clear();
 
@@ -22,10 +23,14 @@ public sealed class DownloadJobRegistryTests
         Assert.False(registry.ClearFinished(two));
         Assert.False(registry.UpdateProgress(two, created.Id, new() { IsAcquired = true }));
         Assert.False(registry.Finish(two, created.Id, new() { Success = true }));
+        Assert.True(registry.CanStart(attempt));
+        Assert.True(registry.TryCancel(one, created.Id));
+        Assert.True(attempt.Cancellation.IsCancellationRequested);
+        Assert.False(registry.CanStart(attempt));
         Assert.True(registry.Finish(one, created.Id, new() { ErrorMessage = "failed" }));
         Assert.False(registry.TryRetry(two, created.Id, out _));
         Assert.False(registry.ClearFinished(two));
-        Assert.Equal(DownloadJobState.Failed, Assert.Single(registry.List(one)).State);
+        Assert.Equal(DownloadJobState.Cancelled, Assert.Single(registry.List(one)).State);
     }
 
     [Fact]
@@ -54,15 +59,14 @@ public sealed class DownloadJobRegistryTests
         Assert.False(registry.TryRetry(owner, job.Id, out _));
         Assert.True(registry.Finish(owner, job.Id, new() { ErrorMessage = "failed" }));
         Assert.False(registry.UpdateProgress(owner, job.Id, new() { Percent = 50 }));
-        var attempts = new List<DownloadJobAttempt>();
-        Assert.True(registry.TryRetry(owner, job.Id, out var retry, attempts.Add));
+        Assert.True(registry.TryRetry(owner, job.Id, out var retry, out var attempt));
+        Assert.NotNull(attempt);
         Assert.NotEqual(job.Id, retry!.Id);
         Assert.Equal(job.Url, retry.Url);
         Assert.False(registry.TryRetry(owner, job.Id, out _));
 
         using var entered = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        var attempt = Assert.Single(attempts);
         using var registration = attempt.Cancellation.Register(() =>
         {
             entered.Set();
@@ -89,18 +93,22 @@ public sealed class DownloadJobRegistryTests
     }
 
     [Fact]
-    public void ClearRemovesOnlyTerminalRowsAndTabOwnerDoesNotRetainKeepRunning()
+    public async Task ClearRemovesOnlyTerminalRowsAndTabOwnerDoesNotRetainKeepRunning()
     {
         var registry = new DownloadJobRegistry();
         var tab = DownloadJobOwner.NewTab();
-        var rows = registry.Submit(tab, [new(new DownloadRequest { Url = "https://example.com" }, KeepRunning: true)]).Jobs;
-        var active = Assert.Single(rows);
+        var active = Assert.Single(registry.Submit(tab,
+            [new(new DownloadRequest { Url = "https://example.com" }, KeepRunning: true)], null, out var attempts).Jobs);
+        await using var attempt = Assert.Single(attempts);
+        Assert.False(attempt.KeepRunning);
         var reloaded = DownloadJobOwner.NewTab();
         Assert.Empty(registry.List(reloaded));
         Assert.False(registry.TryCancel(reloaded, active.Id));
         Assert.False(registry.ClearFinished(tab));
         Assert.Single(registry.List(tab));
-        Assert.True(registry.Finish(tab, active.Id, new() { Success = true }));
+        Assert.True(registry.TryCancel(tab, active.Id));
+        Assert.True(attempt.Cancellation.IsCancellationRequested);
+        Assert.True(registry.Finish(tab, active.Id, new() { ErrorMessage = "cancelled" }));
         Assert.True(registry.ClearFinished(tab));
         Assert.Empty(registry.List(tab));
     }

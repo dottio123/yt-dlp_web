@@ -34,13 +34,14 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
 
     public DownloadJobAdmission Submit(DownloadJobOwner owner, IReadOnlyList<DownloadJobSubmission> submissions, string? clientIp = null)
-        => Submit(owner, submissions, clientIp, bindAttempt: null);
+        => Submit(owner, submissions, clientIp, out _, createAttempts: false);
 
     internal DownloadJobAdmission Submit(DownloadJobOwner owner, IReadOnlyList<DownloadJobSubmission> submissions,
-        string? clientIp, Action<DownloadJobAttempt>? bindAttempt)
+        string? clientIp, out DownloadJobAttempt[] attempts, bool createAttempts = true)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(submissions);
+        attempts = [];
         if (submissions.Count is < 1 or > MaxBatch)
             return new(false, "Submit between 1 and 25 downloads at a time.", Array.Empty<DownloadJobSnapshot>());
 
@@ -51,8 +52,10 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
                 return new(false, "Queue is full. Clear finished downloads before adding more.", Array.Empty<DownloadJobSnapshot>());
             var now = _clock.GetUtcNow();
             partition.LastActivity = now;
-            var rows = submissions.Select(item => NewJob(owner, item, now, clientIp, bindAttempt)).ToArray();
+            var rows = submissions.Select(item => NewJob(owner, item, now, clientIp, createAttempts)).ToArray();
             foreach (var job in rows) partition.Jobs.Add(job.Id, job);
+            if (createAttempts)
+                attempts = rows.Select(job => job.Attempt!).ToArray();
             return new(true, null, rows.Select(Snapshot).ToArray());
         }
     }
@@ -103,18 +106,23 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
 
     public bool TryCancel(DownloadJobOwner owner, string id)
     {
-        DownloadJobAttempt attempt;
+        var attempt = ClaimCancellation(owner, id);
+        if (attempt == null) return false;
+        attempt.SignalCancellation();
+        return true;
+    }
+
+    internal DownloadJobAttempt? ClaimCancellation(DownloadJobOwner owner, string id)
+    {
         lock (_gate)
         {
             if (!TryFind(owner, id, out var partition, out var job) || job.Attempt is not { } active ||
                 active.CancellationFinished != null)
-                return false;
-            attempt = active;
-            attempt.CancellationFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                return null;
+            active.CancellationFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
             job.UpdatedAt = partition.LastActivity = _clock.GetUtcNow();
+            return active;
         }
-        attempt.SignalCancellation();
-        return true;
     }
 
     internal bool CanStart(DownloadJobAttempt attempt)
@@ -137,22 +145,24 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
     }
 
     public bool TryRetry(DownloadJobOwner owner, string id, out DownloadJobSnapshot? replacement)
-        => TryRetry(owner, id, out replacement, bindAttempt: null);
+        => TryRetry(owner, id, out replacement, out _, createAttempt: false);
 
     internal bool TryRetry(DownloadJobOwner owner, string id, out DownloadJobSnapshot? replacement,
-        Action<DownloadJobAttempt>? bindAttempt)
+        out DownloadJobAttempt? attempt, bool createAttempt = true)
     {
         lock (_gate)
         {
             replacement = null;
+            attempt = null;
             if (!TryFind(owner, id, out var partition, out var old) ||
                 old.State is not (DownloadJobState.Failed or DownloadJobState.Cancelled))
                 return false;
             var now = partition.LastActivity = _clock.GetUtcNow();
-            var retry = NewJob(owner, new(old.Request, old.UseSavedCookies, old.KeepRunning), now, old.Request.ClientIp, bindAttempt);
+            var retry = NewJob(owner, new(old.Request, old.UseSavedCookies, old.KeepRunning), now, old.Request.ClientIp, createAttempt);
             partition.Jobs.Remove(id);
             partition.Jobs.Add(retry.Id, retry);
             replacement = Snapshot(retry);
+            attempt = retry.Attempt;
             return true;
         }
     }
@@ -184,7 +194,7 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
     }
 
     private static Job NewJob(DownloadJobOwner owner, DownloadJobSubmission submission, DateTimeOffset now,
-        string? clientIp, Action<DownloadJobAttempt>? bindAttempt)
+        string? clientIp, bool createAttempt)
     {
         var request = Clone(submission.Request);
         request.ClientIp = clientIp;
@@ -195,11 +205,8 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
             KeepRunning = !owner.IsTabScoped && submission.KeepRunning,
             State = DownloadJobState.Queued, CreatedAt = now, UpdatedAt = now
         };
-        if (bindAttempt != null)
-        {
+        if (createAttempt)
             job.Attempt = new(owner, job.Id, Clone(request), job.UseSavedCookies, job.KeepRunning);
-            bindAttempt(job.Attempt);
-        }
         return job;
     }
 

@@ -31,8 +31,7 @@ public sealed class DownloadJobRunner : BackgroundService
         {
             if (!_accepting)
                 return new(false, "Download queue is shutting down.", Array.Empty<DownloadJobSnapshot>());
-            var attempts = new List<DownloadJobAttempt>();
-            var accepted = _registry.Submit(owner, submissions, clientIp, attempts.Add);
+            var accepted = _registry.Submit(owner, submissions, clientIp, out var attempts);
             foreach (var attempt in attempts) Queue(attempt, disconnectedToken);
             return accepted;
         }
@@ -42,8 +41,7 @@ public sealed class DownloadJobRunner : BackgroundService
     {
         lock (_lifecycle)
         {
-            DownloadJobAttempt? attempt = null;
-            if (!_accepting || !_registry.TryRetry(owner, id, out _, work => attempt = work)) return false;
+            if (!_accepting || !_registry.TryRetry(owner, id, out _, out var attempt)) return false;
             Queue(attempt!, disconnectedToken);
             return true;
         }
@@ -89,7 +87,9 @@ public sealed class DownloadJobRunner : BackgroundService
             _dispatch.Writer.TryComplete();
             active = _attempts.Values.ToArray();
         }
-        foreach (var attempt in active) Cancel(attempt.Owner, attempt.Id);
+        foreach (var attempt in active)
+            if (_registry.ClaimCancellation(attempt.Owner, attempt.Id) is { } claimed)
+                _ = claimed.SignalCancellationAsync();
         await base.StopAsync(cancellationToken);
     }
 
@@ -177,6 +177,13 @@ internal sealed class DownloadJobAttempt(
     public void SignalCancellation()
     {
         try { _source.Cancel(); }
+        catch (AggregateException) { }
+        finally { CancellationFinished!.SetResult(); }
+    }
+
+    public async Task SignalCancellationAsync()
+    {
+        try { await _source.CancelAsync(); }
         catch (AggregateException) { }
         finally { CancellationFinished!.SetResult(); }
     }
