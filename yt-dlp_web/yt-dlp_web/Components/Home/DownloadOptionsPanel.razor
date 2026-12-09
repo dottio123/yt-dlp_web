@@ -95,13 +95,13 @@
                 <div class="row g-3">
                     <div class="col-6">
                         <label class="form-label small text-muted mb-1" for="clipStart">Start</label>
-                        <input id="clipStart" class="form-control form-control-sm tabular-nums" inputmode="numeric"
-                               placeholder="0:00" @bind="Options.ClipStart" @bind:after="HandleOptionsChanged" />
+                        <input id="clipStart" class="form-control form-control-sm tabular-nums"
+                               placeholder="1:30" @bind="Options.ClipStart" @bind:after="HandleOptionsChanged" />
                     </div>
                     <div class="col-6">
                         <label class="form-label small text-muted mb-1" for="clipEnd">End</label>
-                        <input id="clipEnd" class="form-control form-control-sm tabular-nums" inputmode="numeric"
-                               placeholder="End" @bind="Options.ClipEnd" @bind:after="HandleOptionsChanged" />
+                        <input id="clipEnd" class="form-control form-control-sm tabular-nums"
+                               placeholder="2:05" @bind="Options.ClipEnd" @bind:after="HandleOptionsChanged" />
                     </div>
                 </div>
                 <p class="small text-secondary mt-2 mb-0">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30). Leave blank for the start or end.</p>
@@ -114,7 +114,7 @@
             <div class="options-section">
                 <span class="options-section-label">SponsorBlock</span>
                 <div class="row g-3">
-                    <div class="col-md-5">
+                    <div class="col-md-4">
                         <label class="form-label small text-muted mb-1" for="sponsorBlockMode">Segments</label>
                         <select id="sponsorBlockMode" class="form-select form-select-sm" @bind="Options.SponsorBlockMode" @bind:after="HandleOptionsChanged">
                             <option value="off">Off</option>
@@ -122,7 +122,7 @@
                             <option value="mark">Mark as chapters</option>
                         </select>
                     </div>
-                    <div class="col-md-7">
+                    <div class="col-md-8">
                         <span class="form-label small text-muted d-block mb-1">Categories</span>
                         <div class="d-flex flex-wrap gap-2">
                             @foreach (var category in YtDlpArguments.SponsorBlockCategoryOptions)

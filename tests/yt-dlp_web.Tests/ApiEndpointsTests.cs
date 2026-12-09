@@ -152,6 +152,18 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
     }
 
     [Fact]
+    public async Task ApiDownload_ActiveSponsorBlockWithNoCategories_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/api/download", new
+        {
+            url = "https://example.com/v",
+            sponsorBlockMode = "remove",
+            sponsorBlockCategories = Array.Empty<string>()
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task ApiDownload_ValidRequest_ReturnsOk()
     {
         var response = await _client.PostAsJsonAsync("/api/download", new { url = "https://example.com/v" });
