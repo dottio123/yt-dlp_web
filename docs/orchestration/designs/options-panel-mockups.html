@@ -1,0 +1,1802 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ghostex-page" content="v2">
+<title>Download options panel: three layout directions</title>
+<style>
+  /* Page-level layout helpers (no html/body/:root styling; Ghostex paints page chrome) */
+  .opt-section {
+    margin: 0 0 28px;
+    padding: 18px 20px 20px;
+    border-radius: 16px;
+    border: 1px solid var(--gx-line);
+    background: var(--gx-surface);
+    min-width: 0;
+    max-width: 100%;
+  }
+  .opt-section h3 {
+    margin: 0 0 6px;
+    font-size: 18px;
+    line-height: 1.3;
+    color: var(--gx-fg);
+  }
+  .how {
+    margin: 0 0 14px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--gx-muted);
+  }
+  .how b {
+    color: var(--gx-fg);
+    font-weight: 600;
+  }
+  .device-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .device-block {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .device-block > .gx-frame {
+    max-width: 100%;
+  }
+  .device-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--gx-muted);
+    margin: 0 0 6px;
+  }
+  .variant-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .pros-cons {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--gx-line);
+    background: var(--gx-raised);
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--gx-text);
+  }
+  .pros-cons p {
+    margin: 0 0 4px;
+  }
+  .pros-cons p:last-child {
+    margin-bottom: 0;
+  }
+  .pros-cons b {
+    color: var(--gx-fg);
+  }
+  .pros-label {
+    color: var(--gx-good);
+    font-weight: 600;
+  }
+  .cons-label {
+    color: var(--gx-warn);
+    font-weight: 600;
+  }
+  .rec-why {
+    color: var(--gx-pick);
+    font-weight: 600;
+  }
+
+  /* =========================================================================
+     yt-dlp_web Design Tokens (copied from wwwroot/app.css — scoped, opaque)
+     ========================================================================= */
+  .yt-app {
+    color-scheme: dark;
+    --bg-body: #0b0c10;
+    --bg-sidebar: #101116;
+    --bg-card: #15171e;
+    --bg-card-secondary: #1b1e27;
+    --bg-card-hover: #222632;
+    --bg-input: #0e1015;
+    --border-color: rgba(255, 255, 255, 0.08);
+    --border-color-strong: rgba(255, 255, 255, 0.14);
+    --border-color-hover: rgba(255, 255, 255, 0.22);
+    --text-main: #f3f4f6;
+    --text-secondary: #a7adba;
+    --text-muted: #8e96a6;
+    --accent-red: #ff3b5c;
+    --accent-red-solid: #d90429;
+    --accent-red-hover: #b80322;
+    --accent-red-light: rgba(255, 59, 92, 0.14);
+    --accent-red-border: rgba(255, 59, 92, 0.30);
+    --status-success-text: #34d399;
+    --status-success-bg: rgba(16, 185, 129, 0.14);
+    --status-success-border: rgba(52, 211, 153, 0.28);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --radius-xs: 6px;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-full: 9999px;
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    box-sizing: border-box;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    border: 1px solid var(--border-color-strong);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  }
+  .yt-app.yt-light {
+    color-scheme: light;
+    --bg-body: #f6f7f9;
+    --bg-sidebar: #fcfcfd;
+    --bg-card: #ffffff;
+    --bg-card-secondary: #f2f4f7;
+    --bg-card-hover: #eaedf2;
+    --bg-input: #ffffff;
+    --border-color: #e4e7ec;
+    --border-color-strong: #d0d5dd;
+    --border-color-hover: #b8c0cc;
+    --text-main: #101828;
+    --text-secondary: #475467;
+    --text-muted: #5b6678;
+    --accent-red: #c90027;
+    --accent-red-solid: #d90429;
+    --accent-red-hover: #b80322;
+    --accent-red-light: rgba(217, 4, 41, 0.08);
+    --accent-red-border: rgba(217, 4, 41, 0.24);
+    --status-success-text: #047857;
+    --status-success-bg: #ecfdf5;
+    --status-success-border: #a7f3d0;
+    --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04);
+    box-shadow: 0 10px 28px rgba(16, 24, 40, 0.10);
+  }
+  .yt-app *, .yt-app *::before, .yt-app *::after {
+    box-sizing: border-box;
+  }
+  .yt-desktop {
+    width: 720px;
+  }
+  .yt-phone {
+    width: 390px;
+    padding: 12px;
+  }
+
+  /* Main card & form controls */
+  .yt-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: 20px;
+  }
+  .yt-phone .yt-card {
+    padding: 14px;
+  }
+  .yt-label-cap {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+    margin: 0 0 6px;
+  }
+  .yt-url-wrap {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--border-color-strong);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-input);
+    overflow: hidden;
+  }
+  .yt-url-icon {
+    display: flex;
+    align-items: flex-start;
+    padding: 10px 10px 0 11px;
+    color: var(--text-muted);
+    border-right: 1px solid var(--border-color);
+    background-color: var(--bg-input);
+    flex-shrink: 0;
+  }
+  .yt-textarea {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.45;
+    padding: 8px 10px;
+    resize: none;
+    outline: none;
+  }
+  .yt-textarea::placeholder {
+    color: var(--text-muted);
+  }
+  .yt-url-clear {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    padding: 8px 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .yt-action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .yt-btn-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .yt-btn {
+    border-radius: var(--radius-sm);
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 13px;
+    line-height: 1.2;
+    padding: 8px 13px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .yt-btn-primary {
+    background-color: var(--accent-red-solid);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .yt-btn-secondary {
+    background-color: var(--bg-card-secondary);
+    color: var(--text-main);
+    border-color: var(--border-color-strong);
+  }
+  .yt-btn-ghost {
+    background-color: transparent;
+    color: var(--text-secondary);
+    padding: 6px 10px;
+  }
+  .yt-btn-ghost:hover {
+    background-color: var(--bg-card-secondary);
+    color: var(--text-main);
+  }
+  .yt-version {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .yt-keep-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
+  }
+
+  /* Form controls inside options panel */
+  .yt-options-panel {
+    background-color: var(--bg-card-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    margin-top: 12px;
+  }
+  .yt-phone .yt-options-panel {
+    padding: 11px;
+  }
+  .yt-sec-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin: 0 0 8px;
+  }
+  .yt-sub-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin: 0 0 4px;
+  }
+  .yt-hint {
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    margin: 6px 0 0;
+  }
+  .yt-select, .yt-input {
+    background-color: var(--bg-input);
+    border: 1px solid var(--border-color-strong);
+    color: var(--text-main);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    line-height: 1.3;
+    padding: 6px 10px;
+    outline: none;
+  }
+  .yt-select {
+    width: 100%;
+    padding-right: 26px;
+  }
+  .yt-input:disabled, .yt-select:disabled {
+    background-color: var(--bg-card-secondary);
+    color: var(--text-muted);
+    opacity: 0.65;
+  }
+
+  /* Custom checkbox styled identically to app.css */
+  .yt-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-main);
+    user-select: none;
+  }
+  .yt-check input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 17px;
+    height: 17px;
+    flex: 0 0 17px;
+    margin: 0;
+    border-radius: 5px;
+    border: 1px solid var(--border-color-hover);
+    background-color: var(--bg-input);
+    display: grid;
+    place-content: center;
+    cursor: pointer;
+  }
+  .yt-check input[type="checkbox"]:checked {
+    background-color: var(--accent-red-solid);
+    border-color: var(--accent-red-solid);
+  }
+  .yt-check input[type="checkbox"]:checked::after {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border-left: 2px solid #ffffff;
+    border-bottom: 2px solid #ffffff;
+    transform: rotate(-45deg) translate(0.5px, -0.5px);
+  }
+  .yt-check.is-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* Compact inline clip inputs */
+  .yt-clip-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .yt-clip-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .yt-clip-field span {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .yt-clip-input {
+    width: 78px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    padding: 5px 8px;
+  }
+  .yt-clip-dash {
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .yt-clip-disabled-note {
+    display: none;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin: 4px 0 0;
+  }
+  .is-multi-url .yt-clip-disabled-note {
+    display: block;
+  }
+
+  /* Layout helpers inside mockups */
+  .yt-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+  }
+  .yt-phone .yt-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .yt-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .yt-phone .yt-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .yt-sb-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+  }
+  .yt-indent {
+    margin: 8px 0 0 25px;
+    max-width: 210px;
+  }
+  .yt-divider {
+    border: none;
+    border-top: 1px solid var(--border-color);
+    margin: 12px 0;
+  }
+  .yt-inline-pair {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+
+  /* Option A: Tabs */
+  .yt-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    background-color: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    margin-bottom: 12px;
+  }
+  .yt-tab-btn {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .yt-phone .yt-tab-btn {
+    flex: 1 1 calc(50% - 4px);
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  .yt-tab-btn.is-active {
+    background-color: var(--bg-card);
+    color: var(--text-main);
+    border-color: var(--border-color-strong);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+  .yt-tab-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--accent-red);
+    flex-shrink: 0;
+  }
+  .yt-tab-pane {
+    display: none;
+  }
+  .yt-tab-pane.is-active {
+    display: block;
+  }
+
+  /* Option B: Accordion */
+  .yt-acc-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .yt-acc-item {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-card);
+    overflow: hidden;
+  }
+  .yt-acc-hdr {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 9px 12px;
+    background: transparent;
+    border: none;
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    cursor: pointer;
+    text-align: left;
+  }
+  .yt-acc-hdr:hover {
+    background-color: var(--bg-card-hover);
+  }
+  .yt-acc-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .yt-acc-chevron {
+    color: var(--text-muted);
+    transition: transform 150ms ease;
+    flex-shrink: 0;
+  }
+  .yt-acc-item.is-open .yt-acc-chevron {
+    transform: rotate(90deg);
+  }
+  .yt-acc-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-main);
+    min-width: 0;
+  }
+  .yt-acc-summary {
+    font-size: 12px;
+    color: var(--text-muted);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .yt-acc-body {
+    display: none;
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--border-color);
+    background-color: var(--bg-card-secondary);
+  }
+  .yt-acc-item.is-open .yt-acc-body {
+    display: block;
+  }
+
+  /* Option C: Bento 2-col grid + active summary pills + SponsorBlock pill toggles */
+  .yt-summary-pills {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .yt-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    font-size: 11.5px;
+    font-weight: 600;
+    background-color: var(--bg-card-secondary);
+    border: 1px solid var(--border-color-strong);
+    color: var(--text-secondary);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .yt-pill.is-accent {
+    background-color: var(--accent-red-light);
+    border-color: var(--accent-red-border);
+    color: var(--accent-red);
+  }
+  .yt-bento {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .yt-phone .yt-bento {
+    grid-template-columns: 1fr;
+  }
+  .yt-bento-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 11px 12px;
+    min-width: 0;
+  }
+  .yt-bento-span {
+    grid-column: 1 / -1;
+  }
+  .yt-embed-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 10px;
+  }
+  .yt-sb-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-bottom: 9px;
+  }
+  .yt-sb-hdr-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .yt-sb-hdr-left .yt-sec-label {
+    margin: 0;
+  }
+  .yt-sb-select {
+    width: auto;
+    min-width: 150px;
+  }
+  .yt-chip-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .yt-chip-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--border-color-strong);
+    background-color: var(--bg-input);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .yt-chip-toggle.is-checked {
+    background-color: var(--accent-red-light);
+    border-color: var(--accent-red-border);
+    color: var(--text-main);
+    font-weight: 600;
+  }
+  .yt-chip-toggle input {
+    display: none;
+  }
+  .yt-chip-check {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid var(--border-color-hover);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .yt-chip-toggle.is-checked .yt-chip-check {
+    background-color: var(--accent-red-solid);
+    border-color: var(--accent-red-solid);
+    position: relative;
+  }
+  .yt-chip-toggle.is-checked .yt-chip-check::after {
+    content: "";
+    width: 7px;
+    height: 4px;
+    border-left: 1.75px solid #ffffff;
+    border-bottom: 1.75px solid #ffffff;
+    transform: rotate(-45deg) translate(0.5px, -0.5px);
+  }
+  .yt-chip-toggles.is-dimmed {
+    opacity: 0.52;
+  }
+  .yt-inline-sub {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .yt-inline-sub .yt-select {
+    width: auto;
+    min-width: 132px;
+    padding: 4px 24px 4px 8px;
+    font-size: 12px;
+  }
+  .yt-hide-block {
+    display: none;
+  }
+</style>
+</head>
+<body>
+<gx-questions submit="Send choice">
+  <header>
+    <span class="gx-eyebrow">yt-dlp_web · Download options UI</span>
+    <h1>Download options panel: three layout directions</h1>
+    <p class="gx-lede">Compact clip time inputs, better grouping as options grow, and room for the multi-line URL box and keep-running checkbox.</p>
+    <div class="gx-chips">
+      <span class="gx-chip"><b>720px</b> desktop + <b>390px</b> phone</span>
+      <span class="gx-chip"><b>Interactive</b> tabs, accordions &amp; toggles</span>
+      <span class="gx-chip">Real Razor labels &amp; app.css tokens</span>
+    </div>
+  </header>
+
+  <gx-wide>
+    <!-- =====================================================================
+         OPTION A: TABS
+         ===================================================================== -->
+    <section class="opt-section" data-question="layout" data-choice="A">
+      <h3>A. Tabbed categories</h3>
+      <p class="how">Replaces the 7 stacked sections with 4 tabs (<b>Format</b>, <b>Embeds</b>, <b>Clip &amp; SponsorBlock</b>, <b>Access</b>). Desktop opens on Clip &amp; SponsorBlock; Phone opens on Format — click any tab inside either mockup to switch.</p>
+
+      <div class="device-stack">
+        <!-- Option A Desktop -->
+        <div class="device-block">
+          <div class="device-label">Desktop (~720px) · Dark</div>
+          <div class="gx-frame">
+            <div class="yt-app yt-desktop" data-mockup="A-desktop">
+              <div class="yt-card">
+                <label class="yt-label-cap">Video or Media URL</label>
+                <div class="yt-url-wrap">
+                  <span class="yt-url-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  </span>
+                  <textarea class="yt-textarea js-url-box" rows="2" placeholder="Paste one or more URLs (one per line)...">https://www.youtube.com/watch?v=dQw4w9WgXcQ</textarea>
+                  <button type="button" class="yt-url-clear" aria-label="Clear URL">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+
+                <div class="yt-action-bar">
+                  <div class="yt-btn-group">
+                    <button type="button" class="yt-btn yt-btn-primary">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span>Download</span>
+                    </button>
+                    <button type="button" class="yt-btn yt-btn-secondary">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                      <span>Update yt-dlp</span>
+                    </button>
+                    <span class="yt-version">yt-dlp 2026.12.06</span>
+                  </div>
+                  <button type="button" class="yt-btn yt-btn-ghost">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="6 9 12 15 18 9"/></svg>
+                    <span>Hide Options</span>
+                  </button>
+                </div>
+
+                <div class="yt-keep-row">
+                  <label class="yt-check">
+                    <input type="checkbox" />
+                    <span>Keep downloading if I close this tab</span>
+                  </label>
+                </div>
+
+                <div class="yt-options-panel">
+                  <div class="yt-tabs" role="tablist">
+                    <button type="button" class="yt-tab-btn" data-tab="format">Format</button>
+                    <button type="button" class="yt-tab-btn" data-tab="embeds">Embeds</button>
+                    <button type="button" class="yt-tab-btn is-active" data-tab="clip">Clip &amp; SponsorBlock <span class="yt-tab-dot"></span></button>
+                    <button type="button" class="yt-tab-btn" data-tab="access">Access</button>
+                  </div>
+
+                  <div class="yt-tab-pane" data-pane="format">
+                    <div class="yt-grid-2">
+                      <div>
+                        <span class="yt-sec-label">Quality</span>
+                        <div class="yt-inline-pair">
+                          <select class="yt-select" style="width: 170px;">
+                            <option selected>Best</option><option>1080p</option><option>720p</option><option>480p</option><option>Smallest file</option>
+                          </select>
+                          <label class="yt-check"><input type="checkbox" checked /><span>Prefer MP4</span></label>
+                        </div>
+                      </div>
+                      <div>
+                        <span class="yt-sec-label">Audio</span>
+                        <label class="yt-check"><input type="checkbox" class="js-audio-toggle" /><span>Extract Audio Only</span></label>
+                        <div class="yt-indent js-audio-sub yt-hide-block">
+                          <span class="yt-sub-label">Audio Format</span>
+                          <select class="yt-select"><option>MP3</option><option>M4A</option><option>AAC</option></select>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="yt-tab-pane" data-pane="embeds">
+                    <span class="yt-sec-label">Embed in file</span>
+                    <div class="yt-grid-4">
+                      <label class="yt-check"><input type="checkbox" checked /><span>Metadata</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Chapters</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Thumbnail</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Subtitles</span></label>
+                    </div>
+                    <hr class="yt-divider" />
+                    <span class="yt-sec-label">Extra files</span>
+                    <div class="yt-grid-2">
+                      <div>
+                        <label class="yt-check"><input type="checkbox" class="js-subs-toggle" /><span>Download Subtitles</span></label>
+                        <div class="yt-indent js-subs-sub yt-hide-block">
+                          <span class="yt-sub-label">Subtitle Languages</span>
+                          <select class="yt-select"><option>English Only</option><option>All Available</option></select>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="yt-check"><input type="checkbox" /><span>Download Thumbnail Image</span></label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="yt-tab-pane is-active" data-pane="clip">
+                    <span class="yt-sec-label">Clip</span>
+                    <div class="yt-clip-row">
+                      <label class="yt-clip-field"><span>Start</span><input class="yt-input yt-clip-input js-clip-field" value="1:30" placeholder="1:30" /></label>
+                      <span class="yt-clip-dash">&ndash;</span>
+                      <label class="yt-clip-field"><span>End</span><input class="yt-input yt-clip-input js-clip-field" value="2:05" placeholder="2:05" /></label>
+                    </div>
+                    <p class="yt-hint">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30). Leave blank for the start or end.</p>
+                    <p class="yt-clip-disabled-note">Clip is disabled when more than one URL is entered.</p>
+                    <hr class="yt-divider" />
+                    <span class="yt-sec-label">SponsorBlock</span>
+                    <div class="yt-grid-2" style="grid-template-columns: 180px minmax(0,1fr);">
+                      <div>
+                        <span class="yt-sub-label">Segments</span>
+                        <select class="yt-select"><option>Off</option><option selected>Remove</option><option>Mark as chapters</option></select>
+                      </div>
+                      <div>
+                        <span class="yt-sub-label">Categories</span>
+                        <div class="yt-sb-cats">
+                          <label class="yt-check"><input type="checkbox" checked /><span>Sponsor</span></label>
+                          <label class="yt-check"><input type="checkbox" checked /><span>Self-promotion</span></label>
+                          <label class="yt-check"><input type="checkbox" checked /><span>Interaction</span></label>
+                          <label class="yt-check"><input type="checkbox" /><span>Intro</span></label>
+                          <label class="yt-check"><input type="checkbox" /><span>Outro</span></label>
+                          <label class="yt-check"><input type="checkbox" /><span>Preview</span></label>
+                          <label class="yt-check"><input type="checkbox" /><span>Filler</span></label>
+                          <label class="yt-check"><input type="checkbox" checked /><span>Music (non-music)</span></label>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="yt-tab-pane" data-pane="access">
+                    <span class="yt-sec-label">Access</span>
+                    <label class="yt-check"><input type="checkbox" /><span>Use cookies</span></label>
+                    <p class="yt-hint" style="margin-left: 25px;">Use this browser&rsquo;s saved cookies for YouTube downloads.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Option A Phone -->
+        <div class="device-block">
+          <div class="device-label">Phone (390px) · Dark</div>
+          <div class="gx-frame">
+            <div class="yt-app yt-phone" data-mockup="A-phone">
+              <div class="yt-card">
+                <label class="yt-label-cap">Video or Media URL</label>
+                <div class="yt-url-wrap">
+                  <span class="yt-url-icon">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  </span>
+                  <textarea class="yt-textarea js-url-box" rows="2">https://www.youtube.com/watch?v=dQw4w9WgXcQ</textarea>
+                </div>
+
+                <div class="yt-action-bar">
+                  <div class="yt-btn-group">
+                    <button type="button" class="yt-btn yt-btn-primary">Download</button>
+                    <button type="button" class="yt-btn yt-btn-secondary">Update yt-dlp</button>
+                  </div>
+                  <button type="button" class="yt-btn yt-btn-ghost">Hide Options</button>
+                </div>
+
+                <div class="yt-keep-row">
+                  <label class="yt-check"><input type="checkbox" /><span>Keep downloading if I close this tab</span></label>
+                </div>
+
+                <div class="yt-options-panel">
+                  <div class="yt-tabs" role="tablist">
+                    <button type="button" class="yt-tab-btn is-active" data-tab="format">Format</button>
+                    <button type="button" class="yt-tab-btn" data-tab="embeds">Embeds</button>
+                    <button type="button" class="yt-tab-btn" data-tab="clip">Clip &amp; Sponsors <span class="yt-tab-dot"></span></button>
+                    <button type="button" class="yt-tab-btn" data-tab="access">Access</button>
+                  </div>
+
+                  <div class="yt-tab-pane is-active" data-pane="format">
+                    <span class="yt-sec-label">Quality</span>
+                    <select class="yt-select" style="margin-bottom: 8px;">
+                      <option selected>Best</option><option>1080p</option><option>720p</option><option>480p</option><option>Smallest file</option>
+                    </select>
+                    <label class="yt-check"><input type="checkbox" checked /><span>Prefer MP4</span></label>
+                    <hr class="yt-divider" />
+                    <span class="yt-sec-label">Audio</span>
+                    <label class="yt-check"><input type="checkbox" class="js-audio-toggle" /><span>Extract Audio Only</span></label>
+                    <div class="yt-indent js-audio-sub yt-hide-block">
+                      <span class="yt-sub-label">Audio Format</span>
+                      <select class="yt-select"><option>MP3</option><option>M4A</option><option>AAC</option></select>
+                    </div>
+                  </div>
+
+                  <div class="yt-tab-pane" data-pane="embeds">
+                    <span class="yt-sec-label">Embed in file</span>
+                    <div class="yt-grid-4">
+                      <label class="yt-check"><input type="checkbox" checked /><span>Metadata</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Chapters</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Thumbnail</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Subtitles</span></label>
+                    </div>
+                    <hr class="yt-divider" />
+                    <span class="yt-sec-label">Extra files</span>
+                    <label class="yt-check" style="margin-bottom: 8px;"><input type="checkbox" /><span>Download Subtitles</span></label>
+                    <label class="yt-check"><input type="checkbox" /><span>Download Thumbnail Image</span></label>
+                  </div>
+
+                  <div class="yt-tab-pane" data-pane="clip">
+                    <span class="yt-sec-label">Clip</span>
+                    <div class="yt-clip-row">
+                      <label class="yt-clip-field"><span>Start</span><input class="yt-input yt-clip-input js-clip-field" value="1:30" /></label>
+                      <span class="yt-clip-dash">&ndash;</span>
+                      <label class="yt-clip-field"><span>End</span><input class="yt-input yt-clip-input js-clip-field" value="2:05" /></label>
+                    </div>
+                    <p class="yt-hint">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30).</p>
+                    <hr class="yt-divider" />
+                    <span class="yt-sec-label">SponsorBlock</span>
+                    <select class="yt-select" style="margin-bottom: 8px;"><option>Off</option><option selected>Remove</option><option>Mark as chapters</option></select>
+                    <div class="yt-sb-cats">
+                      <label class="yt-check"><input type="checkbox" checked /><span>Sponsor</span></label>
+                      <label class="yt-check"><input type="checkbox" checked /><span>Self-promotion</span></label>
+                      <label class="yt-check"><input type="checkbox" checked /><span>Interaction</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Intro</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Outro</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Preview</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Filler</span></label>
+                      <label class="yt-check"><input type="checkbox" checked /><span>Music (non-music)</span></label>
+                    </div>
+                  </div>
+
+                  <div class="yt-tab-pane" data-pane="access">
+                    <span class="yt-sec-label">Access</span>
+                    <label class="yt-check"><input type="checkbox" /><span>Use cookies</span></label>
+                    <p class="yt-hint" style="margin-left: 25px;">Use this browser&rsquo;s saved cookies for YouTube downloads.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pros-cons">
+        <p><span class="pros-label">Pros:</span> Keeps panel height under ~220px at all times; cleanly isolates Clip &amp; SponsorBlock from Format and Embeds.</p>
+        <p><span class="cons-label">Cons:</span> Hides active options behind inactive tabs (users can accidentally leave a clip or audio-only toggle on from a prior download without seeing it); requires extra clicks when adjusting both Format and Clip.</p>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         OPTION B: COLLAPSIBLE ACCORDION WITH ONE-LINE SUMMARY
+         ===================================================================== -->
+    <section class="opt-section" data-question="layout" data-choice="B">
+      <h3>B. Collapsible grouped sections (accordion)</h3>
+      <p class="how">Groups the 7 sections into 4 accordion rows with a live one-line summary of current choices on every closed row. Click any row header to expand or collapse.</p>
+
+      <div class="device-stack">
+        <!-- Option B Desktop -->
+        <div class="device-block">
+          <div class="device-label">Desktop (~720px) · Dark</div>
+          <div class="gx-frame">
+            <div class="yt-app yt-desktop" data-mockup="B-desktop">
+              <div class="yt-card">
+                <label class="yt-label-cap">Video or Media URL</label>
+                <div class="yt-url-wrap">
+                  <span class="yt-url-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  </span>
+                  <textarea class="yt-textarea js-url-box" rows="2">https://www.youtube.com/watch?v=dQw4w9WgXcQ</textarea>
+                  <button type="button" class="yt-url-clear" aria-label="Clear URL">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+
+                <div class="yt-action-bar">
+                  <div class="yt-btn-group">
+                    <button type="button" class="yt-btn yt-btn-primary">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span>Download</span>
+                    </button>
+                    <button type="button" class="yt-btn yt-btn-secondary">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                      <span>Update yt-dlp</span>
+                    </button>
+                    <span class="yt-version">yt-dlp 2026.12.06</span>
+                  </div>
+                  <button type="button" class="yt-btn yt-btn-ghost">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="6 9 12 15 18 9"/></svg>
+                    <span>Hide Options</span>
+                  </button>
+                </div>
+
+                <div class="yt-keep-row">
+                  <label class="yt-check"><input type="checkbox" /><span>Keep downloading if I close this tab</span></label>
+                </div>
+
+                <div class="yt-options-panel">
+                  <div class="yt-acc-list">
+                    <!-- Group 1: Format & Audio (closed by default to show summary) -->
+                    <div class="yt-acc-item" data-acc="format">
+                      <button type="button" class="yt-acc-hdr">
+                        <span class="yt-acc-title-wrap">
+                          <svg class="yt-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                          <span class="yt-acc-title">Quality &amp; Audio</span>
+                        </span>
+                        <span class="yt-acc-summary">Best &middot; Prefer MP4</span>
+                      </button>
+                      <div class="yt-acc-body">
+                        <div class="yt-grid-2">
+                          <div class="yt-inline-pair">
+                            <select class="yt-select" style="width: 155px;"><option selected>Best</option><option>1080p</option><option>720p</option><option>480p</option><option>Smallest file</option></select>
+                            <label class="yt-check"><input type="checkbox" checked /><span>Prefer MP4</span></label>
+                          </div>
+                          <div>
+                            <label class="yt-check"><input type="checkbox" class="js-audio-toggle" /><span>Extract Audio Only</span></label>
+                            <div class="yt-indent js-audio-sub yt-hide-block">
+                              <span class="yt-sub-label">Audio Format</span>
+                              <select class="yt-select"><option>MP3</option><option>M4A</option><option>AAC</option></select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Group 2: Embed & Extra Files (closed by default to show summary) -->
+                    <div class="yt-acc-item" data-acc="embeds">
+                      <button type="button" class="yt-acc-hdr">
+                        <span class="yt-acc-title-wrap">
+                          <svg class="yt-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                          <span class="yt-acc-title">Embed in file &amp; Extra files</span>
+                        </span>
+                        <span class="yt-acc-summary">Metadata</span>
+                      </button>
+                      <div class="yt-acc-body">
+                        <div class="yt-grid-4" style="margin-bottom: 10px;">
+                          <label class="yt-check"><input type="checkbox" checked /><span>Metadata</span></label>
+                          <label class="yt-check"><input type="checkbox" /><span>Chapters</span></label>
+                          <label class="yt-check"><input type="checkbox" /><span>Thumbnail</span></label>
+                          <label class="yt-check"><input type="checkbox" /><span>Subtitles</span></label>
+                        </div>
+                        <div class="yt-grid-2">
+                          <div>
+                            <label class="yt-check"><input type="checkbox" class="js-subs-toggle" /><span>Download Subtitles</span></label>
+                            <div class="yt-indent js-subs-sub yt-hide-block">
+                              <span class="yt-sub-label">Subtitle Languages</span>
+                              <select class="yt-select"><option>English Only</option><option>All Available</option></select>
+                            </div>
+                          </div>
+                          <div><label class="yt-check"><input type="checkbox" /><span>Download Thumbnail Image</span></label></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Group 3: Clip & SponsorBlock (open by default) -->
+                    <div class="yt-acc-item is-open" data-acc="clip">
+                      <button type="button" class="yt-acc-hdr">
+                        <span class="yt-acc-title-wrap">
+                          <svg class="yt-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                          <span class="yt-acc-title">Clip &amp; SponsorBlock</span>
+                        </span>
+                        <span class="yt-acc-summary">1:30&ndash;2:05 &middot; Remove (4)</span>
+                      </button>
+                      <div class="yt-acc-body">
+                        <span class="yt-sec-label">Clip</span>
+                        <div class="yt-clip-row">
+                          <label class="yt-clip-field"><span>Start</span><input class="yt-input yt-clip-input js-clip-field" value="1:30" /></label>
+                          <span class="yt-clip-dash">&ndash;</span>
+                          <label class="yt-clip-field"><span>End</span><input class="yt-input yt-clip-input js-clip-field" value="2:05" /></label>
+                        </div>
+                        <p class="yt-hint">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30). Leave blank for the start or end.</p>
+                        <p class="yt-clip-disabled-note">Clip is disabled when more than one URL is entered.</p>
+                        <hr class="yt-divider" />
+                        <span class="yt-sec-label">SponsorBlock</span>
+                        <div class="yt-grid-2" style="grid-template-columns: 175px minmax(0,1fr);">
+                          <div>
+                            <span class="yt-sub-label">Segments</span>
+                            <select class="yt-select"><option>Off</option><option selected>Remove</option><option>Mark as chapters</option></select>
+                          </div>
+                          <div>
+                            <span class="yt-sub-label">Categories</span>
+                            <div class="yt-sb-cats">
+                              <label class="yt-check"><input type="checkbox" checked /><span>Sponsor</span></label>
+                              <label class="yt-check"><input type="checkbox" checked /><span>Self-promotion</span></label>
+                              <label class="yt-check"><input type="checkbox" checked /><span>Interaction</span></label>
+                              <label class="yt-check"><input type="checkbox" /><span>Intro</span></label>
+                              <label class="yt-check"><input type="checkbox" /><span>Outro</span></label>
+                              <label class="yt-check"><input type="checkbox" /><span>Preview</span></label>
+                              <label class="yt-check"><input type="checkbox" /><span>Filler</span></label>
+                              <label class="yt-check"><input type="checkbox" checked /><span>Music (non-music)</span></label>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Group 4: Access (closed by default) -->
+                    <div class="yt-acc-item" data-acc="access">
+                      <button type="button" class="yt-acc-hdr">
+                        <span class="yt-acc-title-wrap">
+                          <svg class="yt-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                          <span class="yt-acc-title">Access</span>
+                        </span>
+                        <span class="yt-acc-summary">Cookies off</span>
+                      </button>
+                      <div class="yt-acc-body">
+                        <label class="yt-check"><input type="checkbox" /><span>Use cookies</span></label>
+                        <p class="yt-hint" style="margin-left: 25px;">Use this browser&rsquo;s saved cookies for YouTube downloads.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Option B Phone -->
+        <div class="device-block">
+          <div class="device-label">Phone (390px) · Dark</div>
+          <div class="gx-frame">
+            <div class="yt-app yt-phone" data-mockup="B-phone">
+              <div class="yt-card">
+                <label class="yt-label-cap">Video or Media URL</label>
+                <div class="yt-url-wrap">
+                  <span class="yt-url-icon">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  </span>
+                  <textarea class="yt-textarea js-url-box" rows="2">https://www.youtube.com/watch?v=dQw4w9WgXcQ</textarea>
+                </div>
+
+                <div class="yt-action-bar">
+                  <div class="yt-btn-group">
+                    <button type="button" class="yt-btn yt-btn-primary">Download</button>
+                    <button type="button" class="yt-btn yt-btn-secondary">Update yt-dlp</button>
+                  </div>
+                  <button type="button" class="yt-btn yt-btn-ghost">Hide Options</button>
+                </div>
+
+                <div class="yt-keep-row">
+                  <label class="yt-check"><input type="checkbox" /><span>Keep downloading if I close this tab</span></label>
+                </div>
+
+                <div class="yt-options-panel">
+                  <div class="yt-acc-list">
+                    <div class="yt-acc-item is-open" data-acc="format">
+                      <button type="button" class="yt-acc-hdr">
+                        <span class="yt-acc-title-wrap">
+                          <svg class="yt-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                          <span class="yt-acc-title">Quality &amp; Audio</span>
+                        </span>
+                        <span class="yt-acc-summary">Best &middot; MP4</span>
+                      </button>
+                      <div class="yt-acc-body">
+                        <select class="yt-select" style="margin-bottom: 8px;"><option selected>Best</option><option>1080p</option><option>720p</option><option>480p</option><option>Smallest file</option></select>
+                        <label class="yt-check" style="margin-bottom: 8px;"><input type="checkbox" checked /><span>Prefer MP4</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Extract Audio Only</span></label>
+                      </div>
+                    </div>
+
+                    <div class="yt-acc-item" data-acc="embeds">
+                      <button type="button" class="yt-acc-hdr">
+                        <span class="yt-acc-title-wrap">
+                          <svg class="yt-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                          <span class="yt-acc-title">Embed &amp; Extra files</span>
+                        </span>
+                        <span class="yt-acc-summary">Metadata</span>
+                      </button>
+                      <div class="yt-acc-body">
+                        <div class="yt-grid-4">
+                          <label class="yt-check"><input type="checkbox" checked /><span>Metadata</span></label>
+                          <label class="yt-check"><input type="checkbox" /><span>Chapters</span></label>
+                          <label class="yt-check"><input type="checkbox" /><span>Thumbnail</span></label>
+                          <label class="yt-check"><input type="checkbox" /><span>Subtitles</span></label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="yt-acc-item" data-acc="clip">
+                      <button type="button" class="yt-acc-hdr">
+                        <span class="yt-acc-title-wrap">
+                          <svg class="yt-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                          <span class="yt-acc-title">Clip &amp; SponsorBlock</span>
+                        </span>
+                        <span class="yt-acc-summary">1:30&ndash;2:05 &middot; Remove</span>
+                      </button>
+                      <div class="yt-acc-body">
+                        <div class="yt-clip-row">
+                          <label class="yt-clip-field"><span>Start</span><input class="yt-input yt-clip-input js-clip-field" value="1:30" /></label>
+                          <span class="yt-clip-dash">&ndash;</span>
+                          <label class="yt-clip-field"><span>End</span><input class="yt-input yt-clip-input js-clip-field" value="2:05" /></label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="yt-acc-item" data-acc="access">
+                      <button type="button" class="yt-acc-hdr">
+                        <span class="yt-acc-title-wrap">
+                          <svg class="yt-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                          <span class="yt-acc-title">Access</span>
+                        </span>
+                        <span class="yt-acc-summary">Cookies off</span>
+                      </button>
+                      <div class="yt-acc-body">
+                        <label class="yt-check"><input type="checkbox" /><span>Use cookies</span></label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pros-cons">
+        <p><span class="pros-label">Pros:</span> One-line summaries keep closed sections transparent without extra clicks; all categories remain on one vertical surface.</p>
+        <p><span class="cons-label">Cons:</span> Accordion rows still stack vertically and get tall when 2+ groups are open; nested conditionals (Audio Format, Subtitle Languages) sit inside already-collapsed boxes.</p>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         OPTION C (RECOMMENDED): TWO-COLUMN GRID + SUMMARY PILLS
+         ===================================================================== -->
+    <section class="opt-section" data-question="layout" data-choice="C">
+      <span class="gx-ribbon">Recommended</span>
+      <h3>C. Two-column grid + active summary pills</h3>
+      <p class="how">Pairs a compact 2-column card grid on desktop (single column on phone) with toggleable SponsorBlock chips and live summary pills next to the Options button — everything fits in one view without tab-switching.</p>
+
+      <div class="device-stack">
+        <!-- Option C Desktop Dark -->
+        <div class="device-block">
+          <div class="device-label">Desktop (~720px) · Dark</div>
+          <div class="gx-frame">
+            <div class="yt-app yt-desktop" data-mockup="C-desktop-dark">
+              <div class="yt-card">
+                <label class="yt-label-cap">Video or Media URL</label>
+                <div class="yt-url-wrap">
+                  <span class="yt-url-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  </span>
+                  <textarea class="yt-textarea js-url-box" rows="2" placeholder="Paste one or more URLs (one per line)...">https://www.youtube.com/watch?v=dQw4w9WgXcQ</textarea>
+                  <button type="button" class="yt-url-clear" aria-label="Clear URL">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+
+                <div class="yt-action-bar">
+                  <div class="yt-btn-group">
+                    <button type="button" class="yt-btn yt-btn-primary">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span>Download</span>
+                    </button>
+                    <button type="button" class="yt-btn yt-btn-secondary">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                      <span>Update yt-dlp</span>
+                    </button>
+                    <span class="yt-version">yt-dlp 2026.12.06</span>
+                  </div>
+                  <button type="button" class="yt-btn yt-btn-ghost">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="6 9 12 15 18 9"/></svg>
+                    <span>Hide Options</span>
+                  </button>
+                </div>
+
+                <div class="yt-keep-row">
+                  <label class="yt-check"><input type="checkbox" /><span>Keep downloading if I close this tab</span></label>
+                  <div class="yt-summary-pills">
+                    <span class="yt-pill">Best &middot; MP4</span>
+                    <span class="yt-pill is-accent">Clip 1:30&ndash;2:05</span>
+                    <span class="yt-pill is-accent">Remove (4)</span>
+                  </div>
+                </div>
+
+                <div class="yt-options-panel">
+                  <div class="yt-bento">
+                    <!-- Top-left: Quality & Audio -->
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Quality &amp; Audio</span>
+                      <div class="yt-inline-pair" style="margin-bottom: 9px;">
+                        <select class="yt-select" style="width: 145px;">
+                          <option selected>Best</option><option>1080p</option><option>720p</option><option>480p</option><option>Smallest file</option>
+                        </select>
+                        <label class="yt-check"><input type="checkbox" checked /><span>Prefer MP4</span></label>
+                      </div>
+                      <div class="yt-inline-sub">
+                        <label class="yt-check"><input type="checkbox" class="js-audio-toggle" /><span>Extract Audio Only</span></label>
+                        <select class="yt-select js-audio-sub yt-hide-block"><option>MP3</option><option>M4A</option><option>AAC</option></select>
+                      </div>
+                    </div>
+
+                    <!-- Top-right: Embed & Extra files -->
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Embed in file &amp; Extra files</span>
+                      <div class="yt-embed-grid" style="margin-bottom: 9px;">
+                        <label class="yt-check"><input type="checkbox" checked /><span>Metadata</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Chapters</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Thumbnail</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Subtitles</span></label>
+                      </div>
+                      <div class="yt-inline-sub" style="margin-top: 0;">
+                        <label class="yt-check"><input type="checkbox" class="js-subs-toggle" /><span>Download Subtitles</span></label>
+                        <select class="yt-select js-subs-sub yt-hide-block"><option>English Only</option><option>All Available</option></select>
+                      </div>
+                      <div style="margin-top: 6px;">
+                        <label class="yt-check"><input type="checkbox" /><span>Download Thumbnail Image</span></label>
+                      </div>
+                    </div>
+
+                    <!-- Mid-left: Compact Clip -->
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Clip</span>
+                      <div class="yt-clip-row">
+                        <label class="yt-clip-field"><span>Start</span><input class="yt-input yt-clip-input js-clip-field" value="1:30" placeholder="1:30" /></label>
+                        <span class="yt-clip-dash">&ndash;</span>
+                        <label class="yt-clip-field"><span>End</span><input class="yt-input yt-clip-input js-clip-field" value="2:05" placeholder="2:05" /></label>
+                      </div>
+                      <p class="yt-hint">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30).</p>
+                      <p class="yt-clip-disabled-note">Clip is disabled when more than one URL is entered.</p>
+                    </div>
+
+                    <!-- Mid-right: Access -->
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Access</span>
+                      <label class="yt-check"><input type="checkbox" /><span>Use cookies</span></label>
+                      <p class="yt-hint" style="margin-left: 25px;">Use this browser&rsquo;s saved cookies for YouTube downloads.</p>
+                    </div>
+
+                    <!-- Bottom full-span: SponsorBlock -->
+                    <div class="yt-bento-card yt-bento-span">
+                      <div class="yt-sb-hdr">
+                        <div class="yt-sb-hdr-left">
+                          <span class="yt-sec-label">SponsorBlock</span>
+                          <select class="yt-select yt-sb-select js-sb-mode">
+                            <option value="off">Off</option>
+                            <option value="remove" selected>Remove</option>
+                            <option value="mark">Mark as chapters</option>
+                          </select>
+                        </div>
+                        <span class="yt-version">4 of 8 categories</span>
+                      </div>
+                      <div class="yt-chip-toggles js-sb-chips">
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Sponsor</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Self-promotion</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Interaction</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Intro</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Outro</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Preview</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Filler</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Music (non-music)</span></label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Option C Phone Dark -->
+        <div class="device-block">
+          <div class="device-label">Phone (390px) · Dark</div>
+          <div class="gx-frame">
+            <div class="yt-app yt-phone" data-mockup="C-phone-dark">
+              <div class="yt-card">
+                <label class="yt-label-cap">Video or Media URL</label>
+                <div class="yt-url-wrap">
+                  <span class="yt-url-icon">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  </span>
+                  <textarea class="yt-textarea js-url-box" rows="2">https://www.youtube.com/watch?v=dQw4w9WgXcQ</textarea>
+                </div>
+
+                <div class="yt-action-bar">
+                  <div class="yt-btn-group">
+                    <button type="button" class="yt-btn yt-btn-primary">Download</button>
+                    <button type="button" class="yt-btn yt-btn-secondary">Update yt-dlp</button>
+                  </div>
+                  <button type="button" class="yt-btn yt-btn-ghost">Hide Options</button>
+                </div>
+
+                <div class="yt-keep-row">
+                  <label class="yt-check"><input type="checkbox" /><span>Keep downloading if I close this tab</span></label>
+                  <div class="yt-summary-pills">
+                    <span class="yt-pill">Best &middot; MP4</span>
+                    <span class="yt-pill is-accent">Clip 1:30&ndash;2:05</span>
+                    <span class="yt-pill is-accent">Remove (4)</span>
+                  </div>
+                </div>
+
+                <div class="yt-options-panel">
+                  <div class="yt-bento">
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Quality &amp; Audio</span>
+                      <div class="yt-inline-pair" style="margin-bottom: 8px;">
+                        <select class="yt-select" style="width: 145px;"><option selected>Best</option><option>1080p</option><option>720p</option><option>480p</option><option>Smallest file</option></select>
+                        <label class="yt-check"><input type="checkbox" checked /><span>Prefer MP4</span></label>
+                      </div>
+                      <label class="yt-check"><input type="checkbox" /><span>Extract Audio Only</span></label>
+                    </div>
+
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Embed in file &amp; Extra files</span>
+                      <div class="yt-embed-grid" style="margin-bottom: 8px;">
+                        <label class="yt-check"><input type="checkbox" checked /><span>Metadata</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Chapters</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Thumbnail</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Subtitles</span></label>
+                      </div>
+                      <label class="yt-check" style="margin-bottom: 6px;"><input type="checkbox" /><span>Download Subtitles</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Download Thumbnail Image</span></label>
+                    </div>
+
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Clip</span>
+                      <div class="yt-clip-row">
+                        <label class="yt-clip-field"><span>Start</span><input class="yt-input yt-clip-input js-clip-field" value="1:30" /></label>
+                        <span class="yt-clip-dash">&ndash;</span>
+                        <label class="yt-clip-field"><span>End</span><input class="yt-input yt-clip-input js-clip-field" value="2:05" /></label>
+                      </div>
+                      <p class="yt-hint">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30).</p>
+                    </div>
+
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">SponsorBlock</span>
+                      <select class="yt-select js-sb-mode" style="margin-bottom: 8px;">
+                        <option value="off">Off</option>
+                        <option value="remove" selected>Remove</option>
+                        <option value="mark">Mark as chapters</option>
+                      </select>
+                      <div class="yt-chip-toggles js-sb-chips">
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Sponsor</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Self-promotion</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Interaction</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Intro</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Outro</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Preview</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Filler</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Music (non-music)</span></label>
+                      </div>
+                    </div>
+
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Access</span>
+                      <label class="yt-check"><input type="checkbox" /><span>Use cookies</span></label>
+                      <p class="yt-hint" style="margin-left: 25px;">Use this browser&rsquo;s saved cookies for YouTube downloads.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Option C Desktop Light Variant -->
+        <div class="device-block">
+          <div class="device-label">Desktop (~720px) · Light variant (recommended)</div>
+          <div class="gx-frame">
+            <div class="yt-app yt-light yt-desktop" data-mockup="C-desktop-light">
+              <div class="yt-card">
+                <label class="yt-label-cap">Video or Media URL</label>
+                <div class="yt-url-wrap">
+                  <span class="yt-url-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  </span>
+                  <textarea class="yt-textarea js-url-box" rows="2">https://www.youtube.com/watch?v=dQw4w9WgXcQ</textarea>
+                  <button type="button" class="yt-url-clear" aria-label="Clear URL">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+
+                <div class="yt-action-bar">
+                  <div class="yt-btn-group">
+                    <button type="button" class="yt-btn yt-btn-primary">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span>Download</span>
+                    </button>
+                    <button type="button" class="yt-btn yt-btn-secondary">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                      <span>Update yt-dlp</span>
+                    </button>
+                    <span class="yt-version">yt-dlp 2026.12.06</span>
+                  </div>
+                  <button type="button" class="yt-btn yt-btn-ghost">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="6 9 12 15 18 9"/></svg>
+                    <span>Hide Options</span>
+                  </button>
+                </div>
+
+                <div class="yt-keep-row">
+                  <label class="yt-check"><input type="checkbox" /><span>Keep downloading if I close this tab</span></label>
+                  <div class="yt-summary-pills">
+                    <span class="yt-pill">Best &middot; MP4</span>
+                    <span class="yt-pill is-accent">Clip 1:30&ndash;2:05</span>
+                    <span class="yt-pill is-accent">Remove (4)</span>
+                  </div>
+                </div>
+
+                <div class="yt-options-panel">
+                  <div class="yt-bento">
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Quality &amp; Audio</span>
+                      <div class="yt-inline-pair" style="margin-bottom: 9px;">
+                        <select class="yt-select" style="width: 145px;"><option selected>Best</option><option>1080p</option><option>720p</option><option>480p</option><option>Smallest file</option></select>
+                        <label class="yt-check"><input type="checkbox" checked /><span>Prefer MP4</span></label>
+                      </div>
+                      <div class="yt-inline-sub">
+                        <label class="yt-check"><input type="checkbox" class="js-audio-toggle" /><span>Extract Audio Only</span></label>
+                        <select class="yt-select js-audio-sub yt-hide-block"><option>MP3</option><option>M4A</option><option>AAC</option></select>
+                      </div>
+                    </div>
+
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Embed in file &amp; Extra files</span>
+                      <div class="yt-embed-grid" style="margin-bottom: 9px;">
+                        <label class="yt-check"><input type="checkbox" checked /><span>Metadata</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Chapters</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Thumbnail</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Subtitles</span></label>
+                      </div>
+                      <div class="yt-inline-sub" style="margin-top: 0;">
+                        <label class="yt-check"><input type="checkbox" class="js-subs-toggle" /><span>Download Subtitles</span></label>
+                        <select class="yt-select js-subs-sub yt-hide-block"><option>English Only</option><option>All Available</option></select>
+                      </div>
+                      <div style="margin-top: 6px;">
+                        <label class="yt-check"><input type="checkbox" /><span>Download Thumbnail Image</span></label>
+                      </div>
+                    </div>
+
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Clip</span>
+                      <div class="yt-clip-row">
+                        <label class="yt-clip-field"><span>Start</span><input class="yt-input yt-clip-input js-clip-field" value="1:30" /></label>
+                        <span class="yt-clip-dash">&ndash;</span>
+                        <label class="yt-clip-field"><span>End</span><input class="yt-input yt-clip-input js-clip-field" value="2:05" /></label>
+                      </div>
+                      <p class="yt-hint">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30).</p>
+                    </div>
+
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Access</span>
+                      <label class="yt-check"><input type="checkbox" /><span>Use cookies</span></label>
+                      <p class="yt-hint" style="margin-left: 25px;">Use this browser&rsquo;s saved cookies for YouTube downloads.</p>
+                    </div>
+
+                    <div class="yt-bento-card yt-bento-span">
+                      <div class="yt-sb-hdr">
+                        <div class="yt-sb-hdr-left">
+                          <span class="yt-sec-label">SponsorBlock</span>
+                          <select class="yt-select yt-sb-select js-sb-mode">
+                            <option value="off">Off</option>
+                            <option value="remove" selected>Remove</option>
+                            <option value="mark">Mark as chapters</option>
+                          </select>
+                        </div>
+                        <span class="yt-version">4 of 8 categories</span>
+                      </div>
+                      <div class="yt-chip-toggles js-sb-chips">
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Sponsor</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Self-promotion</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Interaction</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Intro</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Outro</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Preview</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Filler</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Music (non-music)</span></label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Option C Phone Light Variant -->
+        <div class="device-block">
+          <div class="device-label">Phone (390px) · Light variant (recommended)</div>
+          <div class="gx-frame">
+            <div class="yt-app yt-light yt-phone" data-mockup="C-phone-light">
+              <div class="yt-card">
+                <label class="yt-label-cap">Video or Media URL</label>
+                <div class="yt-url-wrap">
+                  <span class="yt-url-icon">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  </span>
+                  <textarea class="yt-textarea js-url-box" rows="2">https://www.youtube.com/watch?v=dQw4w9WgXcQ</textarea>
+                </div>
+
+                <div class="yt-action-bar">
+                  <div class="yt-btn-group">
+                    <button type="button" class="yt-btn yt-btn-primary">Download</button>
+                    <button type="button" class="yt-btn yt-btn-secondary">Update yt-dlp</button>
+                  </div>
+                  <button type="button" class="yt-btn yt-btn-ghost">Hide Options</button>
+                </div>
+
+                <div class="yt-keep-row">
+                  <label class="yt-check"><input type="checkbox" /><span>Keep downloading if I close this tab</span></label>
+                  <div class="yt-summary-pills">
+                    <span class="yt-pill">Best &middot; MP4</span>
+                    <span class="yt-pill is-accent">Clip 1:30&ndash;2:05</span>
+                    <span class="yt-pill is-accent">Remove (4)</span>
+                  </div>
+                </div>
+
+                <div class="yt-options-panel">
+                  <div class="yt-bento">
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Quality &amp; Audio</span>
+                      <div class="yt-inline-pair" style="margin-bottom: 8px;">
+                        <select class="yt-select" style="width: 145px;"><option selected>Best</option><option>1080p</option><option>720p</option><option>480p</option><option>Smallest file</option></select>
+                        <label class="yt-check"><input type="checkbox" checked /><span>Prefer MP4</span></label>
+                      </div>
+                      <label class="yt-check"><input type="checkbox" /><span>Extract Audio Only</span></label>
+                    </div>
+
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Embed in file &amp; Extra files</span>
+                      <div class="yt-embed-grid" style="margin-bottom: 8px;">
+                        <label class="yt-check"><input type="checkbox" checked /><span>Metadata</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Chapters</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Thumbnail</span></label>
+                        <label class="yt-check"><input type="checkbox" /><span>Subtitles</span></label>
+                      </div>
+                      <label class="yt-check" style="margin-bottom: 6px;"><input type="checkbox" /><span>Download Subtitles</span></label>
+                      <label class="yt-check"><input type="checkbox" /><span>Download Thumbnail Image</span></label>
+                    </div>
+
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Clip</span>
+                      <div class="yt-clip-row">
+                        <label class="yt-clip-field"><span>Start</span><input class="yt-input yt-clip-input js-clip-field" value="1:30" /></label>
+                        <span class="yt-clip-dash">&ndash;</span>
+                        <label class="yt-clip-field"><span>End</span><input class="yt-input yt-clip-input js-clip-field" value="2:05" /></label>
+                      </div>
+                      <p class="yt-hint">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30).</p>
+                    </div>
+
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">SponsorBlock</span>
+                      <select class="yt-select js-sb-mode" style="margin-bottom: 8px;">
+                        <option value="off">Off</option>
+                        <option value="remove" selected>Remove</option>
+                        <option value="mark">Mark as chapters</option>
+                      </select>
+                      <div class="yt-chip-toggles js-sb-chips">
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Sponsor</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Self-promotion</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Interaction</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Intro</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Outro</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Preview</span></label>
+                        <label class="yt-chip-toggle"><input type="checkbox" /><span class="yt-chip-check"></span><span>Filler</span></label>
+                        <label class="yt-chip-toggle is-checked"><input type="checkbox" checked /><span class="yt-chip-check"></span><span>Music (non-music)</span></label>
+                      </div>
+                    </div>
+
+                    <div class="yt-bento-card">
+                      <span class="yt-sec-label">Access</span>
+                      <label class="yt-check"><input type="checkbox" /><span>Use cookies</span></label>
+                      <p class="yt-hint" style="margin-left: 25px;">Use this browser&rsquo;s saved cookies for YouTube downloads.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pros-cons">
+        <p><span class="pros-label">Pros:</span> Cuts desktop panel height roughly in half with zero hidden tabs; compact Clip sits naturally beside Access; summary pills expose active overrides even when collapsed.</p>
+        <p><span class="cons-label">Cons:</span> On 390px phone, cards stack vertically so scrolling matches current length (though pill chips still tighten SponsorBlock).</p>
+        <p><span class="rec-why">Why recommended:</span> Solves both desktop bloat and clip input sizing at once, keeps every active option visible before hitting Download, and leaves generous room below the card for the upcoming multi-line URL box and download queue.</p>
+      </div>
+    </section>
+  </gx-wide>
+
+  <gx-question tag="Q24" name="layout" title="Which download options layout should we build?">
+    <p>Picking one applies to the follow-up UI pass after the download queue lands.</p>
+    <gx-choice value="A">A. Tabbed categories<small>Compact height via 4 tabs, but hides settings on inactive tabs.</small></gx-choice>
+    <gx-choice value="B">B. Collapsible sections (accordion)<small>One-line summaries on closed groups, still stacks vertically when expanded.</small></gx-choice>
+    <gx-choice value="C" recommended>C. Two-column grid + active summary pills<small>Everything visible at once in half the desktop height, with summary pills when collapsed.</small></gx-choice>
+  </gx-question>
+</gx-questions>
+
+<script>
+  document.querySelectorAll('.yt-app').forEach(app => {
+    // Tabs (Option A)
+    app.querySelectorAll('.yt-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        app.querySelectorAll('.yt-tab-btn').forEach(b => b.classList.toggle('is-active', b === btn));
+        app.querySelectorAll('.yt-tab-pane').forEach(p => p.classList.toggle('is-active', p.getAttribute('data-pane') === target));
+      });
+    });
+
+    // Accordions (Option B)
+    app.querySelectorAll('.yt-acc-hdr').forEach(hdr => {
+      hdr.addEventListener('click', () => {
+        hdr.closest('.yt-acc-item').classList.toggle('is-open');
+      });
+    });
+
+    // Extract Audio & Subtitles nested reveals
+    app.querySelectorAll('.js-audio-toggle').forEach(chk => {
+      chk.addEventListener('change', () => {
+        const sub = chk.closest('.yt-bento-card, .yt-tab-pane, .yt-acc-body')?.querySelector('.js-audio-sub');
+        if (sub) sub.classList.toggle('yt-hide-block', !chk.checked);
+      });
+    });
+    app.querySelectorAll('.js-subs-toggle').forEach(chk => {
+      chk.addEventListener('change', () => {
+        const sub = chk.closest('.yt-bento-card, .yt-tab-pane, .yt-acc-body')?.querySelector('.js-subs-sub');
+        if (sub) sub.classList.toggle('yt-hide-block', !chk.checked);
+      });
+    });
+
+    // SponsorBlock chip toggles & mode dimming (Option C)
+    app.querySelectorAll('.yt-chip-toggle input').forEach(chk => {
+      chk.addEventListener('change', () => {
+        chk.closest('.yt-chip-toggle').classList.toggle('is-checked', chk.checked);
+      });
+    });
+    app.querySelectorAll('.js-sb-mode').forEach(sel => {
+      sel.addEventListener('change', () => {
+        const chips = sel.closest('.yt-bento-card')?.querySelector('.js-sb-chips');
+        if (chips) chips.classList.toggle('is-dimmed', sel.value === 'off');
+      });
+    });
+
+    // Multi-line URL disables clip inputs dynamically
+    const urlBox = app.querySelector('.js-url-box');
+    if (urlBox) {
+      urlBox.addEventListener('input', () => {
+        const lines = urlBox.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const multi = lines.length > 1;
+        app.classList.toggle('is-multi-url', multi);
+        app.querySelectorAll('.js-clip-field').forEach(inp => { inp.disabled = multi; });
+      });
+    }
+  });
+</script>
+</body>
+</html>
