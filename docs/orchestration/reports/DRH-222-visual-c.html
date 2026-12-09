@@ -13,6 +13,11 @@
     <h1>Options panel layout C: visual check</h1>
     <p class="gx-lede">Layout C as built by OpenCode Go and reviewed by Gemini Hydrogen: no blockers, 327 tests and GitHub checks pass. Try it live at <a href="http://localhost:7023">localhost:7023</a>. <a href="https://github.com/dottio123/yt-dlp_web/pull/32">PR #32</a>.</p>
   </header>
+  <gx-question tag="Q25" title="Options panel layout C with clip and sponsor skipping: merge PR #32?">
+    <p>Merging puts clip ranges, sponsor skipping and the new options layout on master, ready for the next release. Changes go back to OpenCode Go, then another review.</p>
+    <gx-choice value="merge" recommended>Looks good, merge it</gx-choice>
+    <gx-choice value="changes">Change something<small>Say what in the note.</small></gx-choice>
+  </gx-question>
   <h2>Auto-scroll still works</h2>
   <p>Tested with a URL that fails fast: the page scrolls smoothly to the error card with no overshoot, and the card is fully visible at desktop and phone widths.</p>
   <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-222-ui-c/scroll-390.png" alt="Phone width after a failed download, scrolled to the error card"><figcaption>390px, after a failed download</figcaption></figure>
@@ -23,11 +28,6 @@
   <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-222-ui-c/390-dark.png" alt="Options panel layout C at 390px, dark"><figcaption>390px, dark</figcaption></figure>
   <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/DRH-222-ui-c/390-light.png" alt="Options panel layout C at 390px, light"><figcaption>390px, light</figcaption></figure>
   <p>Small difference from the mockup: the category chips stay at full strength when SponsorBlock is Off (the mockup dimmed them). Say in the note if you want them dimmed.</p>
-  <gx-question tag="Q25" title="Options panel layout C with clip and sponsor skipping: merge PR #32?">
-    <p>Merging puts clip ranges, sponsor skipping and the new options layout on master, ready for the next release. Changes go back to OpenCode Go, then another review.</p>
-    <gx-choice value="merge" recommended>Looks good, merge it</gx-choice>
-    <gx-choice value="changes">Change something<small>Say what in the note.</small></gx-choice>
-  </gx-question>
 </gx-questions>
 </body>
 </html>
