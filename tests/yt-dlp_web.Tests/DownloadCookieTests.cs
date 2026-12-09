@@ -151,6 +151,30 @@ public sealed class DownloadCookieTests : IDisposable
     }
 
     [UnixProcessFact]
+    public async Task AcquisitionMarkerFollowsLimiterAndWaitingCancellationHasNone()
+    {
+        var (downloads, cookies, _) = Setup("", "hold", maxConcurrentDownloads: 1);
+        await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var firstProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+        var first = downloads.DownloadAsync(new() { Url = Video }, firstProgress.Enqueue, timeout.Token, "browser");
+        while (!File.Exists(Root("ready"))) await Task.Delay(10, timeout.Token);
+        Assert.Contains(firstProgress, update => update.IsAcquired);
+
+        var waitingProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+        using var waitingCts = new CancellationTokenSource();
+        var waiting = downloads.DownloadAsync(new() { Url = Video }, waitingProgress.Enqueue, waitingCts.Token);
+        await Task.Delay(100, timeout.Token);
+        Assert.DoesNotContain(waitingProgress, update => update.IsAcquired);
+        waitingCts.Cancel();
+        Assert.Equal("Download cancelled", (await waiting.WaitAsync(timeout.Token)).ErrorMessage);
+        Assert.DoesNotContain(waitingProgress, update => update.IsAcquired);
+
+        File.WriteAllText(Root("release"), "");
+        Assert.True((await first.WaitAsync(timeout.Token)).Success);
+    }
+
+    [UnixProcessFact]
     public async Task DeletingCookiesStopsTheRunningProcessBeforeReturning()
     {
         var (downloads, cookies, _) = Setup(ErrorPrefix + BotCheck, "cancel");
@@ -334,7 +358,7 @@ public sealed class DownloadCookieTests : IDisposable
     }
 
     private (DownloadService Downloads, CookieStore Cookies, LoggingService Log) Setup(string error, string mode,
-        Action<Process>? terminate = null)
+        Action<Process>? terminate = null, int maxConcurrentDownloads = 4)
     {
         File.WriteAllText(Root("error"), error);
         File.WriteAllText(Root("mode"), mode);
@@ -381,6 +405,7 @@ public sealed class DownloadCookieTests : IDisposable
             printf '%s\n' 'download-progress:25%|10MiB synthetic-secret|N/A|1MiB/s synthetic-secret|00:05 synthetic-secret'
             case "$(cat "$root/mode")" in
               success) touch "$out" ;;
+              hold) touch "$out.part" "$root/ready"; while [ ! -f "$root/release" ]; do sleep 0.01; done; touch "$out" ;;
               failure) touch "$out.part"; printf "%s\n" "ERROR: [youtube] abcdefghijk: Sign in to confirm you're not a bot. synthetic-secret" >&2; exit 1 ;;
               cancel) echo "$$" > "$root/pid"; touch "$out.part" "$root/ready"; exec sleep 30 ;;
               inherited-pipes) touch "$out"; sleep 10 & echo "$!" > "$root/descendant" ;;
@@ -389,7 +414,7 @@ public sealed class DownloadCookieTests : IDisposable
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
-        var options = Options.Create(new YtDlpOptions { ExecutablePath = executable });
+        var options = Options.Create(new YtDlpOptions { ExecutablePath = executable, MaxConcurrentDownloads = maxConcurrentDownloads });
         var cookieStore = new CookieStore(Root("cookies"), new EphemeralDataProtectionProvider(), options, TimeProvider.System);
         var log = new LoggingService(Root("logs"));
         return (new DownloadService(log, new DownloadStore(Root("downloads")), options, new DownloadLimiter(options), cookieStore)

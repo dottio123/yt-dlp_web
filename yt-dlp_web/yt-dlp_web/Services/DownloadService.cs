@@ -15,6 +15,7 @@ public class DownloadProgressUpdate
     public string? TotalSize { get; set; }
     public string StatusMessage { get; set; } = "Initializing...";
     public bool IsIndeterminate { get; set; } = true;
+    public bool IsAcquired { get; set; }
 }
 
 public class DownloadRequest
@@ -170,7 +171,8 @@ public class DownloadService : IDownloadService
             {
                 Percent = 0,
                 StatusMessage = "Starting download process...",
-                IsIndeterminate = true
+                IsIndeterminate = true,
+                IsAcquired = true
             });
 
             var jobToken = YtDlpArguments.NewJobToken();
