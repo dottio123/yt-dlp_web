@@ -173,16 +173,134 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
     }
 
     [Fact]
+    public async Task ApiDownload_UsesServerDerivedClientIp_AndKeepsResponseShape()
+    {
+        using var factory = new WebFactory();
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/download")
+        {
+            Content = JsonContent.Create(new { url = "https://example.com/v", clientIp = "198.51.100.66" })
+        };
+        request.Headers.Add("X-Forwarded-For", "203.0.113.9");
+
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("203.0.113.9", factory.LastClientIp);
+
+        using var doc = await response.Content.ReadFromJsonAsync<JsonDocument>();
+        var root = doc!.RootElement;
+        Assert.Equal("download/test.mp4", root.GetProperty("url").GetString());
+        Assert.Equal("test.mp4", root.GetProperty("file").GetString());
+        Assert.Equal(JsonValueKind.Array, root.GetProperty("subtitles").ValueKind);
+    }
+
+    [Fact]
+    public async Task ApiDownload_RequestAbortReachesTheDownloadService()
+    {
+        using var factory = new WebFactory { HoldForCancellation = true };
+        using var client = factory.CreateClient();
+        using var cts = new CancellationTokenSource();
+
+        var request = client.PostAsJsonAsync("/api/download", new { url = "https://example.com/v" }, cts.Token);
+        await factory.ServiceStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+        await factory.ServiceAborted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task ApiDownload_DoesNotRegisterQueueRows()
+    {
+        using var factory = new WebFactory();
+        using var client = factory.CreateClient();
+        var registry = factory.Services.GetRequiredService<DownloadJobRegistry>();
+
+        using var response = await client.PostAsJsonAsync("/api/download", new { url = "https://example.com/v" });
+        response.EnsureSuccessStatusCode();
+
+        Assert.Empty(registry.List(DownloadJobOwner.ForBrowser("api-owner")));
+        Assert.Empty(registry.List(DownloadJobOwner.NewTab()));
+    }
+
+    [UnixProcessFact]
+    public async Task ApiAndQueuedJobsShareOnePermit_AndCancellationCleansUp()
+    {
+        using var factory = new RealFactory();
+        using var client = factory.CreateClient();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        var runner = factory.Services.GetRequiredService<DownloadJobRunner>();
+        var limiter = factory.Services.GetRequiredService<DownloadLimiter>();
+        var owner = DownloadJobOwner.ForBrowser("browser-a");
+        const string Base = "https://example.com/video";
+
+        var apiHold = client.PostAsJsonAsync("/api/download", new { url = Base + "?mode=api" }, timeout.Token);
+        await WaitForFile(factory.PathOf("api-ready"), timeout.Token);
+
+        var hold = Assert.Single(runner.Submit(owner,
+            [new(new DownloadRequest { Url = Base + "?mode=hold" })], "192.0.2.7", timeout.Token).Jobs);
+        var waiter = Assert.Single(runner.Submit(owner,
+            [new(new DownloadRequest { Url = Base + "?mode=cancel" })], "192.0.2.7", timeout.Token).Jobs);
+        await Task.Delay(300, timeout.Token);
+        Assert.Equal(DownloadJobState.Queued, Assert.Single(runner.List(owner), job => job.Id == hold.Id).State);
+        Assert.Equal(DownloadJobState.Queued, Assert.Single(runner.List(owner), job => job.Id == waiter.Id).State);
+        Assert.False(File.Exists(factory.PathOf("ui-pids")), "a waiter must not launch a process");
+
+        Assert.True(runner.Cancel(owner, waiter.Id));
+        Assert.Equal(DownloadJobState.Cancelled, await WaitTerminal(runner, owner, waiter.Id));
+        Assert.False(File.Exists(factory.PathOf("ui-pids")), "cancelling a waiter must not launch a process");
+
+        File.WriteAllText(factory.PathOf("api-release"), string.Empty);
+        using var apiResponse = await apiHold.WaitAsync(TimeSpan.FromSeconds(15), timeout.Token);
+        apiResponse.EnsureSuccessStatusCode();
+        await WaitForFile(factory.PathOf("ui-ready"), timeout.Token);
+        var partial = Assert.Single(Directory.GetFiles(factory.Downloads, "*.part"));
+
+        Assert.True(runner.Cancel(owner, hold.Id));
+        Assert.Equal(DownloadJobState.Cancelled, await WaitTerminal(runner, owner, hold.Id));
+        Assert.False(File.Exists(partial), "cancelling a running job must delete its partial file");
+
+        var successor = Assert.Single(runner.Submit(owner,
+            [new(new DownloadRequest { Url = Base + "?mode=fast" })], null, timeout.Token).Jobs);
+        Assert.Equal(DownloadJobState.Done, await WaitTerminal(runner, owner, successor.Id));
+        Assert.False(limiter.IsSaturated);
+    }
+
+    [Fact]
     public async Task ApiUpdate_ReturnsOk()
     {
         var response = await _client.PostAsync("/api/update", null);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    private static async Task<DownloadJobState> WaitTerminal(DownloadJobRunner runner, DownloadJobOwner owner, string id)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (DateTime.UtcNow < deadline)
+        {
+            var job = runner.List(owner).FirstOrDefault(item => item.Id == id);
+            if (job is null) throw new InvalidOperationException($"Job {id} disappeared.");
+            if (job.State is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled)
+                return job.State;
+            await Task.Delay(25);
+        }
+        throw new TimeoutException($"Job {id} did not reach a terminal state.");
+    }
+
+    private static async Task WaitForFile(string path, CancellationToken cancellationToken)
+    {
+        while (!File.Exists(path))
+            await Task.Delay(20, cancellationToken);
+    }
+
     public class WebFactory : WebApplicationFactory<Program>, IDisposable
     {
         public string ContentRoot { get; }
         public string DownloadsDir { get; }
+        public bool HoldForCancellation { get; init; }
+        public TaskCompletionSource ServiceStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ServiceAborted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public string? LastClientIp { get; set; }
         private readonly string _fakeYtDlpPath;
 
         public WebFactory()
@@ -212,7 +330,7 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
             {
                 foreach (var d in services.Where(s => s.ServiceType == typeof(IDownloadService)).ToArray())
                     services.Remove(d);
-                services.AddScoped<IDownloadService, StubDownloadService>();
+                services.AddScoped<IDownloadService>(_ => new StubDownloadService(this));
 
                 services.Configure<YtDlpOptions>(options =>
                 {
@@ -230,15 +348,96 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
 
         private sealed class StubDownloadService : IDownloadService
         {
-            public Task<DownloadResult> DownloadAsync(DownloadRequest request, Action<DownloadProgressUpdate>? onProgress = null, CancellationToken cancellationToken = default, string? browserId = null)
+            private readonly WebFactory _owner;
+
+            public StubDownloadService(WebFactory owner) => _owner = owner;
+
+            public async Task<DownloadResult> DownloadAsync(DownloadRequest request, Action<DownloadProgressUpdate>? onProgress = null, CancellationToken cancellationToken = default, string? browserId = null)
             {
-                return Task.FromResult(new DownloadResult
+                _owner.LastClientIp = request.ClientIp;
+                _owner.ServiceStarted.TrySetResult();
+                if (_owner.HoldForCancellation)
+                {
+                    try
+                    {
+                        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        _owner.ServiceAborted.TrySetResult();
+                        throw;
+                    }
+                }
+
+                return new DownloadResult
                 {
                     Success = true,
                     Url = "download/test.mp4",
                     File = "test.mp4"
-                });
+                };
             }
+        }
+    }
+
+    public sealed class RealFactory : WebApplicationFactory<Program>
+    {
+        private const string Script = """
+            #!/bin/sh
+            set -eu
+            root="$(dirname "$0")"
+            template=""
+            url=""
+            while [ "$#" -gt 0 ]; do
+              case "$1" in
+                -o) template="$2"; shift ;;
+                --) shift; url="$1"; break ;;
+              esac
+              shift
+            done
+            out="$(printf '%s' "$template" | sed 's/%(title).150B/fixture/; s/%(ext)s/mp4/')"
+            case "$url" in
+              *mode=api*) touch "$root/api-ready"; while [ ! -f "$root/api-release" ]; do sleep 0.01; done; touch "$out" ;;
+              *mode=hold*) printf '%s\n' "$$" >> "$root/ui-pids"; touch "$out.part" "$root/ui-ready"; while [ ! -f "$root/ui-release" ]; do sleep 0.01; done; touch "$out" ;;
+              *mode=cancel*) printf '%s\n' "$$" >> "$root/ui-pids"; touch "$out.part"; exec sleep 30 ;;
+              *) touch "$out" ;;
+            esac
+            """;
+
+        public string ContentRoot { get; }
+        public string FakePath { get; }
+
+        public RealFactory()
+        {
+            ContentRoot = Path.Combine(Path.GetTempPath(), "yt-dlp_api_real_" + Guid.NewGuid().ToString("N"));
+            foreach (var directory in new[] { "config/downloads", "config/logs", "config/keys", "config/cookies" })
+                Directory.CreateDirectory(Path.Combine(ContentRoot, directory));
+
+            FakePath = Path.Combine(ContentRoot, "fake-yt-dlp");
+            File.WriteAllText(FakePath, Script.ReplaceLineEndings("\n") + "\n");
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(FakePath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        public string PathOf(string name) => Path.Combine(ContentRoot, name);
+        public string Downloads => Path.Combine(ContentRoot, "config", "downloads");
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseContentRoot(ContentRoot);
+            builder.ConfigureTestServices(services => services.Configure<YtDlpOptions>(options =>
+            {
+                options.ExecutablePath = FakePath;
+                options.MaxConcurrentDownloads = 1;
+            }));
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (!Directory.Exists(ContentRoot)) return;
+            try { Directory.Delete(ContentRoot, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
     }
 }

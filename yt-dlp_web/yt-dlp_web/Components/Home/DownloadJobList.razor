@@ -61,7 +61,14 @@
                             {
                                 @if (job.Progress is { } progress)
                                 {
-                                    <span class="tabular-nums">@progress.Percent.ToString("F1", CultureInfo.InvariantCulture)%</span>
+                                    @if (progress.Percent > 0)
+                                    {
+                                        <span class="tabular-nums">@progress.Percent.ToString("F1", CultureInfo.InvariantCulture)%</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Starting...</span>
+                                    }
                                     @if (!string.IsNullOrEmpty(progress.Speed)) { <span class="tabular-nums">@progress.Speed</span> }
                                     @if (!string.IsNullOrEmpty(progress.Eta)) { <span class="tabular-nums">ETA @progress.Eta</span> }
                                 }

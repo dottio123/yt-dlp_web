@@ -297,7 +297,7 @@
 @code {
     private static readonly string[] AudioFormats = ["mp3", "m4a", "aac"];
     private static readonly string[] SubtitleLanguages = ["en", "all"];
-    private const int MaxUrls = 25;
+    private const int MaxUrls = DownloadUrlList.MaxUrls;
 
     // Share target / bookmarklet query params (set by "Share -> YT-DLP Web" or ?url=).
     [SupplyParameterFromQuery(Name = "url")]
@@ -356,40 +356,13 @@
         ? DownloadJobOwner.ForBrowser(id)
         : DownloadJobOwner.NewTab();
 
-    private IReadOnlyList<string> NormalizedUrls => videoUrl
-        .Split('\n')
-        .Select(line => line.Trim())
-        .Where(line => line.Length > 0)
-        .ToArray();
+    private IReadOnlyList<string> NormalizedUrls => DownloadUrlList.Parse(videoUrl);
 
     private bool IsMultiUrl => NormalizedUrls.Count > 1;
 
-    private string UrlCountLabel
-    {
-        get
-        {
-            var count = NormalizedUrls.Count;
-            return count == 1 ? "1 of 25 links" : $"{count} of 25 links";
-        }
-    }
+    private string UrlCountLabel => $"{NormalizedUrls.Count} of {DownloadUrlList.MaxUrls} links";
 
-    private string? UrlError
-    {
-        get
-        {
-            var urls = NormalizedUrls;
-            if (urls.Count == 0) return null;
-            if (urls.Count > MaxUrls)
-                return $"Add at most {MaxUrls} links per batch ({urls.Count} entered).";
-            for (var i = 0; i < urls.Count; i++)
-                if (!IsHttpUrl(urls[i]))
-                    return $"Line {i + 1} isn't a valid http(s) link.";
-            return null;
-        }
-    }
-
-    private static bool IsHttpUrl(string value) =>
-        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
+    private string? UrlError => DownloadUrlList.Error(videoUrl);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -796,7 +769,7 @@
         var urls = NormalizedUrls;
         if (urls.Count != 1) return;
         var url = urls[0];
-        if (!IsHttpUrl(url)) return;
+        if (!DownloadUrlList.IsHttpUrl(url)) return;
         previewLoading = true;
         previewCts = new CancellationTokenSource();
         _ = LoadPreviewAsync(url, version, previewCts);
