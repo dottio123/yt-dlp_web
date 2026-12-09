@@ -22,3 +22,8 @@
 - Merged the two non-HTTPS notes into `Jobs stay in this tab only. Use HTTPS to keep jobs across reloads.`
 - Batch failures now name the item (`DownloadFailureText`: file title or URL); single-URL failures keep the plain message.
 - URL box auto-grows 2→8 rows then scrolls (`textarea.js` + `max-height`) for typing and programmatic changes; Docker fallback 375 passed, image build and `/` smoke OK; visual growth not browser-tested here.
+
+## Round 4
+- 1: `CookieUpload` fires the start/stop callbacks for the "Try again" path with existing cookies; Home binds the failed id at start, retries it atomically with saved cookies, and clears the prompt only if it still matches that id.
+- 2: the API progress poller is now an awaited, timeout-linked cancellable loop with no detached task.
+- Checks: Docker fallback 377 passed; new `CookieUploadTests` covers the Try-again callback sequence and the no-existing-cookies no-op.

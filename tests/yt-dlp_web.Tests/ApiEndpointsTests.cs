@@ -250,18 +250,19 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
         var waiter = Assert.Single(runner.Submit(owner,
             [new(new DownloadRequest { Url = Base + "?mode=cancel" })], "192.0.2.7", timeout.Token).Jobs);
 
-        var bothWaiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = Task.Run(async () =>
+        using var pollCts = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        pollCts.CancelAfter(TimeSpan.FromSeconds(15));
+        await Task.Run(async () =>
         {
-            while (!bothWaiting.Task.IsCompleted)
+            while (true)
             {
+                pollCts.Token.ThrowIfCancellationRequested();
                 var waiting = runner.List(owner)
                     .Count(job => job.Progress?.StatusMessage == "Waiting for another download to finish...");
-                if (waiting >= 2) bothWaiting.TrySetResult();
-                else await Task.Delay(10);
+                if (waiting >= 2) return;
+                await Task.Delay(10, pollCts.Token);
             }
-        });
-        await bothWaiting.Task.WaitAsync(TimeSpan.FromSeconds(10), timeout.Token);
+        }, pollCts.Token);
         Assert.Equal(DownloadJobState.Queued, Assert.Single(runner.List(owner), job => job.Id == hold.Id).State);
         Assert.Equal(DownloadJobState.Queued, Assert.Single(runner.List(owner), job => job.Id == waiter.Id).State);
         Assert.False(File.Exists(factory.PathOf("ui-pids")), "a waiter must not launch a process");

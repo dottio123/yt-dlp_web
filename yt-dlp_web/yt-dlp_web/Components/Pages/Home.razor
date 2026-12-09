@@ -877,11 +877,13 @@
         RefreshCookieStatus();
         cookieUploadSummary = summary;
         // The ID was bound when the upload started; never resolve it from the live prompt or the
-        // current row list, which another tab may have changed.
+        // current row list, which another tab may have changed. Both the file upload and the
+        // "Try again" path with existing cookies bind it.
         var id = signInRetryJobId;
         signInRetryJobId = null;
-        cookieRetryJobId = null;
-        if (summary is null || id is null || !useCookies || !HasSecureBrowserId)
+        if (cookieRetryJobId == id)
+            cookieRetryJobId = null;
+        if (id is null || !useCookies || !HasSecureBrowserId)
             return Task.CompletedTask;
 
         // Atomically claims the failed row and replaces it with saved cookies enabled; the
