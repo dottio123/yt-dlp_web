@@ -1,4 +1,4 @@
-Lead: yt-dlp_web Project Lead #4 · S3w:P1gws:G4ehp (Gemini 4 Neon)
+Lead: yt-dlp_web Project Lead #5 · S3w:P1gws:G2z73 (Claude Opus 5.5)
 
 # STATE — yt-dlp_web
 
@@ -19,6 +19,7 @@ Updated: 2026-12-06 (Lead #4: v1.4.1 released — PRs #26-#31 merged, GHCR 1.4.1
   rebuild test server, ask user to check in browser.
 
 ## Next up
+- 2026-12-09 Lead #5: designing DRH-222 (clip + SponsorBlock, W1) and DRH-219 (queue, W2); design round 1 asked Q1-Q15. Plan: implement on OpenCode Go (DeepSeek V4.1 Flash high, worktree), higher-tier review before merge (user rule, memory note 1).
 - Nothing queued. Pick from the Linear backlog with the user (remaining: DRH-219, 220, 222, 225, 226).
 - W20 PARKED by user 2026-12-06 ("Nevermind the name change for now"); Q35/Q36 withdrawn, page retired. Resume from here if asked: Live page designs/name-logo.html. Brief: designs/name-logo-brief.md (7 Goldfish lenses done).
   After answers: clash + trademark checks (GitHub, GHCR, Docker Hub) -> one final-pick question (EGM handoff gate) -> implementation thread (logo master/16px/maskable + render script, Brand class + BrandMark, strings, drop WEB badge, delete wwwroot/index.html, OG tags, README, pin tests for frozen identifiers).
