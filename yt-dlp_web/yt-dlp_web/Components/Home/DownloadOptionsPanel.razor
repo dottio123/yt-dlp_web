@@ -142,7 +142,7 @@
                         </div>
                         <span class="options-hint options-sb-count">@Options.SponsorBlockCategories.Count of @YtDlpArguments.SponsorBlockCategoryOptions.Count categories</span>
                     </div>
-                    <div class="options-chip-toggles">
+                    <div class="options-chip-toggles @(Options.SponsorBlockMode == "off" ? "is-dimmed" : "")">
                         @foreach (var category in YtDlpArguments.SponsorBlockCategoryOptions)
                         {
                             var id = $"sponsor-{category}";

@@ -760,6 +760,10 @@ a:focus {
     gap: 6px;
 }
 
+.options-chip-toggles.is-dimmed {
+    opacity: 0.52;
+}
+
 .options-chip {
     position: relative;
     display: inline-flex;
