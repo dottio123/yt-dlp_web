@@ -4,181 +4,161 @@
      inert="@(!Options.ShowOptions)" aria-hidden="@(Options.ShowOptions ? "false" : "true")">
     <div class="collapsible-reveal-inner">
         <div class="options-panel">
-            <div class="options-section">
-                <label class="options-section-label" for="quality">Quality</label>
-                <div class="row g-3 align-items-center">
-                    <div class="col-md-6">
-                        <select class="form-select form-select-sm" id="quality" @bind="Options.Quality" @bind:after="HandleQualityChanged" disabled="@Options.ExtractAudio">
+            <div class="options-bento">
+                <div class="options-bento-card">
+                    <span class="options-section-label">Quality &amp; Audio</span>
+                    <div class="options-inline-pair">
+                        <select class="form-select form-select-sm options-quality-select" id="quality" @bind="Options.Quality" @bind:after="HandleQualityChanged" disabled="@Options.ExtractAudio">
                             <option value="best">@(MaxHeight is { } max ? $"Best ({max}p)" : "Best")</option>
                             <option value="1080" disabled="@(!PreviewQuality.IsEnabled("1080", MaxHeight))">1080p</option>
                             <option value="720" disabled="@(!PreviewQuality.IsEnabled("720", MaxHeight))">720p</option>
                             <option value="480" disabled="@(!PreviewQuality.IsEnabled("480", MaxHeight))">480p</option>
                             <option value="smallest">Smallest file</option>
                         </select>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="form-check">
+                        <div class="form-check mb-0">
                             <input class="form-check-input" type="checkbox" id="preferMp4" @bind="Options.PreferMp4" @bind:after="HandleOptionsChanged" disabled="@Options.ExtractAudio" />
                             <label class="form-check-label" for="preferMp4">Prefer MP4</label>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <div class="options-section">
-                <span class="options-section-label">Audio</span>
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="extractAudio" @bind="Options.ExtractAudio" @bind:after="HandleOptionsChanged" />
-                            <label class="form-check-label" for="extractAudio">Extract Audio Only</label>
-                        </div>
-                        <div class="collapsible-reveal @(Options.ExtractAudio ? "is-open" : "")"
-                             inert="@(!Options.ExtractAudio)" aria-hidden="@(Options.ExtractAudio ? "false" : "true")">
-                            <div class="collapsible-reveal-inner">
-                                <div class="mt-2 ms-4">
-                                    <label class="form-label small text-muted mb-1" for="audioFormatSelect">Audio Format</label>
-                                    <select id="audioFormatSelect" class="form-select form-select-sm" @bind="Options.AudioFormat" @bind:after="HandleOptionsChanged">
-                                        <option value="mp3">MP3</option>
-                                        <option value="m4a">M4A</option>
-                                        <option value="aac">AAC</option>
-                                    </select>
-                                </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="extractAudio" @bind="Options.ExtractAudio" @bind:after="HandleOptionsChanged" />
+                        <label class="form-check-label" for="extractAudio">Extract Audio Only</label>
+                    </div>
+                    <div class="collapsible-reveal @(Options.ExtractAudio ? "is-open" : "")"
+                         inert="@(!Options.ExtractAudio)" aria-hidden="@(Options.ExtractAudio ? "false" : "true")">
+                        <div class="collapsible-reveal-inner">
+                            <div class="mt-2 ms-4">
+                                <label class="form-label small text-muted mb-1" for="audioFormatSelect">Audio Format</label>
+                                <select id="audioFormatSelect" class="form-select form-select-sm" @bind="Options.AudioFormat" @bind:after="HandleOptionsChanged">
+                                    <option value="mp3">MP3</option>
+                                    <option value="m4a">M4A</option>
+                                    <option value="aac">AAC</option>
+                                </select>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <div class="options-section">
-                <span class="options-section-label">Embed in file</span>
-                <div class="row g-2">
-                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedMetadata" @bind="Options.EmbedMetadata" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedMetadata">Metadata</label></div></div>
-                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedChapters" @bind="Options.EmbedChapters" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedChapters">Chapters</label></div></div>
-                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedThumbnail" @bind="Options.EmbedThumbnail" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedThumbnail">Thumbnail</label></div></div>
-                    <div class="col-6 col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="embedSubs" @bind="Options.EmbedSubs" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedSubs">Subtitles</label></div></div>
-                </div>
-            </div>
-
-            <div class="options-section">
-                <span class="options-section-label">Extra files</span>
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="Options.DownloadSubs" @bind:after="HandleOptionsChanged" />
-                            <label class="form-check-label" for="downloadSubs">Download Subtitles</label>
-                        </div>
-                        <div class="collapsible-reveal @(Options.DownloadSubs ? "is-open" : "")"
-                             inert="@(!Options.DownloadSubs)" aria-hidden="@(Options.DownloadSubs ? "false" : "true")">
-                            <div class="collapsible-reveal-inner">
-                                <div class="mt-2 ms-4">
-                                    <label class="form-label small text-muted mb-1" for="subLangsSelect">Subtitle Languages</label>
-                                    <select id="subLangsSelect" class="form-select form-select-sm" @bind="Options.SubLangs" @bind:after="HandleOptionsChanged">
-                                        <option value="en">English Only</option>
-                                        <option value="all">All Available</option>
-                                    </select>
-                                </div>
+                <div class="options-bento-card">
+                    <span class="options-section-label">Embed in file &amp; Extra files</span>
+                    <div class="options-embed-grid">
+                        <div class="form-check"><input class="form-check-input" type="checkbox" id="embedMetadata" @bind="Options.EmbedMetadata" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedMetadata">Metadata</label></div>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" id="embedChapters" @bind="Options.EmbedChapters" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedChapters">Chapters</label></div>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" id="embedThumbnail" @bind="Options.EmbedThumbnail" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedThumbnail">Thumbnail</label></div>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" id="embedSubs" @bind="Options.EmbedSubs" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedSubs">Subtitles</label></div>
+                    </div>
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="Options.DownloadSubs" @bind:after="HandleOptionsChanged" />
+                        <label class="form-check-label" for="downloadSubs">Download Subtitles</label>
+                    </div>
+                    <div class="collapsible-reveal @(Options.DownloadSubs ? "is-open" : "")"
+                         inert="@(!Options.DownloadSubs)" aria-hidden="@(Options.DownloadSubs ? "false" : "true")">
+                        <div class="collapsible-reveal-inner">
+                            <div class="mt-2 ms-4">
+                                <label class="form-label small text-muted mb-1" for="subLangsSelect">Subtitle Languages</label>
+                                <select id="subLangsSelect" class="form-select form-select-sm" @bind="Options.SubLangs" @bind:after="HandleOptionsChanged">
+                                    <option value="en">English Only</option>
+                                    <option value="all">All Available</option>
+                                </select>
                             </div>
                         </div>
                     </div>
-                    <div class="col-md-6">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="includeThumbnail" @bind="Options.IncludeThumbnail" @bind:after="HandleOptionsChanged" />
-                            <label class="form-check-label" for="includeThumbnail">Download Thumbnail Image</label>
-                        </div>
+                    <div class="form-check mt-1">
+                        <input class="form-check-input" type="checkbox" id="includeThumbnail" @bind="Options.IncludeThumbnail" @bind:after="HandleOptionsChanged" />
+                        <label class="form-check-label" for="includeThumbnail">Download Thumbnail Image</label>
                     </div>
                 </div>
-            </div>
 
-            <div class="options-section">
-                <span class="options-section-label">Clip</span>
-                <div class="row g-3">
-                    <div class="col-6">
-                        <label class="form-label small text-muted mb-1" for="clipStart">Start</label>
-                        <input id="clipStart" class="form-control form-control-sm tabular-nums"
-                               placeholder="1:30" @bind="Options.ClipStart" @bind:after="HandleOptionsChanged" />
+                <div class="options-bento-card">
+                    <span class="options-section-label">Clip</span>
+                    <div class="options-clip-row">
+                        <label class="options-clip-field" for="clipStart">
+                            <span>Start</span>
+                            <input id="clipStart" class="form-control form-control-sm options-clip-input"
+                                   placeholder="0:00" @bind="Options.ClipStart" @bind:after="HandleOptionsChanged" />
+                        </label>
+                        <span class="options-clip-dash" aria-hidden="true">&ndash;</span>
+                        <label class="options-clip-field" for="clipEnd">
+                            <span>End</span>
+                            <input id="clipEnd" class="form-control form-control-sm options-clip-input"
+                                   placeholder="End" @bind="Options.ClipEnd" @bind:after="HandleOptionsChanged" />
+                        </label>
                     </div>
-                    <div class="col-6">
-                        <label class="form-label small text-muted mb-1" for="clipEnd">End</label>
-                        <input id="clipEnd" class="form-control form-control-sm tabular-nums"
-                               placeholder="2:05" @bind="Options.ClipEnd" @bind:after="HandleOptionsChanged" />
-                    </div>
-                </div>
-                <p class="small text-secondary mt-2 mb-0">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30). Leave blank for the start or end.</p>
-                @if (!string.IsNullOrEmpty(ClipError))
-                {
-                    <p class="small text-danger mt-1 mb-0" role="alert">@ClipError</p>
-                }
-            </div>
-
-            <div class="options-section">
-                <span class="options-section-label">SponsorBlock</span>
-                <div class="row g-3">
-                    <div class="col-md-4">
-                        <label class="form-label small text-muted mb-1" for="sponsorBlockMode">Segments</label>
-                        <select id="sponsorBlockMode" class="form-select form-select-sm" @bind="Options.SponsorBlockMode" @bind:after="HandleOptionsChanged">
-                            <option value="off">Off</option>
-                            <option value="remove">Remove</option>
-                            <option value="mark">Mark as chapters</option>
-                        </select>
-                    </div>
-                    <div class="col-md-8">
-                        <span class="form-label small text-muted d-block mb-1">Categories</span>
-                        <div class="d-flex flex-wrap gap-2">
-                            @foreach (var category in YtDlpArguments.SponsorBlockCategoryOptions)
-                            {
-                                var id = $"sponsor-{category}";
-                                <div class="form-check form-check-inline m-0">
-                                    <input class="form-check-input" type="checkbox" id="@id"
-                                           checked="@Options.SponsorBlockCategories.Contains(category)"
-                                           @onchange="e => ToggleSponsorCategory(category, e)" />
-                                    <label class="form-check-label" for="@id">@SponsorCategoryLabel(category)</label>
-                                </div>
-                            }
-                        </div>
-                        @if (!string.IsNullOrEmpty(SponsorBlockError))
-                        {
-                            <p class="small text-danger mt-1 mb-0" role="alert">@SponsorBlockError</p>
-                        }
-                    </div>
-                </div>
-            </div>
-
-            <div class="options-section">
-                <span class="options-section-label">Access</span>
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" id="useCookies"
-                           checked="@UseCookies"
-                           @onchange="HandleUseCookiesChanged"
-                           aria-describedby="use-cookies-description"
-                           disabled="@(BrowserId is null || IsBusy || IsUpdating || UploadingCookies)" />
-                    <label class="form-check-label" for="useCookies">Use cookies</label>
-                </div>
-                <div class="ms-4">
-                    <p id="use-cookies-description" class="small text-secondary mt-1 mb-2">
-                        @(BrowserId is null ? "Cookie upload needs HTTPS." : "Use this browser’s saved cookies for YouTube downloads.")
-                    </p>
-                    @if (UseCookies && BrowserId is not null)
+                    <p class="options-hint">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30).</p>
+                    @if (!string.IsNullOrEmpty(ClipError))
                     {
-                        @if (CookieStatus is not null)
-                        {
-                            <p class="small text-secondary mb-2 tabular-nums">Saved cookies: @(CookieStatus.Count). Uploaded @(CookieStatus.UploadedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture)).</p>
-                        }
-                        @if (HasCookieRetry)
-                        {
-                            <p class="small fw-medium mb-2" role="status">@(SavedCookiesRejected ? "Your saved cookies didn't work (expired or signed out). Upload fresh ones." : "YouTube needs you to be signed in for this video")</p>
-                        }
-                        @if (CookieStatus is null || HasCookieRetry)
-                        {
-                            <a class="small d-inline-block mb-2" href="cookies#export">How to export cookies</a>
-                            <CookieUpload InputId="download-cookies-file" SubmitLabel="@(HasCookieRetry ? "Try again" : null)"
-                                          AllowExisting="@(CookieStatus is not null)" Disabled="@(IsBusy || IsUpdating)"
-                                          UploadingChanged="UploadingChanged" Submitted="CookiesSubmitted" />
-                        }
+                        <p class="small text-danger mt-1 mb-0" role="alert">@ClipError</p>
                     }
-                    @if (CookieUploadSummary is not null)
+                </div>
+
+                <div class="options-bento-card">
+                    <span class="options-section-label">Access</span>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="useCookies"
+                               checked="@UseCookies"
+                               @onchange="HandleUseCookiesChanged"
+                               aria-describedby="use-cookies-description"
+                               disabled="@(BrowserId is null || IsBusy || IsUpdating || UploadingCookies)" />
+                        <label class="form-check-label" for="useCookies">Use cookies</label>
+                    </div>
+                    <div class="ms-4">
+                        <p id="use-cookies-description" class="small text-secondary mt-1 mb-2">
+                            @(BrowserId is null ? "Cookie upload needs HTTPS." : "Use this browser’s saved cookies for YouTube downloads.")
+                        </p>
+                        @if (UseCookies && BrowserId is not null)
+                        {
+                            @if (CookieStatus is not null)
+                            {
+                                <p class="small text-secondary mb-2 tabular-nums">Saved cookies: @(CookieStatus.Count). Uploaded @(CookieStatus.UploadedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture)).</p>
+                            }
+                            @if (HasCookieRetry)
+                            {
+                                <p class="small fw-medium mb-2" role="status">@(SavedCookiesRejected ? "Your saved cookies didn't work (expired or signed out). Upload fresh ones." : "YouTube needs you to be signed in for this video")</p>
+                            }
+                            @if (CookieStatus is null || HasCookieRetry)
+                            {
+                                <a class="small d-inline-block mb-2" href="cookies#export">How to export cookies</a>
+                                <CookieUpload InputId="download-cookies-file" SubmitLabel="@(HasCookieRetry ? "Try again" : null)"
+                                              AllowExisting="@(CookieStatus is not null)" Disabled="@(IsBusy || IsUpdating)"
+                                              UploadingChanged="UploadingChanged" Submitted="CookiesSubmitted" />
+                            }
+                        }
+                        @if (CookieUploadSummary is not null)
+                        {
+                            <p class="small text-secondary mt-2 mb-0" role="status">@CookieUploadSummary</p>
+                        }
+                    </div>
+                </div>
+
+                <div class="options-bento-card options-bento-span">
+                    <div class="options-sb-header">
+                        <div class="options-sb-header-left">
+                            <span class="options-section-label mb-0">SponsorBlock</span>
+                            <select id="sponsorBlockMode" class="form-select form-select-sm options-sb-select" @bind="Options.SponsorBlockMode" @bind:after="HandleOptionsChanged">
+                                <option value="off">Off</option>
+                                <option value="remove">Remove</option>
+                                <option value="mark">Mark as chapters</option>
+                            </select>
+                        </div>
+                        <span class="options-hint options-sb-count">@Options.SponsorBlockCategories.Count of @YtDlpArguments.SponsorBlockCategoryOptions.Count categories</span>
+                    </div>
+                    <div class="options-chip-toggles">
+                        @foreach (var category in YtDlpArguments.SponsorBlockCategoryOptions)
+                        {
+                            var id = $"sponsor-{category}";
+                            var selected = Options.SponsorBlockCategories.Contains(category);
+                            <label class="options-chip @(selected ? "is-checked" : "")" for="@id">
+                                <input type="checkbox" id="@id"
+                                       checked="@selected"
+                                       @onchange="e => ToggleSponsorCategory(category, e)" />
+                                <span class="options-chip-check" aria-hidden="true"></span>
+                                <span>@SponsorCategoryLabel(category)</span>
+                            </label>
+                        }
+                    </div>
+                    @if (!string.IsNullOrEmpty(SponsorBlockError))
                     {
-                        <p class="small text-secondary mt-2 mb-0" role="status">@CookieUploadSummary</p>
+                        <p class="small text-danger mt-1 mb-0" role="alert">@SponsorBlockError</p>
                     }
                 </div>
             </div>
