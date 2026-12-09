@@ -1,6 +1,6 @@
 # Design draft: clip, sponsor skipping, download queue (DRH-222, DRH-219)
 
-Status: rounds 1-2 answered 2026-12-09; awaiting sign-off.
+Status: approved by user (Q21) 2026-12-09.
 
 ## Clip a time range (DRH-222)
 - Q1: flexible input (90, 1:30, 0:01:30); start or end may be blank. Server validates, then `--download-sections "*start-end"`.

@@ -14,6 +14,9 @@ Updated: 2026-12-06 (Lead #4: v1.4.1 released — PRs #26-#31 merged, GHCR 1.4.1
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q30 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
+- G314w "Clip range and SponsorBlock" (DRH-222): OpenCode Go DeepSeek V4.1 Flash high, worktree D:/Git/yt-dlp_web-73353cd6. Review: Gemini Hydrogen (UI pass required before showing user, memory note 2).
+- G4xqr "Download queue plan" (DRH-219): Codex GPT-6.2 Sol medium, worktree D:/Git/yt-dlp_web-60816726, writes designs/clip-sponsor-queue-plan.md.
+- Gotcha: `start-thread --agent opencode --model opencode-go/...` ignored --model (ran Nemotron). Use select-session-chat-model --scope session and verify the status line.
 - None running. Note: G4w9q (OpenCode, --body-file start) committed straight onto local master in the main checkout, not a worktree; Lead moved it to a branch for the PR. Check `git worktree list` after free-pool threads.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
