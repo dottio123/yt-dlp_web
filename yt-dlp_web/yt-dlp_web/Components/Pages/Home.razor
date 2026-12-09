@@ -857,7 +857,7 @@
     {
         try
         {
-            await JS.InvokeVoidAsync("ytTextarea.autoGrow", "mediaId");
+            await JS.InvokeVoidAsync("ytTextarea.autoGrow", "mediaUrl");
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
         {
