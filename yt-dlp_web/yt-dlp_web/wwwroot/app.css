@@ -873,6 +873,146 @@ a:focus {
     }
 }
 
+/* Download queue list under the form */
+.job-list-card .job-list-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-bottom: var(--space-3);
+}
+
+.job-list-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin: 0;
+}
+
+.job-list-summary {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    margin: 2px 0 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.job-list-empty {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    margin: 0;
+}
+
+.job-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+}
+
+.job-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-card-secondary);
+    min-width: 0;
+}
+
+.job-row.is-focused {
+    border-color: var(--accent-red-border);
+    background-color: var(--accent-red-light);
+}
+
+.job-row-main {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+
+.job-row-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.job-row-title {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.job-row-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-top: 3px;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.job-row-reason {
+    overflow-wrap: anywhere;
+}
+
+.job-row-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.job-progress {
+    margin-top: 7px;
+    height: 5px;
+    border-radius: var(--radius-full);
+    background-color: var(--bg-input);
+    overflow: hidden;
+}
+
+.job-progress-bar {
+    height: 100%;
+    border-radius: var(--radius-full);
+    background-color: var(--accent-red-solid);
+    transition: width var(--dur-fast) var(--ease-standard);
+}
+
+.job-progress.is-indeterminate .job-progress-bar {
+    width: 35%;
+    animation: jobProgressPulse 1.4s var(--ease-standard) infinite;
+}
+
+@keyframes jobProgressPulse {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(390%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .job-progress.is-indeterminate .job-progress-bar {
+        width: 100%;
+        animation: none;
+        opacity: 0.45;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .job-row-actions {
+        width: 100%;
+    }
+}
+
 /* Download Preview Card */
 .media-preview {
     display: flex;

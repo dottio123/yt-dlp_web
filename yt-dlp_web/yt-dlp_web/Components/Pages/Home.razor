@@ -166,11 +166,13 @@
                           CookiesSubmitted="CookiesSubmitted" />
 </div>
 
-<!-- Real-Time Progress Component -->
-@if (ActiveProgress is { } activeProgress)
-{
-    <DownloadProgressCard Progress="activeProgress" OnCancel="CancelActiveDownload" />
-}
+<!-- Download queue -->
+<DownloadJobList Jobs="jobs"
+                 FocusedJobId="@focusedJobId"
+                 OnCancel="CancelJob"
+                 OnRetry="RetryJob"
+                 OnOpenResult="OpenJobResult"
+                 OnClearFinished="ClearFinished" />
 
 <!-- Update Notification Banner -->
 @if (!string.IsNullOrEmpty(updateMessage))
@@ -547,30 +549,30 @@
         }
     }
 
-    private DownloadJobSnapshot? ActiveLocalJob =>
-        jobs.LastOrDefault(job => localJobIds.Contains(job.Id) &&
-            job.State is DownloadJobState.Queued or DownloadJobState.Downloading);
-
-    private DownloadProgressUpdate? ActiveProgress
+    private void CancelJob(string id)
     {
-        get
-        {
-            var job = ActiveLocalJob;
-            if (job is null) return null;
-            if (job.Progress is { } progress) return progress;
-            return new DownloadProgressUpdate
-            {
-                Percent = 0,
-                StatusMessage = job.State == DownloadJobState.Queued ? "Queued..." : "Starting yt-dlp engine...",
-                IsIndeterminate = true
-            };
-        }
+        JobRunner.Cancel(Owner, id);
+        RefreshJobs();
     }
 
-    private void CancelActiveDownload()
+    private void RetryJob(string id)
     {
-        if (ActiveLocalJob is not { } job) return;
-        JobRunner.Cancel(Owner, job.Id);
+        if (!TryRetryJob(id))
+            RefreshJobs();
+    }
+
+    private void OpenJobResult(string id)
+    {
+        var job = jobs.FirstOrDefault(item => item.Id == id);
+        if (job is null || job.State != DownloadJobState.Done) return;
+        ShowResult(job);
+        _scrollResultPending = !string.IsNullOrEmpty(resultUrl);
+        StateHasChanged();
+    }
+
+    private void ClearFinished()
+    {
+        JobRunner.ClearFinished(Owner);
         RefreshJobs();
     }
 
