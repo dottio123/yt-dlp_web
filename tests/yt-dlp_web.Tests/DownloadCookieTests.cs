@@ -175,6 +175,22 @@ public sealed class DownloadCookieTests : IDisposable
     }
 
     [UnixProcessFact]
+    public async Task UnlimitedLimiterAcquiresEveryRequestWithoutWaiting()
+    {
+        var (downloads, _, _) = Setup("", "hold", maxConcurrentDownloads: 0);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var firstProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+        var secondProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+        var first = downloads.DownloadAsync(new() { Url = Video }, firstProgress.Enqueue, timeout.Token);
+        var second = downloads.DownloadAsync(new() { Url = Video }, secondProgress.Enqueue, timeout.Token);
+        while (!File.Exists(Root("trace")) || Invocations().Length < 2) await Task.Delay(10, timeout.Token);
+        Assert.Contains(firstProgress, update => update.IsAcquired);
+        Assert.Contains(secondProgress, update => update.IsAcquired);
+        File.WriteAllText(Root("release"), "");
+        Assert.All(await Task.WhenAll(first, second), result => Assert.True(result.Success));
+    }
+
+    [UnixProcessFact]
     public async Task DeletingCookiesStopsTheRunningProcessBeforeReturning()
     {
         var (downloads, cookies, _) = Setup(ErrorPrefix + BotCheck, "cancel");
@@ -384,6 +400,13 @@ public sealed class DownloadCookieTests : IDisposable
               thumbnail-error-aac) out="${out%.mp4}.aac" ;;
               thumbnail-error*) out="${out%.mp4}.webm" ;;
             esac
+            if [ "$(cat "$root/mode")" = "hold" ]; then
+              printf 'anonymous|%s\n' "$out" >> "$root/trace"
+              touch "$out.part" "$root/ready"
+              while [ ! -f "$root/release" ]; do sleep 0.01; done
+              touch "$out"
+              exit 0
+            fi
             if [ -z "$cookies" ]; then
               printf 'anonymous|%s\n' "$out" >> "$root/trace"
               case "$(cat "$root/mode")" in

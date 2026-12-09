@@ -33,7 +33,7 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
     private readonly Dictionary<string, Partition> _partitions = new(StringComparer.Ordinal);
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
 
-    public DownloadJobAdmission Submit(DownloadJobOwner owner, IReadOnlyList<DownloadJobSubmission> submissions)
+    public DownloadJobAdmission Submit(DownloadJobOwner owner, IReadOnlyList<DownloadJobSubmission> submissions, string? clientIp = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(submissions);
@@ -47,7 +47,7 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
                 return new(false, "Queue is full. Clear finished downloads before adding more.", Array.Empty<DownloadJobSnapshot>());
             var now = _clock.GetUtcNow();
             partition.LastActivity = now;
-            var rows = submissions.Select(item => NewJob(item, owner.IsTabScoped, now)).ToArray();
+            var rows = submissions.Select(item => NewJob(item, owner.IsTabScoped, now, clientIp)).ToArray();
             foreach (var job in rows) partition.Jobs.Add(job.Id, job);
             return new(true, null, rows.Select(Snapshot).ToArray());
         }
@@ -185,12 +185,17 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
         partition = null!; job = null!; return false;
     }
 
-    private Job NewJob(DownloadJobSubmission submission, bool tabScoped, DateTimeOffset now) => new()
+    private Job NewJob(DownloadJobSubmission submission, bool tabScoped, DateTimeOffset now, string? clientIp = null)
     {
-        Id = Guid.NewGuid().ToString("N"), Request = Clone(submission.Request),
-        UseSavedCookies = submission.UseSavedCookies, KeepRunning = !tabScoped && submission.KeepRunning,
-        State = DownloadJobState.Queued, CreatedAt = now, UpdatedAt = now
-    };
+        var request = Clone(submission.Request);
+        request.ClientIp = clientIp;
+        return new Job
+        {
+            Id = Guid.NewGuid().ToString("N"), Request = request,
+            UseSavedCookies = !tabScoped && submission.UseSavedCookies, KeepRunning = !tabScoped && submission.KeepRunning,
+            State = DownloadJobState.Queued, CreatedAt = now, UpdatedAt = now
+        };
+    }
 
     private static DownloadJobSnapshot Snapshot(Job job) => new(job.Id, job.Request.Url ?? "", job.State,
         job.Progress is null ? null : Clone(job.Progress), job.Result is null ? null : Clone(job.Result),
