@@ -372,13 +372,63 @@ public class HistoryPresentationTests
     }
 
     [Fact]
-    public void DeleteOutcome_DeleteAndRefreshFailuresCombine()
+    public void DeleteOutcome_DeleteAndRefreshFailuresShowOnlyDeleteFailure()
     {
+        // Master's behaviour for this case is preserved: only the failed
+        // file names are shown; the refresh error is not combined in.
         var (status, error) = HistoryPresentation.DeleteOutcome(
             "Deleted \"Show\".", "Could not delete: a.mp4", "Error loading downloads: boom");
 
         Assert.Null(status);
-        Assert.Equal("Could not delete: a.mp4 Error loading downloads: boom", error);
+        Assert.Equal("Could not delete: a.mp4", error);
+    }
+
+    [Fact]
+    public void AdvanceErrorFocus_PendingDoesNotFocusInClosingRender()
+    {
+        var (next, focusError) = HistoryPresentation.AdvanceErrorFocus(HistoryErrorFocusStage.Pending);
+
+        Assert.Equal(HistoryErrorFocusStage.AfterClose, next);
+        Assert.False(focusError);
+    }
+
+    [Fact]
+    public void AdvanceErrorFocus_AfterCloseFocusesOnceThenClears()
+    {
+        var (next, focusError) = HistoryPresentation.AdvanceErrorFocus(HistoryErrorFocusStage.AfterClose);
+
+        Assert.Equal(HistoryErrorFocusStage.None, next);
+        Assert.True(focusError);
+    }
+
+    [Fact]
+    public void AdvanceErrorFocus_NoneStaysIdle()
+    {
+        var (next, focusError) = HistoryPresentation.AdvanceErrorFocus(HistoryErrorFocusStage.None);
+
+        Assert.Equal(HistoryErrorFocusStage.None, next);
+        Assert.False(focusError);
+    }
+
+    [Fact]
+    public void AdvanceErrorFocus_FocusesOnlyOnThePassAfterDialogClose()
+    {
+        // Simulate the page: Pending is set when the confirm handler runs;
+        // the closing render must not focus, the next render focuses, and
+        // no later render focuses again.
+        var stage = HistoryErrorFocusStage.Pending;
+        var focusCount = 0;
+
+        for (var pass = 0; pass < 4; pass++)
+        {
+            var (next, focusError) = HistoryPresentation.AdvanceErrorFocus(stage);
+            stage = next;
+            if (focusError)
+                focusCount++;
+        }
+
+        Assert.Equal(1, focusCount);
+        Assert.Equal(HistoryErrorFocusStage.None, stage);
     }
 
     [Fact]

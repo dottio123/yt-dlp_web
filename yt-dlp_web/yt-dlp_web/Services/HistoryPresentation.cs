@@ -8,6 +8,16 @@ public enum HistoryFocusTarget
     Search,
 }
 
+// Staged error-focus progression (see AdvanceErrorFocus): an error reported
+// alongside a successful removal is focused only after the confirm dialog
+// has closed, never in the render that closes it.
+public enum HistoryErrorFocusStage
+{
+    None,
+    Pending,
+    AfterClose,
+}
+
 public static class HistoryPresentation
 {
     public const string CheckingDetails = "Checking details\u2026";
@@ -98,19 +108,30 @@ public static class HistoryPresentation
             .Where(g => selectedKeys.Contains(GroupKey(g)))
             .ToList();
 
-    // Outcome of a confirmed delete: a success status is reported only when
-    // every targeted file was removed; a refresh failure is reported
-    // alongside it (both messages), and combined with any delete failure.
+    // Outcome of a confirmed delete. A success status is reported only when
+    // every targeted file was removed, with a refresh failure reported
+    // alongside it (both messages). When a named delete failed, only the
+    // delete failure is shown (the failed file names) and any refresh error
+    // is dropped, exactly as before this change.
     public static (string? Status, string? Error) DeleteOutcome(
-        string successMessage, string? failureError, string? refreshError)
-    {
-        var error = (failureError, refreshError) switch
+        string successMessage, string? failureError, string? refreshError) =>
+        failureError is not null
+            ? (null, failureError)
+            : (successMessage, refreshError);
+
+    // Advances the staged error focus by one render pass. The pass that
+    // closes the confirm dialog only promotes Pending -> AfterClose (the
+    // dialog is still closing/restoring opener focus then, and focusing an
+    // element outside the open modal can fail); the following pass, with the
+    // dialog fully closed, reports FocusError so the error callout is focused
+    // last and keeps final focus.
+    public static (HistoryErrorFocusStage Next, bool FocusError) AdvanceErrorFocus(HistoryErrorFocusStage stage) =>
+        stage switch
         {
-            (not null, not null) => $"{failureError} {refreshError}",
-            _ => failureError ?? refreshError,
+            HistoryErrorFocusStage.Pending => (HistoryErrorFocusStage.AfterClose, false),
+            HistoryErrorFocusStage.AfterClose => (HistoryErrorFocusStage.None, true),
+            _ => (HistoryErrorFocusStage.None, false),
         };
-        return (failureError is null ? successMessage : null, error);
-    }
 
     // Where focus lands after a confirmed delete. When a successful removal
     // is reported together with a refresh error, the error wins focus;

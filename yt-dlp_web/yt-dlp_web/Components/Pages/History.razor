@@ -373,7 +373,7 @@ else
     private bool _rendered;
     private bool _focusSearchPending;
     private bool _focusStatusPending;
-    private bool _focusErrorPending;
+    private HistoryErrorFocusStage _errorFocusStage;
     private ElementReference statusRef;
     private ElementReference errorRef;
 
@@ -441,10 +441,17 @@ else
         // or list emptied), so dialog focus-restore has nowhere to land:
         // move focus to the status callout (or the search box on failure).
         // When a successful removal is reported with a refresh error, the
-        // error callout wins focus instead of the success notice.
-        if (_focusErrorPending)
+        // error callout wins focus instead of the success notice — but only
+        // once the confirm dialog has closed: in the closing render the
+        // dialog is still open (focus outside the modal can fail) and its
+        // close restores focus to the still-present opener afterwards, so
+        // that pass only promotes the staged focus and re-renders; the next
+        // pass focuses the error with the final say.
+        var (nextErrorFocusStage, focusError) =
+            HistoryPresentation.AdvanceErrorFocus(_errorFocusStage);
+        _errorFocusStage = nextErrorFocusStage;
+        if (focusError)
         {
-            _focusErrorPending = false;
             try
             {
                 await errorRef.FocusAsync();
@@ -457,6 +464,10 @@ else
             {
                 Logger.LogWarning(ex, "JS interop failed while focusing history delete error.");
             }
+        }
+        else if (_errorFocusStage == HistoryErrorFocusStage.AfterClose)
+        {
+            StateHasChanged();
         }
 
         if (_focusStatusPending)
@@ -680,10 +691,13 @@ else
         // status callout; on failure (no status) fall back to the search box.
         // A successful removal reported with a refresh error focuses the
         // error callout instead, so the success notice does not win focus.
+        // Error focus is staged (Pending): OnAfterRenderAsync promotes it
+        // past the dialog-close render and focuses only after the dialog has
+        // closed and restored opener focus, so the error keeps final focus.
         switch (HistoryPresentation.DeleteFocusTarget(actionError, actionStatus))
         {
             case HistoryFocusTarget.Error:
-                _focusErrorPending = true;
+                _errorFocusStage = HistoryErrorFocusStage.Pending;
                 break;
             case HistoryFocusTarget.Status:
                 _focusStatusPending = true;
@@ -718,7 +732,8 @@ else
 
     // Applies a delete outcome after RefreshList: on refresh failure
     // actionError holds the refresh error, which DeleteOutcome reports
-    // alongside a successful removal (and combines with any delete failure).
+    // alongside a successful removal; a named-delete failure keeps showing
+    // only the failed file names, as before.
     private void ApplyDeleteOutcome(string successMessage, string? failureError, bool refreshed)
     {
         var refreshError = refreshed ? null : actionError;
