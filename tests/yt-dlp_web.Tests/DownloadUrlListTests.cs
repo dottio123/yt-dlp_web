@@ -72,4 +72,47 @@ public sealed class DownloadUrlListTests
     {
         Assert.Equal(valid, DownloadUrlList.IsHttpUrl(value));
     }
+
+    [Theory]
+    [InlineData(null, 0, null, null)]
+    [InlineData("", 0, null, null)]
+    [InlineData("   \r\n\t\n ", 0, null, null)]
+    [InlineData("https://example.com/one", 1, null, null)]
+    [InlineData("https://example.com/one\nhttps://example.com/two", 2, "2 of 25 links", null)]
+    [InlineData("https://example.com/one\nnot-a-url\nhttps://example.com/three", 3, "3 of 25 links", "Line 2 isn't a valid http(s) link.")]
+    public void AnalyzeDerivesUrlsCountAndErrorTogether(string? value, int urlCount, string? countLabel, string? error)
+    {
+        var analysis = DownloadUrlList.Analyze(value);
+
+        Assert.Equal(urlCount, analysis.Urls.Count);
+        Assert.Equal(countLabel, analysis.CountLabel);
+        Assert.Equal(error, analysis.Error);
+
+        // The single derivation must match the string-based helpers it replaces.
+        Assert.Equal(DownloadUrlList.CountLabel(value), analysis.CountLabel);
+        Assert.Equal(DownloadUrlList.Error(value), analysis.Error);
+        Assert.Equal(DownloadUrlList.Parse(value), analysis.Urls);
+    }
+
+    [Fact]
+    public void AnalyzeOverLimitReportsCountErrorAndLabel()
+    {
+        var text = string.Join('\n', Enumerable.Range(1, 26).Select(i => $"https://example.com/{i}"));
+
+        var analysis = DownloadUrlList.Analyze(text);
+
+        Assert.Equal(26, analysis.Urls.Count);
+        Assert.Equal("26 of 25 links", analysis.CountLabel);
+        Assert.Contains("at most 25", analysis.Error);
+    }
+
+    [Fact]
+    public void AnalyzeNormalizesWhitespaceAndBlankLines()
+    {
+        var analysis = DownloadUrlList.Analyze("  https://example.com/one  \r\n\r\n https://example.com/two \n");
+
+        Assert.Equal(["https://example.com/one", "https://example.com/two"], analysis.Urls);
+        Assert.Equal("2 of 25 links", analysis.CountLabel);
+        Assert.Null(analysis.Error);
+    }
 }

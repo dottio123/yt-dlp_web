@@ -74,6 +74,67 @@ public sealed class DownloadOptionsState
         if (SponsorBlockMode == "off")
             SponsorBlockMode = "remove";
     }
+
+    /// <summary>
+    /// Copies persisted values from a deserialized saved state into this instance,
+    /// normalizing allow-listed fields so older or hand-edited payloads fall back to
+    /// defaults instead of carrying invalid values. A null category list keeps this
+    /// instance's current categories. Clip bounds are not persisted, and
+    /// KeepRunning/UseCookies belong to Home's interactive state, so none of those
+    /// are copied here; Home applies its touched-field precedence itself.
+    /// </summary>
+    public void CopyPersistedValuesFrom(DownloadOptionsState saved)
+    {
+        ExtractAudio = saved.ExtractAudio;
+        AudioFormat = YtDlpArguments.AudioFormats.Contains(saved.AudioFormat) ? saved.AudioFormat : "mp3";
+        DownloadSubs = saved.DownloadSubs;
+        SubLangs = YtDlpArguments.SubtitleLanguages.Contains(saved.SubLangs) ? saved.SubLangs : "en";
+        IncludeThumbnail = saved.IncludeThumbnail;
+        Quality = saved.Quality is "best" or "2160" or "1440" or "1080" or "720" or "480" or "smallest"
+            ? saved.Quality
+            : "best";
+        PreferMp4 = saved.PreferMp4;
+        EmbedMetadata = saved.EmbedMetadata;
+        EmbedChapters = saved.EmbedChapters;
+        EmbedThumbnail = saved.EmbedThumbnail;
+        EmbedSubs = saved.EmbedSubs;
+        SponsorBlockMode = saved.SponsorBlockMode is "remove" or "mark" ? saved.SponsorBlockMode : "off";
+        if (saved.SponsorBlockCategories is { } savedCategories)
+        {
+            SponsorBlockCategories = savedCategories
+                .Where(YtDlpArguments.IsSponsorBlockCategory)
+                .ToList();
+        }
+        ShowOptions = saved.ShowOptions;
+    }
+
+    /// <summary>
+    /// Snapshot to persist. Quality, KeepRunning and UseCookies are resolved by Home
+    /// (remembered-quality and touched-field precedence) and passed in; categories are
+    /// normalized to the canonical allow-list order. Clip bounds are intentionally
+    /// not saved, matching what <see cref="CopyPersistedValuesFrom"/> restores.
+    /// </summary>
+    public DownloadOptionsState ToPersistedState(string quality, bool keepRunning, bool? useCookies) => new()
+    {
+        ExtractAudio = ExtractAudio,
+        AudioFormat = AudioFormat,
+        DownloadSubs = DownloadSubs,
+        SubLangs = SubLangs,
+        IncludeThumbnail = IncludeThumbnail,
+        Quality = quality,
+        PreferMp4 = PreferMp4,
+        EmbedMetadata = EmbedMetadata,
+        EmbedChapters = EmbedChapters,
+        EmbedThumbnail = EmbedThumbnail,
+        EmbedSubs = EmbedSubs,
+        SponsorBlockMode = SponsorBlockMode,
+        SponsorBlockCategories = YtDlpArguments.SponsorBlockCategoryOptions
+            .Where(category => SponsorBlockCategories?.Contains(category) == true)
+            .ToList(),
+        ShowOptions = ShowOptions,
+        KeepRunning = keepRunning,
+        UseCookies = useCookies
+    };
 }
 
 /// <summary>Secondary preview text for direct media links that have no thumbnail.</summary>
