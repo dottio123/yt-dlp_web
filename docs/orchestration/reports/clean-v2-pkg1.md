@@ -6,71 +6,54 @@ only the six files that package lists. No new features, no UI layout changes.
 `History.razor` / `HistoryPresentation.cs` untouched. Each finding was
 re-checked against current master (post PRs #58–#60) before editing.
 
+**Review-fix update:** Codex review `review-clean-v2-pkg1.md` flagged the
+Finding 1 reorder as FIX FIRST (a throwing synchronous cookie check-in in the
+shared `finally` skipped token unregistration and permit release; queued
+downloads holding the browser jar starved same-browser previews of cookies;
+the whole same-browser backlog joining the checkout waiter's race). Per the
+coordinator decision, the ordering change is reverted: `DownloadService.cs`
+(and `CookieStore.cs`, never touched) are now identical to base master.
+Findings 2 and 3 are retained, as they do not depend on the reorder.
+
 ## Findings
 
-### 1. `DownloadService.cs` — checkout wait consumed a permit (behaviour change) — done
+### 1. `DownloadService.cs` — checkout wait consumed a permit (behaviour change) — reverted per review
 
-Was: permit acquired, `IsAcquired` ("Starting download process...") emitted and
-the job token registered, then the request waited in `CheckoutAsync` for the
-same browser's previous checkout to drain — holding a permit while no process
-could start.
+Originally implemented as planned (checkout before permit), then **reverted
+to master's behaviour** after review: permit first (`WaitAsync` on the
+caller/timeout-linked token, saturated "Waiting…" progress before it), then
+job-token registration and checkout inside the nested try, with master's
+nested cleanup — `using var checkout` / `using var attemptCts` inside the
+try whose `finally` unregisters the active token and releases the permit.
+Because the `using` disposal runs inside that outer `finally`'s protection,
+a throwing check-in still releases the permit (see test below), quarantined
+checkouts (`QuarantineUntil`) keep their deferred check-in/unregistration,
+and cancellation attribution (caller vs timeout vs cookie revocation) is
+exactly master's. `git diff d11b5c0` for `DownloadService.cs` and
+`CookieStore.cs` is empty.
 
-Now, in `DownloadAsync`:
+Tests in `DownloadCookieTests.cs` (POSIX fake yt-dlp `checkout-block` mode:
+holds only URLs containing `hold=1`, succeeds instantly otherwise;
+`TwoPermits()` helper):
 
-- Cookies are checked out **before** the permit wait (`CheckoutAsync` with the
-  caller/timeout-linked token, so cancellation/timeout attribution while
-  waiting for checkout is unchanged). A same-browser request blocked on
-  checkout therefore consumes no permit and emits no acquired progress.
-- The attempt token linked to `checkout.Revoked` is created right after
-  checkout (when checkout is non-null) **before** the permit wait, so revoking
-  the cookies (deletion) cancels the permit wait and returns
-  "Download cancelled because your cookies were deleted." (the message the
-  running-process path already used; revocation takes precedence over
-  caller/timeout when both fire, as before).
-- The saturated "Waiting for another download to finish..." progress is emitted
-  after checkout, immediately before the permit wait, as before relative to
-  the wait.
-- `IsAcquired` progress, job-token generation/registration, "Using your
-  cookies" and the http→https upgrade now happen only after the permit is
-  acquired, in their previous relative order, immediately before
-  `RunAttemptAsync`. `permitToken.ThrowIfCancellationRequested()` after the
-  wait guards the unlimited-limiter case, whose `WaitAsync` ignores the token,
-  and the revoke-after-grant race.
-- The permit is released only when `permitAcquired` is true. Cancellation or
-  revocation while waiting for checkout/permit releases nothing (previously
-  the post-wait `finally` released unconditionally; it now cannot
-  over-release `SemaphoreSlim`).
-- Quarantine is preserved: the same checkout object is passed to
-  `RunAttemptAsync`; its `QuarantineUntil(termination)` path still defers
-  check-in and token unregistration. Checkout/attempt-token disposal moved to
-  the `finally` (attempt token first, then checkout, then permit release), so
-  early returns from checkout/permit waits still drain a pending cookie
-  deletion. Caller-cancellation vs timeout attribution still flows through the
-  existing `cancellationReason` outer catch.
-
-Tests added in `DownloadCookieTests.cs` (POSIX fake yt-dlp extended with a
-`checkout-block` mode: holds only URLs containing `hold=1`, succeeds instantly
-otherwise; `TwoPermits()` helper):
-
-- `BlockedSameBrowserCheckoutDoesNotConsumePermitWhileCookieFreeRuns` — first
-  cookie download holds its checkout+permit in a held process; a second
-  same-browser request stays blocked with no `IsAcquired` and no process
-  started while a cookie-free request completes on the second permit; after
-  release the blocked request acquires (single `IsAcquired`), runs with
-  cookies, and the limiter is unsaturated with no active tokens.
-- `CancellingCheckoutWaitReleasesCheckoutWithoutConsumingPermit` — caller
-  cancellation while blocked on the first download's checkout returns
-  "Download cancelled", no `IsAcquired`, no process; both permits provably
+- `ThrowingCookieCheckInStillReleasesPermit` (added per the review) — a fake
+  `ICookieStore` whose checkout's check-in throws `InvalidOperationException`
+  on dispose: the download surfaces that failure after a successful process
+  run, the active token is unregistered, the single permit is unsaturated and
+  immediately re-acquirable. This is the BLOCKER regression test; it fails
+  against the reordered shared-`finally` cleanup.
+- `CancellingCheckoutWaitReleasesPermit` — caller cancellation while waiting
+  for the first same-browser download's checkout returns "Download
+  cancelled", starts no second process, and both permits are provably
   reusable afterwards (two external acquires saturate).
-- `DeletingCookiesWhileWaitingForPermitCancelsWithoutStartingProcess` — with
-  the sole permit held externally, a checked-out request waiting for the
-  permit is revoked by cookie deletion: cookies-deleted message, deletion
-  completes, no process trace, permit reusable by a following download.
-- `CancellingPermitWaitWithCookiesHeldPreservesAttribution` (×2) — caller
-  cancellation and timeout (`ManualTimeoutClock`) while holding a checkout and
-  waiting for the permit return "Download cancelled" / "Download timed out
-  after 180 minutes" with `TimedOut` set accordingly; a following same-browser
-  download still runs with cookies (checkout was disposed/check-in completed).
+- `CancellingPermitWaitPreservesAttribution` (×2) — caller cancellation and
+  timeout (`ManualTimeoutClock`) during the permit wait return
+  "Download cancelled" / "Download timed out after 180 minutes" with
+  `TimedOut` set accordingly, no process started, and a following
+  same-browser download still runs with cookies.
+- Removed with the revert (they asserted the reordered behaviour):
+  `BlockedSameBrowserCheckoutDoesNotConsumePermitWhileCookieFreeRuns` and
+  `DeletingCookiesWhileWaitingForPermitCancelsWithoutStartingProcess`.
 
 ### 2. `DownloadOutputLocator.cs` — single enumeration, retain newest — done
 
@@ -101,7 +84,9 @@ browser-scoped cache key meanwhile.
 Now the same `(url, browserId)` key is rechecked (a) immediately after slot
 admission, before checkout, and (b) after checkout, before process launch.
 Key, 10-minute TTL and cancellation semantics untouched; a hit returns the
-cached preview and releases the slot/checkout with no process.
+cached preview and releases the slot/checkout with no process. These rechecks
+do not depend on the Finding 1 ordering and are retained (the review also
+noted they preserve key/TTL and unwind slot and checkout on hits).
 
 Test added in `MediaPreviewTests.cs`:
 `QueuedRequestRechecksCacheAfterSlotAdmission` — three concurrent previews
@@ -114,16 +99,18 @@ Sub-item "use the existing Unix fact attribute in
 uses `[UnixProcessFact]` there (landed in clean pkg 5+6, PR #58–#60 range), so
 the POSIX fixture already reports Skipped on Windows.
 
-## Diff stat (code changes, excluding this report)
+## Diff stat (code changes vs base master, excluding this report)
+
+`DownloadService.cs` and `CookieStore.cs` have no diff vs base master after
+the revert.
 
 ```
- tests/yt-dlp_web.Tests/DownloadCookieTests.cs      | 182 +++++++++++++++++++++
- .../yt-dlp_web.Tests/DownloadOutputLocatorTests.cs |  38 +++++
+ tests/yt-dlp_web.Tests/DownloadCookieTests.cs      | 147 ++++++++++++++++++++-
+ tests/yt-dlp_web.Tests/DownloadOutputLocatorTests.cs |  38 +++++
  tests/yt-dlp_web.Tests/MediaPreviewTests.cs        |  34 ++++
  .../yt-dlp_web/Services/DownloadOutputLocator.cs   |  54 ++++--
- yt-dlp_web/yt-dlp_web/Services/DownloadService.cs  | 109 +++++++-----
  .../yt-dlp_web/Services/MediaPreviewService.cs     |   5 +
- 6 files changed, 360 insertions(+), 62 deletions(-)
+ 5 files changed, 257 insertions(+), 21 deletions(-)
 ```
 
 ## Verification
@@ -133,10 +120,12 @@ Docker SDK 8 fallback from AGENTS.md (csproj built directly in
 
 - Relevant classes before changes: **50 passed, 0 failed**
   (`DownloadCookieTests|DownloadOutputLocatorTests|MediaPreviewTests`).
-- Relevant classes after changes: **58 passed, 0 failed** (+8 new cases:
-  5 cookie/checkout cases counting the 2-case theory, 2 locator, 1 preview).
-- Full suite after changes: **722 passed, 0 failed, 0 skipped.**
-- The 7 new concurrency/locator cases were also run 5× consecutively
-  (`--no-build`): 7 passed each run, no flakes observed.
+- Relevant classes after the review fix: **57 passed, 0 failed** (+7 new cases
+  over baseline: 4 cookie/checkout cases counting the 2-case attribution
+  theory, 2 locator, 1 preview; the 2 reorder-only tests were removed).
+- Full suite after the review fix: **721 passed, 0 failed, 0 skipped.**
+- The new checkout/permit cases (`ThrowingCookieCheckInStillReleasesPermit`,
+  `CancellingCheckoutWaitReleasesPermit`, `CancellingPermitWaitPreservesAttribution`)
+  were also run 5× consecutively (`--no-build`): 4 passed each run.
 - Not run: Windows-local test execution (per task rules the Docker fallback
   is the test route); the POSIX-process tests skip on Windows by design.
