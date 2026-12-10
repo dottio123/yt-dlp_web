@@ -23,10 +23,6 @@ public static class DownloadUrlList
         return count >= 2 ? $"{count} of {MaxUrls} links" : null;
     }
 
-    /// <summary>Ctrl/Cmd+Enter in the URL box submits, same as the Download button.</summary>
-    public static bool IsDownloadShortcut(bool ctrlKey, bool metaKey, string? key) =>
-        (ctrlKey || metaKey) && key == "Enter";
-
     /// <summary>Pastes clipboard text into the box, on its own line when the box already has text.</summary>
     public static string MergePastedText(string? current, string? pasted)
     {

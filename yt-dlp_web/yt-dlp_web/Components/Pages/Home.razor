@@ -45,9 +45,10 @@
                     </svg>
                 </button>
             }
-            else if (string.IsNullOrEmpty(videoUrl) && clipboardPasteAvailable && !isSubmitting && !isUpdating)
+            else if (ShowPasteButton)
             {
-                <button class="btn url-clear-btn url-paste-btn" type="button" @onclick="PasteFromClipboard" title="Paste" aria-label="Paste links from clipboard">
+                @* No Blazor @onclick: textarea.js binds this button directly so readText() runs in the click handler. *@
+                <button id="pasteUrlButton" class="btn url-clear-btn url-paste-btn" type="button" title="Paste" aria-label="Paste links from clipboard">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect x="8" y="2" width="8" height="4" rx="1"></rect>
                         <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
@@ -61,6 +62,10 @@
             @if (UrlCountLabel is { } urlCountLabel)
             {
                 <span class="url-count">@urlCountLabel</span>
+            }
+            @if (pasteHint is { } hint)
+            {
+                <span class="url-note" role="status">@hint</span>
             }
             @if (!HasSecureBrowserId)
             {
@@ -108,7 +113,7 @@
     <!-- Actions & Options Toggle -->
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div class="d-flex align-items-center flex-wrap gap-2 home-actions">
-            <button type="button" class="btn btn-youtube download-submit-btn" @onclick="StartDownload" disabled="@(!CanStartDownload)">
+            <button type="button" id="downloadButton" class="btn btn-youtube download-submit-btn" @onclick="StartDownload" disabled="@(!CanStartDownload)">
                 @if (isSubmitting)
                 {
                     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -192,58 +197,6 @@
     </HeaderControls>
 </DownloadJobList>
 
-<!-- Update Notification Banner -->
-@if (!string.IsNullOrEmpty(updateMessage))
-{
-    <div class="arrive-reveal">
-        <div class="arrive-reveal-inner">
-            <div class="callout-card callout-success mb-4 d-flex align-items-center gap-3">
-                <div class="callout-icon callout-icon-success" aria-hidden="true">
-                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="fw-medium text-main">@updateMessage</div>
-                </div>
-                <button type="button" class="btn btn-sm btn-ghost p-1" @onclick="() => updateMessage = null" aria-label="Dismiss">
-                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-        </div>
-    </div>
-}
-
-<!-- Update Error Notification Banner -->
-@if (!string.IsNullOrEmpty(updateError))
-{
-    <div class="arrive-reveal">
-        <div class="arrive-reveal-inner">
-            <div class="callout-card download-error-card mb-4 d-flex align-items-center gap-3">
-                <div class="callout-icon callout-icon-error" aria-hidden="true">
-                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="9.5"></circle>
-                        <line x1="12" y1="7.5" x2="12" y2="12.5"></line>
-                        <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none"></circle>
-                    </svg>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="fw-medium text-main">@updateError</div>
-                </div>
-                <button type="button" class="btn btn-sm btn-ghost p-1" @onclick="() => updateError = null" aria-label="Dismiss">
-                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-        </div>
-    </div>
-}
-
 <!-- Inline Error Card -->
 @if (!string.IsNullOrEmpty(error))
 {
@@ -301,6 +254,30 @@
                 </button>
                 <span class="small text-muted tabular-nums">@UpdateService.Status.ToDisplayText()</span>
             </div>
+            @if (!string.IsNullOrEmpty(updateMessage))
+            {
+                <div class="d-flex align-items-center gap-2 mt-2" role="status">
+                    <span class="text-success">@updateMessage</span>
+                    <button type="button" class="btn btn-sm btn-ghost p-1" @onclick="() => updateMessage = null" aria-label="Dismiss update message">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(updateError))
+            {
+                <div class="d-flex align-items-center gap-2 mt-2" role="alert">
+                    <span class="text-danger">@updateError</span>
+                    <button type="button" class="btn btn-sm btn-ghost p-1" @onclick="() => updateError = null" aria-label="Dismiss update error">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+            }
         </div>
     </div>
 </div>
@@ -371,6 +348,8 @@
     private DownloadQueueRefresh? refresh;
     private bool disposed;
     private bool clipboardPasteAvailable;
+    private bool pasteButtonBound;
+    private string? pasteHint;
     private bool urlShortcutBound;
     private DotNetObjectReference<Home>? urlBoxRef;
     private bool _scrollResultPending;
@@ -388,6 +367,8 @@
     private bool IsMultiUrl => NormalizedUrls.Count > 1;
 
     private string? UrlCountLabel => DownloadUrlList.CountLabel(videoUrl);
+
+    private bool ShowPasteButton => clipboardPasteAvailable && string.IsNullOrEmpty(videoUrl) && !isSubmitting && !isUpdating;
 
     private string? UrlError => DownloadUrlList.Error(videoUrl);
 
@@ -467,7 +448,7 @@
             {
                 clipboardPasteAvailable = await JS.InvokeAsync<bool>("ytTextarea.canReadClipboard");
                 if (disposed) return;
-                urlShortcutBound = await JS.InvokeAsync<bool>("ytTextarea.bindDownloadShortcut", "mediaUrl", urlBoxRef);
+                urlShortcutBound = await JS.InvokeAsync<bool>("ytTextarea.bindDownloadShortcut", "mediaUrl", "downloadButton");
                 if (disposed && urlShortcutBound)
                 {
                     // Disposed while binding: the listener is live in JS, so tear it down now.
@@ -494,6 +475,44 @@
         }
 
         if (disposed) return;
+
+        // The Paste button is conditional, so (re)bind its JS click handler whenever
+        // it (re)appears; textarea.js reads the clipboard there, in the click itself.
+        if (ShowPasteButton && !pasteButtonBound)
+        {
+            try
+            {
+                pasteButtonBound = await JS.InvokeAsync<bool>("ytTextarea.bindPasteButton", "pasteUrlButton", urlBoxRef);
+                if (disposed && pasteButtonBound)
+                {
+                    pasteButtonBound = false;
+                    try
+                    {
+                        await JS.InvokeVoidAsync("ytTextarea.unbindPasteButton", "pasteUrlButton");
+                    }
+                    catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+                    return;
+                }
+                if (disposed) return;
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                pasteButtonBound = false;
+                clipboardPasteAvailable = false;
+                Logger.LogWarning(ex, "Failed to bind the Paste button.");
+            }
+        }
+        else if (!ShowPasteButton && pasteButtonBound)
+        {
+            // Paste hid (Clear may have reused its DOM node): remove the JS listener.
+            pasteButtonBound = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytTextarea.unbindPasteButton", "pasteUrlButton");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+            if (disposed) return;
+        }
 
         if (_urlGrowPending)
         {
@@ -901,6 +920,7 @@
 
     private async Task UrlChanged()
     {
+        pasteHint = null;
         QueuePreview();
         await AutoGrowUrlBox();
     }
@@ -908,38 +928,31 @@
     private Task ClearUrl()
     {
         videoUrl = string.Empty;
+        pasteHint = null;
         QueuePreview();
         _urlGrowPending = true;
         return Task.CompletedTask;
     }
 
-    private async Task PasteFromClipboard()
+    // textarea.js calls readText() directly in the Paste button's click handler
+    // (user activation still valid) and forwards the text here.
+    [JSInvokable]
+    public Task OnClipboardPasted(string? text) => InvokeAsync(async () =>
     {
-        if (isSubmitting || isUpdating) return;
-
-        string? text;
-        try
-        {
-            text = await JS.InvokeAsync<string?>("ytTextarea.readClipboardText");
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            clipboardPasteAvailable = false;
-            Logger.LogWarning(ex, "Failed to read the clipboard.");
-            return;
-        }
-
         if (disposed) return;
-        if (text is null)
+        if (string.IsNullOrWhiteSpace(text))
         {
-            clipboardPasteAvailable = false;
+            pasteHint = "Clipboard is empty.";
+            StateHasChanged();
             return;
         }
-        if (text.Length == 0) return;
 
+        pasteHint = null;
         videoUrl = DownloadUrlList.MergePastedText(videoUrl, text);
         await UrlChanged();
+        _urlGrowPending = true;
         if (disposed) return;
+        StateHasChanged();
         try
         {
             await JS.InvokeVoidAsync("ytTextarea.focus", "mediaUrl");
@@ -948,15 +961,15 @@
         {
             Logger.LogWarning(ex, "Failed to focus the URL box after paste.");
         }
-    }
+    });
 
-    // textarea.js forwards Ctrl/Cmd+Enter here; StartDownload applies the same
-    // disabled-state gate (CanStartDownload) as the Download button.
+    // A failed clipboard read keeps the Paste button and shows a hint instead.
     [JSInvokable]
-    public Task OnDownloadShortcut(bool ctrlKey, bool metaKey, string? key) => InvokeAsync(async () =>
+    public Task OnClipboardPasteFailed() => InvokeAsync(() =>
     {
-        if (disposed || !DownloadUrlList.IsDownloadShortcut(ctrlKey, metaKey, key)) return;
-        await StartDownload();
+        if (disposed) return;
+        pasteHint = "Couldn't read the clipboard — long-press the link box and tap Paste.";
+        StateHasChanged();
     });
 
     private async Task AutoGrowUrlBox()
@@ -1086,6 +1099,15 @@
             try
             {
                 await JS.InvokeVoidAsync("ytTextarea.unbindDownloadShortcut", "mediaUrl");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+        if (pasteButtonBound)
+        {
+            pasteButtonBound = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytTextarea.unbindPasteButton", "pasteUrlButton");
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
         }

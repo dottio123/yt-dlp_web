@@ -53,19 +53,6 @@ public sealed class DownloadUrlListTests
     }
 
     [Theory]
-    [InlineData(true, false, "Enter", true)]
-    [InlineData(false, true, "Enter", true)]
-    [InlineData(true, true, "Enter", true)]
-    [InlineData(false, false, "Enter", false)]
-    [InlineData(true, false, "enter", false)]
-    [InlineData(true, false, "a", false)]
-    [InlineData(true, false, null, false)]
-    public void DownloadShortcutIsCtrlOrCmdPlusEnter(bool ctrlKey, bool metaKey, string? key, bool expected)
-    {
-        Assert.Equal(expected, DownloadUrlList.IsDownloadShortcut(ctrlKey, metaKey, key));
-    }
-
-    [Theory]
     [InlineData("", "https://example.com/one", "https://example.com/one")]
     [InlineData(null, "  https://example.com/one\nhttps://example.com/two  ", "https://example.com/one\nhttps://example.com/two")]
     [InlineData("https://example.com/one\n", "https://example.com/two", "https://example.com/one\nhttps://example.com/two")]

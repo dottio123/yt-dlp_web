@@ -1,9 +1,13 @@
 // YT-DLP Web: grow the multi-URL box with its content, from 2 rows up to about 8 rows;
-// Ctrl/Cmd+Enter submits it (DRH-245) and the Paste button reads the clipboard.
+// Ctrl/Cmd+Enter clicks the Download button (DRH-245 review) and the Paste button
+// reads the clipboard in its own click handler, then forwards the text to Blazor.
 (function () {
     var shortcutHandler = null;
     var shortcutElement = null;
-    var shortcutRef = null;
+    var shortcutButtonId = null;
+    var pasteHandler = null;
+    var pasteElement = null;
+    var pasteRef = null;
 
     function element(id) {
         return typeof id === 'string' ? document.getElementById(id) : id;
@@ -16,6 +20,16 @@
         } catch (e) {
             return false;
         }
+    }
+
+    function invokePaste(method, arg) {
+        if (!pasteRef) return;
+        try {
+            var result = arg === undefined
+                ? pasteRef.invokeMethodAsync(method)
+                : pasteRef.invokeMethodAsync(method, arg);
+            if (result && result.catch) result.catch(function () { });
+        } catch (e) { }
     }
 
     window.ytTextarea = {
@@ -38,41 +52,30 @@
             el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
         },
         canReadClipboard: canReadClipboard,
-        readClipboardText: function () {
-            if (!canReadClipboard()) return Promise.resolve(null);
-            // null = read failed/unavailable (hide the button); "" = clipboard is empty.
-            return navigator.clipboard.readText().then(function (text) {
-                return text || '';
-            }, function () {
-                return null;
-            });
-        },
         focus: function (id) {
             var el = element(id);
             if (el) el.focus();
         },
-        bindDownloadShortcut: function (id, ref) {
+        bindDownloadShortcut: function (id, buttonId) {
             var el = element(id);
-            if (!el || !ref) return false;
+            if (!el || typeof buttonId !== 'string' || !buttonId) return false;
             if (shortcutElement === el && shortcutHandler) {
-                shortcutRef = ref;
+                shortcutButtonId = buttonId;
                 return true;
             }
             if (shortcutElement && shortcutHandler) {
                 shortcutElement.removeEventListener('keydown', shortcutHandler, true);
             }
-            shortcutRef = ref;
             shortcutElement = el;
+            shortcutButtonId = buttonId;
             shortcutHandler = function (e) {
                 if (!e || e.repeat || e.isComposing || e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
-                // Submit instead of inserting a newline; Home re-checks the shortcut
-                // and the Download button's disabled state before starting.
+                // Submit through the real button so Blazor's click render path runs
+                // (validation/queue errors render immediately); a disabled button
+                // (nothing valid to download) is left alone.
                 e.preventDefault();
-                if (!shortcutRef) return;
-                try {
-                    var result = shortcutRef.invokeMethodAsync('OnDownloadShortcut', !!e.ctrlKey, !!e.metaKey, e.key);
-                    if (result && result.catch) result.catch(function () { });
-                } catch (err) { }
+                var btn = document.getElementById(shortcutButtonId);
+                if (btn && !btn.disabled) btn.click();
             };
             el.addEventListener('keydown', shortcutHandler, true);
             return true;
@@ -85,8 +88,60 @@
             if (!el || shortcutElement === el) {
                 shortcutHandler = null;
                 shortcutElement = null;
-                shortcutRef = null;
+                shortcutButtonId = null;
             }
+        },
+        bindPasteButton: function (id, ref) {
+            var el = element(id);
+            if (!el || !ref) return false;
+            if (pasteElement === el && pasteHandler) {
+                pasteRef = ref;
+                return true;
+            }
+            if (pasteElement && pasteHandler) {
+                try { pasteElement.removeEventListener('click', pasteHandler); } catch (e) { }
+            }
+            pasteRef = ref;
+            pasteElement = el;
+            pasteHandler = function (e) {
+                // readText() is called synchronously in this click handler, while
+                // user activation is still valid (WebKit/Safari otherwise rejects
+                // the read after a Blazor Server round trip). The text (or the
+                // failure) is then forwarded to Blazor.
+                if (!canReadClipboard()) {
+                    invokePaste('OnClipboardPasteFailed');
+                    return;
+                }
+                var reading;
+                try {
+                    reading = navigator.clipboard.readText();
+                } catch (err) {
+                    invokePaste('OnClipboardPasteFailed');
+                    return;
+                }
+                if (!reading || typeof reading.then !== 'function') {
+                    invokePaste('OnClipboardPasteFailed');
+                    return;
+                }
+                reading.then(function (text) {
+                    invokePaste('OnClipboardPasted', text || '');
+                }, function () {
+                    invokePaste('OnClipboardPasteFailed');
+                });
+            };
+            el.addEventListener('click', pasteHandler);
+            return true;
+        },
+        unbindPasteButton: function (id) {
+            // Remove from the stored element, not by id lookup: Blazor may have
+            // already reused that node as the Clear button (id gone), and the
+            // paste listener must not survive on it.
+            if (pasteElement && pasteHandler) {
+                try { pasteElement.removeEventListener('click', pasteHandler); } catch (e) { }
+            }
+            pasteHandler = null;
+            pasteElement = null;
+            pasteRef = null;
         }
     };
 })();
