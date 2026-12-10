@@ -69,6 +69,23 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
                 : Array.Empty<DownloadJobSnapshot>();
     }
 
+    // Home calls this after a render in which <DownloadNotifier> fed the current
+    // snapshot to the notification tracker. A finished row is only prunable once
+    // observed this way, so pruning can never drop a terminal outcome (batch
+    // summary, tab end mark) before the tracker has counted it.
+    public void MarkTerminalObserved(DownloadJobOwner owner, IReadOnlyList<string> jobIds)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(jobIds);
+        lock (_gate)
+        {
+            if (!_partitions.TryGetValue(owner.Id, out var partition)) return;
+            foreach (var id in jobIds)
+                if (partition.Jobs.TryGetValue(id, out var job) && IsTerminal(job.State))
+                    job.ObservedTerminal = true;
+        }
+    }
+
     public void RecordPageOpened(DownloadJobOwner owner)
     {
         lock (_gate)
@@ -147,14 +164,16 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
     }
 
     // Drops the oldest finished rows (earliest CreatedAt, then earliest UpdatedAt) until
-    // `excess` rows are gone. Queued/Downloading rows are never dropped, so a queue full
-    // of active work still rejects instead of growing past MaxRows. Pruning is atomic:
-    // when finished rows cannot make room, nothing is dropped and the caller rejects.
+    // `excess` rows are gone. Queued/Downloading rows are never dropped, and neither are
+    // finished rows the tracker has not observed yet (MarkTerminalObserved), so a queue
+    // full of active or just-finished work still rejects instead of growing past MaxRows.
+    // Pruning is atomic: when droppable rows cannot make room, nothing is dropped and
+    // the caller rejects.
     private static bool TryPruneOldestFinished(Partition partition, int excess)
     {
         if (excess <= 0) return true;
         var droppable = partition.Jobs.Values
-            .Where(job => IsTerminal(job.State))
+            .Where(job => IsTerminal(job.State) && job.ObservedTerminal)
             .OrderBy(job => job.CreatedAt)
             .ThenBy(job => job.UpdatedAt)
             .Select(job => job.Id)
@@ -268,7 +287,7 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
     private sealed class Job
     {
         public string Id = ""; public DownloadRequest Request = new(); public string? Title; public bool UseSavedCookies; public bool KeepRunning;
-        public DownloadJobState State; public DownloadProgressUpdate? Progress; public DownloadResult? Result; public string? Diagnostic;
+        public DownloadJobState State; public bool ObservedTerminal; public DownloadProgressUpdate? Progress; public DownloadResult? Result; public string? Diagnostic;
         public DateTimeOffset CreatedAt; public DateTimeOffset UpdatedAt; public DownloadJobAttempt? Attempt;
     }
 }

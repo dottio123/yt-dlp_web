@@ -69,7 +69,7 @@
             }
             @if (!HasSecureBrowserId)
             {
-                <span class="url-note">Jobs stay in this tab only. Use <a href="https://github.com/dottio123/yt-dlp_web/blob/master/docs/docker-setup.md" target="_blank" rel="noopener noreferrer">HTTPS</a> to keep jobs across reloads.</span>
+                <span class="url-note">Jobs stay in this tab only. Use <a href="https://github.com/dottio123/yt-dlp_web/blob/master/docs/docker-setup.md#reverse-proxy-setup" target="_blank" rel="noopener noreferrer">HTTPS</a> to keep jobs across reloads.</span>
             }
         </div>
         @if (UrlError is { } urlError)
@@ -344,6 +344,9 @@
     private readonly Dictionary<string, DownloadRequest> localRequests = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedResults = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedErrors = new(StringComparer.Ordinal);
+    // Last terminal state seen per job, kept after the row is pruned/cleared so a
+    // late notification click can still tell a success (History) from a failure.
+    private readonly Dictionary<string, DownloadJobState> terminalOutcomes = new(StringComparer.Ordinal);
     private string? focusedJobId;
     private readonly DownloadNotificationTracker notificationTracker = new();
     private bool? tabEndFailed;
@@ -356,8 +359,10 @@
     private DotNetObjectReference<Home>? urlBoxRef;
     private bool _scrollResultPending;
     private bool _scrollErrorPending;
+    private bool _scrollJobsPending;
     private bool _urlGrowPending;
     private bool unloadWarningActive;
+    private bool unloadWarningSyncing;
 
     private bool HasSecureBrowserId => BrowserSession.BrowserId is not null;
 
@@ -488,6 +493,12 @@
 
         if (disposed) return;
 
+        // Acknowledge first, before any JS awaits below: <DownloadNotifier> already
+        // fed this render's jobs to the tracker during OnParametersSet, so terminal
+        // rows are prunable from now on — a submit clicked during those awaits must
+        // not be rejected for rows the tracker has in fact already counted.
+        MarkObservedTerminalJobs();
+
         // The Paste button is conditional, so (re)bind its JS click handler whenever
         // it (re)appears; textarea.js reads the clipboard there, in the click itself.
         if (ShowPasteButton && !pasteButtonBound)
@@ -561,34 +572,75 @@
             }
         }
 
+        // Scroll to the Downloads list when a pruned job's notification is clicked.
+        if (_scrollJobsPending)
+        {
+            _scrollJobsPending = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytScroll.to", "download-jobs");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                Logger.LogWarning(ex, "Failed to scroll to the downloads list.");
+            }
+        }
+
         await SyncUnloadWarningAsync();
+    }
+
+    // OnAfterRender runs after <DownloadNotifier> has fed this render's jobs to the
+    // notification tracker, so acking the terminal ids here is what makes those
+    // rows prunable without losing their outcome from the tracker.
+    private void MarkObservedTerminalJobs()
+    {
+        if (disposed) return;
+        var terminalIds = jobs
+            .Where(job => job.State is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled)
+            .Select(job => job.Id)
+            .ToArray();
+        if (terminalIds.Length > 0)
+            JobRunner.MarkTerminalObserved(Owner, terminalIds);
     }
 
     // Keeps the beforeunload leave-warning in step with the active jobs: registered
     // only while downloads are active over plain HTTP, removed when none are.
+    // Single-flight: a call while one is awaiting its JS reply returns at once, and
+    // the in-flight loop re-reads ShouldWarnOnUnload after each reply until the JS
+    // state matches the current jobs (a job may finish/start during the await).
     private async Task SyncUnloadWarningAsync()
     {
-        if (disposed) return;
-        var desired = ShouldWarnOnUnload;
-        if (desired == unloadWarningActive) return;
+        if (disposed || unloadWarningSyncing) return;
+        unloadWarningSyncing = true;
         try
         {
-            await JS.InvokeVoidAsync("ytUnloadGuard.set", desired);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            return;
-        }
-        unloadWarningActive = desired;
-        if (disposed && unloadWarningActive)
-        {
-            // Disposed while the call was pending: the listener is live in JS, so remove it now.
-            unloadWarningActive = false;
-            try
+            while (!disposed && ShouldWarnOnUnload != unloadWarningActive)
             {
-                await JS.InvokeVoidAsync("ytUnloadGuard.set", false);
+                var desired = ShouldWarnOnUnload;
+                try
+                {
+                    await JS.InvokeVoidAsync("ytUnloadGuard.set", desired);
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+                {
+                    return;
+                }
+                unloadWarningActive = desired;
             }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+            if (disposed && unloadWarningActive)
+            {
+                // Disposed while a call was pending: the listener is live in JS, so remove it now.
+                unloadWarningActive = false;
+                try
+                {
+                    await JS.InvokeVoidAsync("ytUnloadGuard.set", false);
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+            }
+        }
+        finally
+        {
+            unloadWarningSyncing = false;
         }
     }
 
@@ -603,6 +655,12 @@
 
     private void ApplySnapshot(IReadOnlyList<DownloadJobSnapshot> snapshot)
     {
+        // Remember terminal outcomes even after their row leaves the list (pruned
+        // or cleared); unlike the sets below this one is not intersected with live ids.
+        foreach (var job in snapshot)
+            if (job.State is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled)
+                terminalOutcomes[job.Id] = job.State;
+
         var liveIds = snapshot.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
         localJobIds.IntersectWith(liveIds);
         batchJobIds.IntersectWith(liveIds);
@@ -1040,6 +1098,8 @@
 
     // Notification click (DRH-226 Q8), forwarded by <DownloadNotifier> for a single job:
     // open its result (or failure). Batch clicks scroll from the notifier itself.
+    // If the row was already pruned/cleared, fall back by its remembered outcome:
+    // a finished file is in History; a failure has no file, so show the Downloads list.
     private void NotificationJobClicked(string? jobId)
     {
         if (disposed) return;
@@ -1050,6 +1110,18 @@
             else if (job.State == DownloadJobState.Failed)
             {
                 ShowFailure(job);
+                StateHasChanged();
+            }
+        }
+        else if (jobId is not null && terminalOutcomes.TryGetValue(jobId, out var outcome))
+        {
+            if (outcome == DownloadJobState.Done)
+            {
+                Nav.NavigateTo("history");
+            }
+            else
+            {
+                _scrollJobsPending = true;
                 StateHasChanged();
             }
         }
@@ -1157,7 +1229,9 @@
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
         }
-        if (unloadWarningActive)
+        // While a sync is in flight it reconciles (and tears down) after its reply;
+        // only call JS directly when no sync owns the guard right now.
+        if (unloadWarningActive && !unloadWarningSyncing)
         {
             unloadWarningActive = false;
             try

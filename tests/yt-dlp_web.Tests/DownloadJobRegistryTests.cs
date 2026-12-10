@@ -48,6 +48,8 @@ public sealed class DownloadJobRegistryTests
         Assert.Equal(50, registry.List(owner).Count);
 
         // Row 51 fits by dropping exactly one oldest finished row; queued rows stay.
+        // (Finished rows are prunable only once the tracker observation is acked.)
+        registry.MarkTerminalObserved(owner, first.Select(job => job.Id).ToArray());
         var extra = registry.Submit(owner, [Submission()]);
         Assert.True(extra.Accepted);
         var visible = registry.List(owner);
@@ -77,6 +79,7 @@ public sealed class DownloadJobRegistryTests
         Assert.Equal(50, registry.List(owner).Count);
 
         // 25 more: exactly the 25 finished first-batch rows are dropped, none of the queued second batch.
+        registry.MarkTerminalObserved(owner, first.Select(job => job.Id).ToArray());
         clock.Advance(TimeSpan.FromMinutes(1));
         var third = registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs;
         Assert.Equal(25, third.Count);
@@ -95,7 +98,8 @@ public sealed class DownloadJobRegistryTests
         Assert.Equal(50, registry.List(owner).Count);
         Assert.Contains(registry.List(owner), row => row.Id == finished.Id);
 
-        // A single submit prunes that one finished row instead of blocking.
+        // A single submit prunes that one finished row instead of blocking, once acked.
+        registry.MarkTerminalObserved(owner, [finished.Id]);
         var single = registry.Submit(owner, [Submission()]);
         Assert.True(single.Accepted);
         visible = registry.List(owner);
@@ -123,6 +127,7 @@ public sealed class DownloadJobRegistryTests
         Assert.Equal(50, registry.List(owner).Count);
 
         // Three past the cap drop the three oldest finished rows only.
+        registry.MarkTerminalObserved(owner, first.Take(5).Select(job => job.Id).ToArray());
         var extra = registry.Submit(owner, Enumerable.Range(0, 3).Select(_ => Submission()).ToArray());
         Assert.True(extra.Accepted);
         var visible = registry.List(owner);
@@ -131,6 +136,51 @@ public sealed class DownloadJobRegistryTests
         Assert.All(first.Skip(3), job => Assert.Contains(visible, row => row.Id == job.Id));
         Assert.All(second, job => Assert.Contains(visible, row => row.Id == job.Id));
         Assert.All(extra.Jobs, job => Assert.Contains(visible, row => row.Id == job.Id));
+    }
+
+    [Fact]
+    public void PruningWaitsUntilTrackerObservesTerminalBatchOutcomes()
+    {
+        // DRH-246 review probe: a 2-job batch (1 success + 1 failure) finishing
+        // between tracker snapshots must not lose the failure from the batch
+        // summary or the tab end mark when a submit prunes rows past the cap.
+        var registry = new DownloadJobRegistry();
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        var tracker = new DownloadNotificationTracker();
+
+        var batch = registry.Submit(owner, [Submission(), Submission()]).Jobs;
+        tracker.Register(batch.Select(job => job.Id).ToArray());
+        // Fill the queue to the 50-row cap with untracked queued rows.
+        _ = registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs;
+        _ = registry.Submit(owner, Enumerable.Range(0, 23).Select(_ => Submission()).ToArray()).Jobs;
+        Assert.Equal(50, registry.List(owner).Count);
+        Assert.Empty(tracker.Observe(registry.List(owner), isBackground: true).Notifications);
+
+        var succeeded = batch[0];
+        var failed = batch[1];
+        Assert.True(registry.Finish(owner, succeeded.Id, new() { Success = true }));
+        Assert.True(registry.Finish(owner, failed.Id, new() { Success = false, ErrorMessage = "failed" }));
+
+        // Before the tracker observes those outcomes, pruning must not drop them:
+        // the submit that would prune rejects and both rows stay.
+        Assert.False(registry.Submit(owner, [Submission()]).Accepted);
+        Assert.Contains(registry.List(owner), row => row.Id == succeeded.Id);
+        Assert.Contains(registry.List(owner), row => row.Id == failed.Id);
+
+        // Tracker consumes the terminal snapshot: summary counts both, mark is failure.
+        var observed = tracker.Observe(registry.List(owner), isBackground: true);
+        Assert.Equal("1 finished, 1 failed", Assert.Single(observed.Notifications).Body);
+        Assert.True(observed.LastRunFailed);
+
+        // Home acks after that render; now submits prune the success (finished
+        // first), then the failure, and neither is ever re-notified.
+        registry.MarkTerminalObserved(owner, [succeeded.Id, failed.Id]);
+        Assert.True(registry.Submit(owner, [Submission()]).Accepted);
+        Assert.DoesNotContain(registry.List(owner), row => row.Id == succeeded.Id);
+        Assert.Contains(registry.List(owner), row => row.Id == failed.Id);
+        Assert.True(registry.Submit(owner, [Submission()]).Accepted);
+        Assert.DoesNotContain(registry.List(owner), row => row.Id == failed.Id);
+        Assert.Empty(tracker.Observe(registry.List(owner), isBackground: true).Notifications);
     }
 
     [Fact]
