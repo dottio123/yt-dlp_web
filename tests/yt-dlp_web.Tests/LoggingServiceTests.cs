@@ -109,6 +109,19 @@ public class LoggingServiceTests : IDisposable
     }
 
     [Fact]
+    public void NewEntries_StoreUtcTimestamps()
+    {
+        var service = new LoggingService(_tempDir);
+        var before = DateTime.UtcNow;
+
+        service.LogError("boom");
+
+        var entry = Assert.Single(service.GetLogs());
+        Assert.Equal(DateTimeKind.Utc, entry.Timestamp.Kind);
+        Assert.InRange(entry.Timestamp, before, DateTime.UtcNow);
+    }
+
+    [Fact]
     public void LogWarning_RecordsWarningForDownload()
     {
         var service = new LoggingService(_tempDir);

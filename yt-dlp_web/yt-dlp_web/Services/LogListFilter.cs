@@ -39,13 +39,14 @@ public static class LogListFilter
 
     /// <summary>
     /// Takes the latest <paramref name="maxEntries"/> entries. Callers fetch one extra
-    /// entry so <c>Truncated</c> is true only when older entries were actually dropped.
+    /// entry. <c>AtCap</c> is true when the loaded list reaches the cap, including
+    /// exactly <paramref name="maxEntries"/> entries, so the cap notice can show then too.
     /// </summary>
-    public static (List<LogEntry> Entries, bool Truncated) TakeLatest(
+    public static (List<LogEntry> Entries, bool AtCap) TakeLatest(
         IEnumerable<LogEntry> logs, int maxEntries = MaxEntries)
     {
         var list = logs.ToList();
-        if (list.Count <= maxEntries)
+        if (list.Count < maxEntries)
         {
             return (list, false);
         }
@@ -54,16 +55,59 @@ public static class LogListFilter
     }
 
     /// <summary>
-    /// Formats a log timestamp with the local UTC offset labelled, e.g. "2026-01-15 14:02:00 -05:00".
-    /// Log timestamps are stored as local wall-clock times (DateTimeOffset.Now.DateTime).
+    /// Formats a log timestamp with its local UTC offset labelled, e.g. "2026-01-15 14:02:00 -05:00".
+    /// New entries are stored in UTC, so their offset is computed from the entry's own instant
+    /// (fall-back repeats label correctly). Legacy entries stored as offset-less local wall times
+    /// keep a guessed-free label: ambiguous/invalid wall times in <paramref name="timeZone"/>
+    /// show the zone name instead of an offset.
     /// </summary>
     public static string FormatTimestamp(DateTime timestamp, TimeZoneInfo? timeZone = null)
     {
         timeZone ??= TimeZoneInfo.Local;
-        var offset = timeZone.GetUtcOffset(DateTime.SpecifyKind(timestamp, DateTimeKind.Unspecified));
-        return new DateTimeOffset(DateTime.SpecifyKind(timestamp, DateTimeKind.Unspecified), offset)
-            .ToString("yyyy-MM-dd HH:mm:ss zzz");
+
+        if (timestamp.Kind == DateTimeKind.Utc)
+        {
+            var localWall = TimeZoneInfo.ConvertTimeFromUtc(timestamp, timeZone);
+            return FormatWithOffset(localWall, timeZone.GetUtcOffset(timestamp));
+        }
+
+        if (timestamp.Kind == DateTimeKind.Local
+            && timeZone.Id == TimeZoneInfo.Local.Id
+            && (timeZone.IsAmbiguousTime(timestamp) || timeZone.IsInvalidTime(timestamp)))
+        {
+            return FormatWithZoneName(timestamp, timeZone);
+        }
+
+        if (timestamp.Kind == DateTimeKind.Unspecified
+            && (timeZone.IsAmbiguousTime(timestamp) || timeZone.IsInvalidTime(timestamp)))
+        {
+            return FormatWithZoneName(timestamp, timeZone);
+        }
+
+        // Unambiguous wall time (or a Local instant): use the offset for that moment.
+        DateTime wall;
+        TimeSpan offset;
+        if (timestamp.Kind == DateTimeKind.Local)
+        {
+            var utc = timestamp.ToUniversalTime();
+            wall = TimeZoneInfo.ConvertTimeFromUtc(utc, timeZone);
+            offset = timeZone.GetUtcOffset(utc);
+        }
+        else
+        {
+            wall = DateTime.SpecifyKind(timestamp, DateTimeKind.Unspecified);
+            offset = timeZone.GetUtcOffset(wall);
+        }
+
+        return FormatWithOffset(wall, offset);
     }
+
+    private static string FormatWithOffset(DateTime wall, TimeSpan offset) =>
+        new DateTimeOffset(DateTime.SpecifyKind(wall, DateTimeKind.Unspecified), offset)
+            .ToString("yyyy-MM-dd HH:mm:ss zzz");
+
+    private static string FormatWithZoneName(DateTime wall, TimeZoneInfo timeZone) =>
+        $"{wall:yyyy-MM-dd HH:mm:ss} {timeZone.StandardName}";
 
     private static bool Contains(string? value, string term) =>
         !string.IsNullOrEmpty(value) && value.Contains(term, StringComparison.OrdinalIgnoreCase);

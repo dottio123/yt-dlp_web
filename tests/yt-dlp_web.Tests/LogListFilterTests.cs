@@ -83,18 +83,23 @@ public class LogListFilterTests
         Assert.Equal(["thumb failed"], result.Select(e => e.Message));
     }
 
-    [Fact]
-    public void TakeLatest_TruncatedOnlyWhenOverCap()
+    [Theory]
+    [InlineData(199, false)]
+    [InlineData(200, true)]
+    [InlineData(201, true)]
+    public void TakeLatest_AtCapBoundaries(int count, bool expectedAtCap)
     {
-        var logs = Enumerable.Range(0, 5).Select(i => Entry("Info", $"m{i}")).ToList();
+        var logs = Enumerable.Range(0, count).Select(i => Entry("Info", $"m{i}")).ToList();
 
-        var (under, underTruncated) = LogListFilter.TakeLatest(logs, maxEntries: 5);
-        Assert.False(underTruncated);
-        Assert.Equal(5, under.Count);
+        var (entries, atCap) = LogListFilter.TakeLatest(logs);
 
-        var (over, overTruncated) = LogListFilter.TakeLatest(logs, maxEntries: 3);
-        Assert.True(overTruncated);
-        Assert.Equal(["m2", "m3", "m4"], over.Select(e => e.Message));
+        Assert.Equal(expectedAtCap, atCap);
+        Assert.Equal(Math.Min(count, LogListFilter.MaxEntries), entries.Count);
+        if (count > LogListFilter.MaxEntries)
+        {
+            Assert.Equal("m1", entries[0].Message);
+            Assert.Equal($"m{count - 1}", entries[^1].Message);
+        }
     }
 
     [Fact]
@@ -107,6 +112,35 @@ public class LogListFilterTests
             LogListFilter.FormatTimestamp(new DateTime(2026, 7, 15, 14, 2, 0), eastern));
         Assert.Equal("2026-01-15 14:02:00 +00:00",
             LogListFilter.FormatTimestamp(new DateTime(2026, 1, 15, 14, 2, 0), TimeZoneInfo.Utc));
+    }
+
+    [Fact]
+    public void FormatTimestamp_UtcFallBackHour_LabelsEachEntrysOwnOffset()
+    {
+        var eastern = FindEasternZone();
+
+        // Both instants are 01:30 Eastern wall time on fall-back day, with different offsets.
+        Assert.Equal("2026-11-01 01:30:00 -04:00",
+            LogListFilter.FormatTimestamp(new DateTime(2026, 11, 1, 5, 30, 0, DateTimeKind.Utc), eastern));
+        Assert.Equal("2026-11-01 01:30:00 -05:00",
+            LogListFilter.FormatTimestamp(new DateTime(2026, 11, 1, 6, 30, 0, DateTimeKind.Utc), eastern));
+    }
+
+    [Fact]
+    public void FormatTimestamp_LegacyAmbiguousWallTime_ShowsZoneNameWithoutOffset()
+    {
+        var eastern = FindEasternZone();
+        var legacy = new DateTime(2026, 11, 1, 1, 30, 0, DateTimeKind.Unspecified);
+
+        var formatted = LogListFilter.FormatTimestamp(legacy, eastern);
+
+        Assert.Equal($"2026-11-01 01:30:00 {eastern.StandardName}", formatted);
+        Assert.DoesNotContain("-04:00", formatted);
+        Assert.DoesNotContain("-05:00", formatted);
+
+        // Unambiguous legacy wall time right after the repeated hour still gets its offset.
+        Assert.Equal("2026-11-01 02:30:00 -05:00",
+            LogListFilter.FormatTimestamp(new DateTime(2026, 11, 1, 2, 30, 0, DateTimeKind.Unspecified), eastern));
     }
 
     private static TimeZoneInfo FindEasternZone()

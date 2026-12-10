@@ -51,10 +51,12 @@
     </div>
 </div>
 
-@if (isTruncated)
+@if (isAtCap)
 {
     <p class="log-cap-note small text-secondary" role="status">Showing the latest @LogListFilter.MaxEntries entries.</p>
 }
+
+<p class="visually-hidden" role="status" aria-live="polite">@copyStatusMessage</p>
 
 @if (filteredLogs.Count == 0)
 {
@@ -158,9 +160,10 @@ else
     private List<LogEntry> filteredLogs = new();
     private string currentFilter = "all";
     private string searchText = string.Empty;
-    private bool isTruncated;
+    private bool isAtCap;
     private LogEntry? copiedLog;
     private LogEntry? copyFailedLog;
+    private string copyStatusMessage = string.Empty;
 
     protected override void OnInitialized()
     {
@@ -169,10 +172,10 @@ else
 
     private void RefreshLogs()
     {
-        // Fetch one extra entry so the cap note shows only when older entries were dropped.
-        var (entries, truncated) = LogListFilter.TakeLatest(Logger.GetLogs(LogListFilter.MaxEntries + 1));
+        // Fetch one extra entry; the cap note shows when the loaded list reaches the cap.
+        var (entries, atCap) = LogListFilter.TakeLatest(Logger.GetLogs(LogListFilter.MaxEntries + 1));
         allLogs = entries;
-        isTruncated = truncated;
+        isAtCap = atCap;
         ApplyFilter();
     }
 
@@ -198,6 +201,7 @@ else
     {
         copiedLog = null;
         copyFailedLog = null;
+        copyStatusMessage = string.Empty;
         filteredLogs = LogListFilter.Apply(allLogs, currentFilter, searchText);
     }
 
@@ -205,21 +209,25 @@ else
     {
         copiedLog = null;
         copyFailedLog = null;
+        copyStatusMessage = string.Empty;
         try
         {
             var copied = await JS.InvokeAsync<bool>("ytClipboard.copy", log.Message ?? string.Empty);
             if (copied)
             {
                 copiedLog = log;
+                copyStatusMessage = "Copied error message to clipboard.";
             }
             else
             {
                 copyFailedLog = log;
+                copyStatusMessage = "Failed to copy error message.";
             }
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
         {
             copyFailedLog = log;
+            copyStatusMessage = "Failed to copy error message.";
         }
     }
 }
