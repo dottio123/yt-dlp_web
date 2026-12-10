@@ -1,0 +1,7 @@
+# Task history-video-details-review2: re-review fix round 1 + UI pass (read-only)
+
+PR: https://github.com/dottio123/yt-dlp_web/pull/37 (branch checked out here). Diff: `origin/master...HEAD`. Round 1 review: docs/orchestration/reports/history-video-details-review.md. Builder report: docs/orchestration/reports/history-video-details.md. Read-only: do NOT edit, commit or push anything except your report and screenshots.
+1. Are round 1's BLOCKERs and SHOULD-FIXes fixed? Check History.razor dispose/cancel (Interlocked.Exchange of probeCts, no StateHasChanged after dispose, no leaked CTS), MediaDetailsService timeout vs caller cancel, semaphore always released, cache cap; new tests meaningful.
+2. UI pass as in round 1 (same 6 ffmpeg test files, :7031, temp /app/config): History at 1280 and 360 wide, dark and light. Detail line is one line with ellipsis at 360, tooltip has details + token, image row shows token, Refresh while probes run causes no errors (check server log + browser console). Stop/remove the container and temp folder.
+Screenshots to docs/orchestration/reports/history-details-ui/: history-1280-dark.png, history-1280-light.png, history-360-dark.png (overwrite). List full paths.
+Report: docs/orchestration/reports/history-video-details-review2.md, BLOCKER / SHOULD-FIX / NIT + UI pass/fail, 12 lines max; end your turn with it. Do not publish pages. Report tersely. Logs over about 200 lines are never read whole: read only the failing lines.
