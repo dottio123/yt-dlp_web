@@ -720,10 +720,6 @@ a:focus {
     margin-bottom: 9px;
 }
 
-.options-sub-label {
-    margin-bottom: var(--space-2);
-}
-
 .options-sub-label-spaced {
     margin-top: var(--space-3);
 }

@@ -100,6 +100,22 @@ public class DownloadOptionsStateTests
     }
 
     [Fact]
+    public void ExtractAudio_SendsNoEmbedChaptersOrSubsButKeepsRawChoices()
+    {
+        var options = new DownloadOptionsState { ExtractAudio = true, EmbedChapters = true, EmbedSubs = true };
+
+        Assert.False(options.EffectiveEmbedChapters);
+        Assert.False(options.EffectiveEmbedSubs);
+        Assert.True(options.EmbedChapters);
+        Assert.True(options.EmbedSubs);
+
+        options.ExtractAudio = false;
+
+        Assert.True(options.EffectiveEmbedChapters);
+        Assert.True(options.EffectiveEmbedSubs);
+    }
+
+    [Fact]
     public void DirectPreview_UsesHostAndFileTypeFromUrl()
     {
         Assert.Equal("example.com · MP4",
@@ -111,10 +127,17 @@ public class DownloadOptionsStateTests
     {
         Assert.Equal("example.com · WEBM",
             LinkPreviewText.HostAndFileType("https://example.com/watch?v=1", "clip.webm"));
-        Assert.Equal("example.com",
-            LinkPreviewText.HostAndFileType("https://example.com/watch?v=1", "watch"));
+        Assert.Null(LinkPreviewText.HostAndFileType("https://example.com/watch?v=1", "watch"));
         Assert.Null(LinkPreviewText.HostAndFileType(null, null));
         Assert.Null(LinkPreviewText.HostAndFileType("", ""));
+    }
+
+    [Fact]
+    public void DirectPreview_NonMediaLinks_ReturnNull()
+    {
+        Assert.Null(LinkPreviewText.HostAndFileType("https://example.com/watch?v=12", "Ep. 12 - Foo"));
+        Assert.Null(LinkPreviewText.HostAndFileType("https://example.com/page.html", "page.html"));
+        Assert.Null(LinkPreviewText.HostAndFileType("https://soundcloud.com/artist/track", "Artist - Track"));
     }
 
     [Fact]

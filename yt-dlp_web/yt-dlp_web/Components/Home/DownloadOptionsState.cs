@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using yt_dlp_web.Services;
 
 namespace yt_dlp_web.Components.Home;
 
@@ -41,6 +42,13 @@ public sealed class DownloadOptionsState
     [JsonIgnore]
     public bool EmbedChaptersAndSubsDisabled => ExtractAudio;
 
+    /// <summary>Values sent with a download; the raw choices stay saved for when Extract audio is off again.</summary>
+    [JsonIgnore]
+    public bool EffectiveEmbedChapters => EmbedChapters && !ExtractAudio;
+
+    [JsonIgnore]
+    public bool EffectiveEmbedSubs => EmbedSubs && !ExtractAudio;
+
     /// <summary>
     /// Applies a SponsorBlock category chip click. Clicking any chip while the mode is
     /// Off switches it to Remove, keeping the chip's new checked state.
@@ -65,31 +73,24 @@ public sealed class DownloadOptionsState
 /// <summary>Secondary preview text for direct media links that have no thumbnail.</summary>
 public static class LinkPreviewText
 {
-    /// <summary>Returns "host · FILETYPE" from the URL (falling back to the title's extension).</summary>
+    /// <summary>
+    /// Returns "host · FILETYPE" only for a direct media link: the URL path (or, failing
+    /// that, the title) must end in a playable media extension per <see cref="MediaFileTypes"/>.
+    /// </summary>
     public static string? HostAndFileType(string? url, string? title = null)
     {
-        string? host = null;
-        string? extension = null;
-        if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
-        {
-            host = string.IsNullOrWhiteSpace(uri.Host) ? null : uri.Host;
-            extension = Path.GetExtension(uri.AbsolutePath);
-        }
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(uri.Host))
+            return null;
 
+        var extension = MediaFileTypes.IsPlayable(uri.AbsolutePath)
+            ? Path.GetExtension(uri.AbsolutePath)
+            : MediaFileTypes.IsPlayable(title ?? string.Empty)
+                ? Path.GetExtension(title!)
+                : null;
         if (string.IsNullOrWhiteSpace(extension))
-            extension = Path.GetExtension(title ?? string.Empty);
+            return null;
 
-        var fileType = extension?.TrimStart('.').ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(fileType))
-            fileType = null;
-
-        return (host, fileType) switch
-        {
-            (not null, not null) => $"{host} · {fileType}",
-            (not null, null) => host,
-            (null, not null) => fileType,
-            _ => null
-        };
+        return $"{uri.Host} · {extension.TrimStart('.').ToUpperInvariant()}";
     }
 }
 

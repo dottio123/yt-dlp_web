@@ -42,7 +42,7 @@
                 </div>
 
                 <div class="options-bento-card">
-                    <span class="options-section-label options-sub-label">Embed inside file</span>
+                    <span class="options-section-label">Embed inside file</span>
                     <div class="options-embed-grid">
                         <div class="form-check"><input class="form-check-input" type="checkbox" id="embedMetadata" @bind="Options.EmbedMetadata" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedMetadata">Metadata</label></div>
                         <div class="form-check"><input class="form-check-input" type="checkbox" id="embedChapters" @bind="Options.EmbedChapters" @bind:after="HandleOptionsChanged" disabled="@Options.EmbedChaptersAndSubsDisabled" /><label class="form-check-label" for="embedChapters">Chapters</label></div>
@@ -53,8 +53,8 @@
                     {
                         <p class="options-hint">@embedSubsHint</p>
                     }
-                    <span class="options-section-label options-sub-label options-sub-label-spaced">Save as separate files</span>
-                    <div class="form-check mt-2">
+                    <span class="options-section-label options-sub-label-spaced">Save as separate files</span>
+                    <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="Options.DownloadSubs" @bind:after="HandleOptionsChanged" />
                         <label class="form-check-label" for="downloadSubs">Download Subtitles</label>
                     </div>
