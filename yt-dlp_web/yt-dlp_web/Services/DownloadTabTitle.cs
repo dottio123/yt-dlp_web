@@ -1,44 +1,55 @@
 namespace yt_dlp_web.Services;
 
 /// <summary>
-/// Builds the tab title while downloads run (DRH-226: <c>42% · YT-DLP Web</c>,
-/// <c>3 downloading · 42% · YT-DLP Web</c>, <c>✓ Done · YT-DLP Web</c> /
-/// <c>✕ Failed · YT-DLP Web</c>); the idle title is the normal page title. Notification
-/// copy lives in <see cref="DownloadNotificationTracker"/>.
+/// Builds the tab title while downloads run (DRH-226: <c>42% · YT-DLP Web</c> for a
+/// single download; DRH-256: <c>1 of 3 · 50% · YT-DLP Web</c> for a batch run —
+/// finished/total over the current run with the run percent, finished counting 100 so
+/// the percent keeps rising across the batch instead of resetting per download;
+/// <c>✓ Done · YT-DLP Web</c> / <c>✕ Failed · YT-DLP Web</c> end marks); the idle title
+/// is the normal page title. Notification copy lives in
+/// <see cref="DownloadNotificationTracker"/>.
 /// </summary>
 public static class DownloadTabTitle
 {
     public const string Brand = "YT-DLP Web";
 
     /// <summary>
-    /// Tab title for a snapshot. While any job is queued or downloading, the percent is the
-    /// average across jobs that are actually downloading and reporting a percent above zero;
-    /// queued jobs count toward the active count but not the average. With nothing active, a non-null
-    /// <paramref name="lastRunFailed"/> yields the end-state title until the tab is
-    /// visible/focused again (the caller clears it then).
+    /// Tab title for a snapshot. While any job is queued or downloading, a run of more
+    /// than one job (<paramref name="runProgress"/>, fed by
+    /// <see cref="DownloadRunProgressTracker"/>; when omitted the snapshot's jobs are
+    /// treated as the run) shows <c>N of M · P% · YT-DLP Web</c>. A single download keeps
+    /// its own percent, omitted until it reports above zero. With nothing active, a
+    /// non-null <paramref name="lastRunFailed"/> yields the end-state title until the tab
+    /// is visible/focused again (the caller clears it then).
     /// </summary>
-    public static string Title(IReadOnlyList<DownloadJobSnapshot> jobs, bool? lastRunFailed = null)
+    public static string Title(IReadOnlyList<DownloadJobSnapshot> jobs, bool? lastRunFailed = null,
+        DownloadRunProgressInfo? runProgress = null)
     {
         ArgumentNullException.ThrowIfNull(jobs);
 
-        var active = jobs.Count(job => job.State is DownloadJobState.Queued or DownloadJobState.Downloading);
-        if (active > 0)
+        var active = jobs
+            .Where(job => job.State is DownloadJobState.Queued or DownloadJobState.Downloading)
+            .ToList();
+        if (active.Count > 0)
         {
-            var reporting = jobs
-                .Where(job => job.State == DownloadJobState.Downloading && job.Progress is { Percent: > 0 })
-                .Select(job => Math.Clamp(job.Progress!.Percent, 0, 100))
-                .ToList();
-            int? percent = reporting.Count == 0
-                ? null
-                : (int)Math.Round(reporting.Average(), MidpointRounding.AwayFromZero);
-
-            return (active, percent) switch
+            var run = runProgress ?? DownloadRunProgressInfo.ForJobs(jobs);
+            if (run.Total > 1)
             {
-                (1, { } value) => $"{value}% · {Brand}",
-                (> 1, { } value) => $"{active} downloading · {value}% · {Brand}",
-                (1, _) => $"Downloading · {Brand}",
-                var (count, _) => $"{count} downloading · {Brand}"
-            };
+                var percent = (int)Math.Round(Math.Clamp(run.Percent, 0, 100), MidpointRounding.AwayFromZero);
+                return $"{run.Finished} of {run.Total} · {percent}% · {Brand}";
+            }
+
+            if (active.Count == 1)
+            {
+                var job = active[0];
+                return job.State == DownloadJobState.Downloading && job.Progress is { Percent: > 0 } progress
+                    ? $"{(int)Math.Round(Math.Clamp(progress.Percent, 0, 100), MidpointRounding.AwayFromZero)}% · {Brand}"
+                    : $"Downloading · {Brand}";
+            }
+
+            // Run info says one job but several are active (should not happen via the
+            // tracker): fall back to counting the active jobs in this snapshot.
+            return $"{active.Count} downloading · {Brand}";
         }
 
         return lastRunFailed switch

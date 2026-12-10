@@ -22,14 +22,32 @@ public class DownloadTabTitleTests
             DownloadTabTitle.Title([Job(DownloadJobState.Downloading, 42)]));
 
     [Fact]
-    public void MultiTitleCountsQueuedButExcludesThemFromTheAverage() =>
-        // (50 + 34) / 2 = 42; the queued job counts toward "3 downloading" only.
-        Assert.Equal("3 downloading · 42% · YT-DLP Web",
+    public void BatchTitleIsRunBasedWithQueuedCountingZero() =>
+        // (50 + 34 + 0) / 3 = 28; nothing finished yet.
+        Assert.Equal("0 of 3 · 28% · YT-DLP Web",
             DownloadTabTitle.Title([
                 Job(DownloadJobState.Downloading, 50),
                 Job(DownloadJobState.Downloading, 34),
                 Job(DownloadJobState.Queued)
             ]));
+
+    [Fact]
+    public void BatchPercentDoesNotResetWhenAJobFinishes() =>
+        // Finished counts 100: (100 + 10) / 2 = 55, not the second job's own 10%.
+        Assert.Equal("1 of 2 · 55% · YT-DLP Web",
+            DownloadTabTitle.Title([
+                Job(DownloadJobState.Done),
+                Job(DownloadJobState.Downloading, 10)
+            ]));
+
+    [Fact]
+    public void BatchTitleUsesCallerSuppliedRunProgress() =>
+        // The tracker remembers jobs that left the snapshot (cleared mid-run), so the
+        // title can show a finished job the list no longer contains.
+        Assert.Equal("1 of 3 · 50% · YT-DLP Web",
+            DownloadTabTitle.Title(
+                [Job(DownloadJobState.Downloading, 50)],
+                runProgress: new DownloadRunProgressInfo(3, 1, 50)));
 
     [Fact]
     public void ActiveTitleWithoutReportedProgressOmitsPercent()
@@ -38,7 +56,7 @@ public class DownloadTabTitleTests
             DownloadTabTitle.Title([Job(DownloadJobState.Downloading)]));
         Assert.Equal("Downloading · YT-DLP Web",
             DownloadTabTitle.Title([Job(DownloadJobState.Downloading, 0)]));
-        Assert.Equal("2 downloading · YT-DLP Web",
+        Assert.Equal("0 of 2 · 0% · YT-DLP Web",
             DownloadTabTitle.Title([Job(DownloadJobState.Queued), Job(DownloadJobState.Downloading)]));
     }
 
@@ -74,7 +92,7 @@ public class DownloadTabTitleTests
     [Fact]
     public void PercentIsClampedAndAveraged() =>
         // 150 clamps to 100 before averaging: (100 + 50) / 2 = 75.
-        Assert.Equal("2 downloading · 75% · YT-DLP Web",
+        Assert.Equal("0 of 2 · 75% · YT-DLP Web",
             DownloadTabTitle.Title([
                 Job(DownloadJobState.Downloading, 150),
                 Job(DownloadJobState.Downloading, 50)

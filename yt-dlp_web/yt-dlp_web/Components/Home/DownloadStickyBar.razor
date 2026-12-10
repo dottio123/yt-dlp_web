@@ -24,8 +24,9 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<DownloadJobSnapshot> Jobs { get; set; } = Array.Empty<DownloadJobSnapshot>();
+    [Parameter] public DownloadRunProgressInfo? RunProgress { get; set; }
 
-    private bool downloadsOutOfView;
+    private bool downloadsNotFullyVisible;
     private bool stickyWatching;
     private bool disposed;
     private DotNetObjectReference<DownloadStickyBar>? stickyRef;
@@ -34,10 +35,10 @@
     // component's watch in stickybar.js.
     private readonly string stickyToken = Guid.NewGuid().ToString("N");
 
-    // Hidden until the observer first reports the card out of view, so an in-view
-    // card never flashes the bar on load; all text/visibility rules live in
+    // Hidden until the observer first reports the card not fully in view, so a fully
+    // visible card never flashes the bar on load; all text/visibility rules live in
     // DownloadStickyProgress.
-    private DownloadStickyProgressInfo? Info => DownloadStickyProgress.Build(Jobs, downloadsOutOfView);
+    private DownloadStickyProgressInfo? Info => DownloadStickyProgress.Build(Jobs, downloadsNotFullyVisible, RunProgress);
 
     private static string AriaLabel(DownloadStickyProgressInfo info) =>
         $"Downloads in progress: {info.Label}{(info.PercentLabel is { } percent ? $", {percent}" : "")}. Show downloads.";
@@ -69,11 +70,11 @@
             // Ask for the current state after (re)watching: observer invokes that
             // fired while the circuit was disconnected may have been lost, and the
             // live-computed answer cannot be stale the way a replayed value could.
-            var outOfView = await JS.InvokeAsync<bool>("ytStickyBar.current", "download-jobs");
+            var notFullyVisible = await JS.InvokeAsync<bool>("ytStickyBar.current", "download-jobs");
             if (disposed) return;
-            if (downloadsOutOfView != outOfView)
+            if (downloadsNotFullyVisible != notFullyVisible)
             {
-                downloadsOutOfView = outOfView;
+                downloadsNotFullyVisible = notFullyVisible;
                 StateHasChanged();
             }
         }
@@ -84,14 +85,14 @@
         }
     }
 
-    // stickybar.js raises this when the Downloads card crosses the viewport edge,
+    // stickybar.js raises this when the Downloads card's fully-visible state changes,
     // and replays the latest state on (re)watch and circuit reconnect (crossings
     // during a disconnect would otherwise be lost).
     [JSInvokable]
-    public Task OnDownloadsVisibilityChanged(bool outOfView) => InvokeAsync(() =>
+    public Task OnDownloadsVisibilityChanged(bool notFullyVisible) => InvokeAsync(() =>
     {
-        if (disposed || downloadsOutOfView == outOfView) return;
-        downloadsOutOfView = outOfView;
+        if (disposed || downloadsNotFullyVisible == notFullyVisible) return;
+        downloadsNotFullyVisible = notFullyVisible;
         StateHasChanged();
     });
 

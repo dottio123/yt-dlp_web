@@ -100,6 +100,19 @@ public static class HistoryPresentation
 
     public static string FileLabel(string fileName) => string.Join(" \u00b7 ", FileBadges(fileName));
 
+    // Clean display title for a server file: the part before the job token (the same
+    // title History groups show), or the bare file name when untokened. Never empty:
+    // a name that is only a token falls back to the clean type/container label.
+    public static string CleanTitle(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+            return string.Empty;
+
+        var name = Path.GetFileName(fileName);
+        var group = DownloadGroups.Group([new DownloadFileInfo(name, 0, DateTime.MinValue, $"download/{name}")])[0];
+        return string.IsNullOrWhiteSpace(group.Title) ? FileLabel(name) : group.Title;
+    }
+
     // Group-aware badges: when another file in the same group would get the
     // identical base label (e.g. "<token>.mp4" next to "<token>.f137.mp4"),
     // keep a token-free format discriminator (f137) on the file that has one

@@ -24,27 +24,27 @@ public class DownloadStickyProgressTests
     {
         var jobs = new[] { Job(DownloadJobState.Downloading, 42, "A Real Title") };
 
-        Assert.False(DownloadStickyProgress.ShouldShow(jobs, downloadsCardOutOfView: false));
-        Assert.Null(DownloadStickyProgress.Build(jobs, downloadsCardOutOfView: false));
+        Assert.False(DownloadStickyProgress.ShouldShow(jobs, downloadsCardNotFullyVisible: false));
+        Assert.Null(DownloadStickyProgress.Build(jobs, downloadsCardNotFullyVisible: false));
     }
 
     [Fact]
     public void HiddenWhenNothingIsActive()
     {
-        Assert.Null(DownloadStickyProgress.Build([], downloadsCardOutOfView: true));
+        Assert.Null(DownloadStickyProgress.Build([], downloadsCardNotFullyVisible: true));
         Assert.Null(DownloadStickyProgress.Build(
-            [Job(DownloadJobState.Done, title: "Done One")], downloadsCardOutOfView: true));
+            [Job(DownloadJobState.Done, title: "Done One")], downloadsCardNotFullyVisible: true));
         Assert.Null(DownloadStickyProgress.Build(
-            [Job(DownloadJobState.Failed, title: "Failed One")], downloadsCardOutOfView: true));
+            [Job(DownloadJobState.Failed, title: "Failed One")], downloadsCardNotFullyVisible: true));
         Assert.Null(DownloadStickyProgress.Build(
-            [Job(DownloadJobState.Cancelled, title: "Stopped One")], downloadsCardOutOfView: true));
+            [Job(DownloadJobState.Cancelled, title: "Stopped One")], downloadsCardNotFullyVisible: true));
     }
 
     [Fact]
     public void SingleDownloadingShowsItsTitleAndPercent()
     {
         var info = DownloadStickyProgress.Build(
-            [Job(DownloadJobState.Downloading, 42.4, "A Real Title")], downloadsCardOutOfView: true);
+            [Job(DownloadJobState.Downloading, 42.4, "A Real Title")], downloadsCardNotFullyVisible: true);
 
         Assert.NotNull(info);
         Assert.Equal("A Real Title", info.Label);
@@ -58,7 +58,7 @@ public class DownloadStickyProgressTests
     public void SingleQueuedIsIndeterminateAndSaysQueued()
     {
         var info = DownloadStickyProgress.Build(
-            [Job(DownloadJobState.Queued, title: "Waiting One")], downloadsCardOutOfView: true);
+            [Job(DownloadJobState.Queued, title: "Waiting One")], downloadsCardNotFullyVisible: true);
 
         Assert.NotNull(info);
         Assert.Equal("Waiting One", info.Label);
@@ -71,7 +71,7 @@ public class DownloadStickyProgressTests
     public void SingleDownloadingWithoutProgressHasNoPercentLabel()
     {
         var info = DownloadStickyProgress.Build(
-            [Job(DownloadJobState.Downloading, title: "Starting One")], downloadsCardOutOfView: true);
+            [Job(DownloadJobState.Downloading, title: "Starting One")], downloadsCardNotFullyVisible: true);
 
         Assert.NotNull(info);
         Assert.Null(info.PercentLabel);
@@ -79,30 +79,62 @@ public class DownloadStickyProgressTests
     }
 
     [Fact]
-    public void SeveralActiveShowsCountLabelAndAveragesReportingJobsOnly()
+    public void SeveralActiveShowsRunLabelAndRunPercent()
     {
-        // (50 + 34) / 2 = 42; the queued job counts toward "3 downloading" only.
+        // Run-based (DRH-256): (50 + 34 + 0 queued) / 3 = 28, none finished yet.
         var info = DownloadStickyProgress.Build(
             [
                 Job(DownloadJobState.Downloading, 50, "One"),
                 Job(DownloadJobState.Downloading, 34, "Two"),
                 Job(DownloadJobState.Queued, title: "Three")
             ],
-            downloadsCardOutOfView: true);
+            downloadsCardNotFullyVisible: true);
 
         Assert.NotNull(info);
-        Assert.Equal("3 downloading", info.Label);
-        Assert.Equal("42%", info.PercentLabel);
-        Assert.Equal(42, info.Percent);
+        Assert.Equal("0 of 3 downloading", info.Label);
+        Assert.Equal("28%", info.PercentLabel);
+        Assert.Equal(28, info.Percent);
         Assert.False(info.IsIndeterminate);
         Assert.Equal(3, info.ActiveCount);
+    }
+
+    [Fact]
+    public void FinishedJobsCountTowardTheRunSoPercentDoesNotReset()
+    {
+        // (100 finished + 50) / 2 = 75: the bar keeps the finished job's share.
+        var info = DownloadStickyProgress.Build(
+            [
+                Job(DownloadJobState.Done, title: "One"),
+                Job(DownloadJobState.Downloading, 50, "Two")
+            ],
+            downloadsCardNotFullyVisible: true);
+
+        Assert.NotNull(info);
+        Assert.Equal("1 of 2 downloading", info.Label);
+        Assert.Equal("75%", info.PercentLabel);
+        Assert.Equal(75, info.Percent);
+        Assert.Equal(1, info.ActiveCount);
+    }
+
+    [Fact]
+    public void CallerSuppliedRunProgressWinsOverTheSnapshot()
+    {
+        var info = DownloadStickyProgress.Build(
+            [Job(DownloadJobState.Downloading, 50, "Two")],
+            downloadsCardNotFullyVisible: true,
+            runProgress: new DownloadRunProgressInfo(3, 2, (200d + 50d) / 3d));
+
+        Assert.NotNull(info);
+        Assert.Equal("2 of 3 downloading", info.Label);
+        Assert.Equal("83%", info.PercentLabel);
+        Assert.Equal(250d / 3d, info.Percent);
     }
 
     [Fact]
     public void PercentIsClampedAbove100()
     {
         var info = DownloadStickyProgress.Build(
-            [Job(DownloadJobState.Downloading, 150, "Over One")], downloadsCardOutOfView: true);
+            [Job(DownloadJobState.Downloading, 150, "Over One")], downloadsCardNotFullyVisible: true);
 
         Assert.NotNull(info);
         Assert.Equal("100%", info.PercentLabel);
@@ -113,7 +145,7 @@ public class DownloadStickyProgressTests
     public void SingleWithoutTitleFallsBackToTheSubmittedUrlLikeTheList()
     {
         var info = DownloadStickyProgress.Build(
-            [Job(DownloadJobState.Downloading, 10)], downloadsCardOutOfView: true);
+            [Job(DownloadJobState.Downloading, 10)], downloadsCardNotFullyVisible: true);
 
         Assert.NotNull(info);
         Assert.Equal("https://example.com/watch?v=1", info.Label);
