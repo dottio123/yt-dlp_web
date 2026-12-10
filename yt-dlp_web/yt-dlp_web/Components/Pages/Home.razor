@@ -113,10 +113,16 @@
     <!-- Actions & Options Toggle -->
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div class="d-flex align-items-center flex-wrap gap-2 home-actions">
-            <button type="button" id="downloadButton" class="btn btn-youtube download-submit-btn" @onclick="StartDownload" disabled="@(!CanStartDownload)">
+            <button type="button" id="downloadButton" class="btn btn-youtube download-submit-btn @(addedFeedback is not null ? "is-added" : "")" @onclick="StartDownload" disabled="@(!CanStartDownload)">
                 @if (isSubmitting)
                 {
                     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                }
+                else if (addedFeedback is not null)
+                {
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20 6 9 17l-5-5"></path>
+                    </svg>
                 }
                 else
                 {
@@ -126,7 +132,7 @@
                         <line x1="12" y1="15" x2="12" y2="3"></line>
                     </svg>
                 }
-                <span>Download</span>
+                <span aria-live="polite">@(addedFeedback ?? "Download")</span>
             </button>
         </div>
 
@@ -196,6 +202,10 @@
                           OnJobClicked="NotificationJobClicked" />
     </HeaderControls>
 </DownloadJobList>
+
+<!-- Sticky mini progress bar (Q15): appears only while downloads are active and
+     the Downloads card above is scrolled out of view; click scrolls back to it. -->
+<DownloadStickyBar Jobs="jobs" />
 
 <!-- Inline Error Card -->
 @if (!string.IsNullOrEmpty(error))
@@ -309,6 +319,11 @@
     private int previewVersion;
     private string? rememberedQuality;
     private bool isSubmitting;
+    // Post-submit "Added ✓" button confirmation (Q15): versioned so a repeat submit
+    // restarts the ~2 s timer instead of being cleared by the previous one.
+    private string? addedFeedback;
+    private CancellationTokenSource? addedFeedbackCts;
+    private int addedFeedbackVersion;
     private bool isUpdating;
     private string? error;
     private string? errorDetails;
@@ -1225,6 +1240,9 @@
     {
         if (disposed) return;
         disposed = true;
+        addedFeedbackCts?.Cancel();
+        addedFeedbackCts?.Dispose();
+        addedFeedbackCts = null;
         UpdateService.StatusChanged -= UpdateStatusChanged;
         if (refresh is { } queueRefresh)
         {
@@ -1267,10 +1285,10 @@
         urlBoxRef = null;
     }
 
-    private Task StartDownload()
+    private async Task StartDownload()
     {
         if (!CanStartDownload)
-            return Task.CompletedTask;
+            return;
 
         CancelPreviewForDownload();
         cookieUploadSummary = null;
@@ -1292,7 +1310,7 @@
             {
                 error = urls.Count > 1 ? $"Line {i + 1}: {validation}." : validation;
                 _scrollErrorPending = true;
-                return Task.CompletedTask;
+                return;
             }
 
             submissions.Add(new DownloadJobSubmission(
@@ -1302,9 +1320,20 @@
         }
 
         isSubmitting = true;
+        StateHasChanged();
+        // Yield so the spinner renders before the (synchronous) submit runs.
+        await Task.Yield();
+        if (disposed)
+        {
+            isSubmitting = false;
+            return;
+        }
+
         try
         {
-            return SubmitRequests(submissions);
+            var submitted = SubmitRequests(submissions);
+            if (submitted > 0)
+                ShowAddedFeedback(submitted);
         }
         finally
         {
@@ -1312,7 +1341,40 @@
         }
     }
 
-    private Task SubmitRequests(IReadOnlyList<DownloadJobSubmission> submissions)
+    // Shows "Added ✓" / "Added N ✓" on the Download button for ~2 s (it stays usable
+    // meanwhile); a repeat submit cancels and restarts the timer via the version.
+    private void ShowAddedFeedback(int submittedCount)
+    {
+        addedFeedbackCts?.Cancel();
+        addedFeedbackCts?.Dispose();
+        addedFeedbackCts = new CancellationTokenSource();
+        addedFeedback = DownloadSubmitFeedback.Label(submittedCount);
+        var version = ++addedFeedbackVersion;
+        _ = ClearAddedFeedbackAfterDelayAsync(version, addedFeedbackCts.Token);
+    }
+
+    private async Task ClearAddedFeedbackAfterDelayAsync(int version, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(DownloadSubmitFeedback.Duration, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (disposed) return;
+        await InvokeAsync(() =>
+        {
+            if (disposed || version != addedFeedbackVersion) return;
+            addedFeedback = null;
+            StateHasChanged();
+        });
+    }
+
+    // Returns how many jobs admission accepted (0 = rejected, error already shown).
+    private int SubmitRequests(IReadOnlyList<DownloadJobSubmission> submissions)
     {
         var admission = JobRunner.Submit(Owner, submissions, ClientInfo.GetClientIp(), ConnectionTracker.DisconnectedToken);
         if (!admission.Accepted)
@@ -1321,7 +1383,7 @@
             errorDetails = null;
             errorHint = null;
             _scrollErrorPending = true;
-            return Task.CompletedTask;
+            return 0;
         }
 
         JobRunner.OpenPage(Owner);
@@ -1337,7 +1399,7 @@
         }
         notificationTracker.Register(admission.Jobs.Select(job => job.Id).ToArray());
         RefreshJobs();
-        return Task.CompletedTask;
+        return admission.Jobs.Count;
     }
 
     private DownloadRequest BuildRequest(string url, bool allowClip) => new()

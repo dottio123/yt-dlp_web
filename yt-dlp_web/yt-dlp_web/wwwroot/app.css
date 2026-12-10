@@ -363,6 +363,16 @@ a:focus {
     transform: none;
 }
 
+/* Post-submit "Added ✓" confirmation on the Download button (Q15): themed success
+   tint in both themes, still usable for more links while it shows. */
+.btn-youtube.download-submit-btn.is-added,
+.btn-youtube.download-submit-btn.is-added:hover:not(:disabled),
+.btn-youtube.download-submit-btn.is-added:focus:not(:disabled) {
+    background-color: var(--status-success-bg);
+    border-color: var(--status-success-border);
+    color: var(--status-success-text) !important;
+}
+
 /* Secondary Button */
 .btn-secondary {
     background-color: var(--bg-card-secondary);
@@ -1129,6 +1139,108 @@ a:focus {
 @media (max-width: 767.98px) {
     .job-row-actions {
         width: 100%;
+    }
+}
+
+/* Sticky mini progress bar (Q15): pinned bottom-centre, shown only while the
+   Downloads card is out of view. Sits above the PWA safe-area inset (never over
+   the home indicator), is narrower than the smallest phones, below modals (1050)
+   and above the sidebar (100). The mobile nav is the top bar, so nothing bottom
+   competes with it. Theme comes entirely from the CSS variables. */
+.sticky-download-bar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    z-index: 900;
+    width: min(560px, calc(100vw - 2rem));
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 14px 9px;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color-strong);
+    border-radius: var(--radius-full);
+    box-shadow: var(--shadow-md);
+    color: var(--text-main);
+    cursor: pointer;
+    text-align: left;
+    animation: stickyBarIn var(--dur-base) var(--ease-standard) both;
+}
+
+.sticky-download-bar:hover {
+    background-color: var(--bg-card-hover);
+}
+
+.sticky-download-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    width: 100%;
+}
+
+.sticky-download-bar-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.sticky-download-bar-percent {
+    flex-shrink: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent-red);
+    font-variant-numeric: tabular-nums;
+}
+
+.sticky-download-bar-track {
+    display: block;
+    width: 100%;
+    height: 4px;
+    border-radius: var(--radius-full);
+    background-color: var(--bg-input);
+    overflow: hidden;
+}
+
+.sticky-download-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-full);
+    background-color: var(--accent-red-solid);
+    transition: width var(--dur-fast) var(--ease-standard);
+}
+
+.sticky-download-bar-track.is-indeterminate .sticky-download-bar-fill {
+    width: 35%;
+    animation: jobProgressPulse 1.4s var(--ease-standard) infinite;
+}
+
+@keyframes stickyBarIn {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sticky-download-bar {
+        animation: none;
+    }
+
+    .sticky-download-bar-track.is-indeterminate .sticky-download-bar-fill {
+        width: 100%;
+        animation: none;
+        opacity: 0.45;
     }
 }
 

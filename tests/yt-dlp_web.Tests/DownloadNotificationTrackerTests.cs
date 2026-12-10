@@ -253,6 +253,116 @@ public class DownloadNotificationTrackerTests
         var observed = tracker.Observe([Job("other", DownloadJobState.Done)], isBackground: true);
 
         Assert.Empty(observed.Notifications);
+        Assert.Empty(observed.StartedNotifications);
         Assert.Null(observed.LastRunFailed);
+    }
+
+    [Fact]
+    public void SingleStartedNotifiesOnceOnFirstObserveEvenInForeground()
+    {
+        var tracker = new DownloadNotificationTracker();
+        tracker.Register(["s1"]);
+
+        // Started is the Q15 exception to the background-only rule for finish/fail.
+        var started = tracker.Observe(
+            [Job("s1", DownloadJobState.Downloading, title: "A Real Title")], isBackground: false);
+        var notification = Assert.Single(started.StartedNotifications);
+        Assert.Equal(DownloadNotificationKind.Started, notification.Kind);
+        Assert.Equal("A Real Title", notification.Title);
+        Assert.Equal("Download started", notification.Body);
+        Assert.Equal("s1", notification.JobId);
+        Assert.Null(notification.BatchId);
+        // The finish/fail list is untouched by a start.
+        Assert.Empty(started.Notifications);
+
+        Assert.Empty(tracker.Observe(
+            [Job("s1", DownloadJobState.Downloading, title: "A Real Title")], isBackground: false).StartedNotifications);
+    }
+
+    [Fact]
+    public void SingleStartedNeverShowsTheSubmittedUrl()
+    {
+        var tracker = new DownloadNotificationTracker();
+        tracker.Register(["s1"]);
+
+        var started = tracker.Observe(
+            [Job("s1", DownloadJobState.Queued, url: "https://youtube.com/watch?v=secret-token")],
+            isBackground: true);
+
+        var notification = Assert.Single(started.StartedNotifications);
+        Assert.Equal("youtube.com", notification.Title);
+        Assert.DoesNotContain("secret", notification.Title + notification.Body);
+    }
+
+    [Fact]
+    public void SingleStartedFallsBackToGenericNameWhenJobAlreadyGone()
+    {
+        var tracker = new DownloadNotificationTracker();
+        tracker.Register(["s1"]);
+
+        var started = tracker.Observe([], isBackground: true);
+
+        var notification = Assert.Single(started.StartedNotifications);
+        Assert.Equal("Download", notification.Title);
+        Assert.Equal("s1", notification.JobId);
+    }
+
+    [Fact]
+    public void BatchStartedSummarizesCountAndSharesTheBatchIdWithTheEndSummary()
+    {
+        var tracker = new DownloadNotificationTracker();
+        tracker.Register(["a1", "a2", "a3"]);
+
+        var started = tracker.Observe(
+            [
+                Job("a1", DownloadJobState.Queued), Job("a2", DownloadJobState.Queued),
+                Job("a3", DownloadJobState.Downloading)
+            ],
+            isBackground: false);
+        var notification = Assert.Single(started.StartedNotifications);
+        Assert.Equal(DownloadNotificationKind.Started, notification.Kind);
+        Assert.Equal("Downloads started", notification.Title);
+        Assert.Equal("3 downloads started", notification.Body);
+        Assert.Null(notification.JobId);
+        Assert.False(string.IsNullOrWhiteSpace(notification.BatchId));
+        Assert.Empty(started.Notifications);
+
+        var ended = tracker.Observe(
+            [
+                Job("a1", DownloadJobState.Done), Job("a2", DownloadJobState.Done),
+                Job("a3", DownloadJobState.Failed)
+            ],
+            isBackground: true);
+        Assert.Empty(ended.StartedNotifications);
+        Assert.Equal(notification.BatchId, Assert.Single(ended.Notifications).BatchId);
+    }
+
+    [Fact]
+    public void StartedPrecedesFinishWhenFirstSnapshotIsAlreadyTerminal()
+    {
+        var tracker = new DownloadNotificationTracker();
+        tracker.Register(["s1"]);
+
+        var observed = tracker.Observe(
+            [Job("s1", DownloadJobState.Failed, title: "Fast Fail")], isBackground: true);
+
+        Assert.Equal("Download started", Assert.Single(observed.StartedNotifications).Body);
+        var ended = Assert.Single(observed.Notifications);
+        Assert.Equal(DownloadNotificationKind.Ended, ended.Kind);
+        Assert.Equal("Failed", ended.Body);
+    }
+
+    [Fact]
+    public void RetryDoesNotReAnnounceStarted()
+    {
+        var tracker = new DownloadNotificationTracker();
+        tracker.Register(["s1"]);
+        Assert.Single(tracker.Observe([Job("s1", DownloadJobState.Downloading)], isBackground: true).StartedNotifications);
+        Assert.Single(tracker.Observe([Job("s1", DownloadJobState.Failed, title: "First Try")], isBackground: true).Notifications);
+
+        tracker.ReplaceJob("s1", "s2");
+        var retried = tracker.Observe([Job("s2", DownloadJobState.Downloading, title: "Second Try")], isBackground: true);
+
+        Assert.Empty(retried.StartedNotifications);
     }
 }

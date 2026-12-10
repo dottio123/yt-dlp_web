@@ -60,6 +60,10 @@
 
         if (NotifyEnabled)
         {
+            // Started first, so a job that starts and ends inside one snapshot is
+            // announced in that order; the kind picks showStarted vs show below.
+            foreach (var notification in observation.StartedNotifications)
+                pending.Enqueue(notification);
             foreach (var notification in observation.Notifications)
                 pending.Enqueue(notification);
         }
@@ -106,7 +110,12 @@
             var notification = pending.Dequeue();
             try
             {
-                await JS.InvokeVoidAsync("ytNotify.show", notification.Title, notification.Body, notification.JobId, notification.BatchId);
+                // Started notifications skip notify.js's background-only gate (and
+                // auto-close there); finish/fail keep the Q2 rule.
+                if (notification.Kind == DownloadNotificationKind.Started)
+                    await JS.InvokeVoidAsync("ytNotify.showStarted", notification.Title, notification.Body, notification.JobId, notification.BatchId);
+                else
+                    await JS.InvokeVoidAsync("ytNotify.show", notification.Title, notification.Body, notification.JobId, notification.BatchId);
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException)
             {
@@ -189,6 +198,20 @@
             await OnJobClicked.InvokeAsync(jobId);
             return;
         }
+        await ScrollToDownloadsAsync();
+    });
+
+    // Started notification click (Q15): the job has no result to open yet, so focus
+    // the Downloads list (notify.js already focused the tab itself).
+    [JSInvokable]
+    public Task OnStartedNotificationClicked(string? jobId) => InvokeAsync(async () =>
+    {
+        if (disposed) return;
+        await ScrollToDownloadsAsync();
+    });
+
+    private async Task ScrollToDownloadsAsync()
+    {
         try
         {
             await JS.InvokeVoidAsync("ytScroll.to", "download-jobs");
@@ -197,7 +220,7 @@
         {
             Logger.LogWarning(ex, "Failed to scroll to the downloads list.");
         }
-    });
+    }
 
     public async ValueTask DisposeAsync()
     {
