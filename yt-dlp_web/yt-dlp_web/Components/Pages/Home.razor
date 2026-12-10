@@ -772,8 +772,8 @@
     // restored pruned error replaced another job's armed sign-in failure, the
     // prompt (and its "Try again") must not show beside it and retry that
     // other download.
-    private bool ShowCookieRetryPrompt => cookieRetryJobId is not null &&
-        cookieRetryJobId == errorJobId;
+    private bool ShowCookieRetryPrompt =>
+        CookieRetryBinding.AppliesToDisplayedFailure(cookieRetryJobId, errorJobId);
 
     private void ShowResult(DownloadJobSnapshot job)
     {
@@ -1235,7 +1235,14 @@
     {
         uploadingCookies = uploading;
         if (uploading)
-            signInRetryJobId = cookieRetryJobId;
+        {
+            // Bind the retry id only when the prompt applies to the displayed
+            // failure. The generic upload (no saved cookies yet) stays visible
+            // beside a restored pruned error, but must not capture another
+            // job's armed id — then the upload just saves cookies, retrying
+            // nothing (CookiesSubmitted returns early on a null id).
+            signInRetryJobId = CookieRetryBinding.JobIdToBindAtUploadStart(cookieRetryJobId, errorJobId);
+        }
     }
 
     private Task CookiesSubmitted(string? summary)
