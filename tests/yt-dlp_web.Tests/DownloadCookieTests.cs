@@ -503,7 +503,7 @@ public sealed class DownloadCookieTests : IDisposable
                   echo "$!" > "$root/descendant"
                   echo "$$" > "$root/pid"
                   touch "$out.part"
-                  printf '%s\n' 'download-progress:25%|10MiB|N/A|1MiB/s|00:05'
+                  printf '%s\n' 'download-progress:25%|10MiB|N/A|1MiB/s|00:05|Fixture Title'
                   wait
                   ;;
                 *) touch "$out" ;;
@@ -535,7 +535,7 @@ public sealed class DownloadCookieTests : IDisposable
             sed 's/synthetic-secret/new-cookie-value/' "$cookies" > "$cookies.new"
             cat "$cookies.new" > "$cookies"
             rm "$cookies.new"
-            printf '%s\n' 'download-progress:25%|10MiB synthetic-secret|N/A|1MiB/s synthetic-secret|00:05 synthetic-secret'
+            printf '%s\n' 'download-progress:25%|10MiB synthetic-secret|N/A|1MiB/s synthetic-secret|00:05 synthetic-secret|Fixture Title'
             case "$(cat "$root/mode")" in
               success) touch "$out" ;;
               hold) touch "$out.part" "$root/ready"; while [ ! -f "$root/release" ]; do sleep 0.01; done; touch "$out" ;;

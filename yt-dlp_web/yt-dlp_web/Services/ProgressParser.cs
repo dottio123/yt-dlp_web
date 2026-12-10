@@ -5,10 +5,15 @@ using System.Text.RegularExpressions;
 
 public sealed class ProgressParser
 {
+    // The title rides on every progress line as the last field so one template feeds both.
+    // Splitting is bounded (6 parts) so a title containing '|' stays whole.
     public const string Template =
-        "download-progress:%(progress._percent_str)s|%(progress._total_bytes_str)s|%(progress._total_bytes_estimate_str)s|%(progress._speed_str)s|%(progress._eta_str)s";
+        "download-progress:%(progress._percent_str)s|%(progress._total_bytes_str)s|%(progress._total_bytes_estimate_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(info.title)s";
+
+    private const int MaxTitleLength = 300;
 
     private static readonly Regex AnsiRegex = new(@"\x1B\[[^@-~]*[@-~]", RegexOptions.Compiled);
+    private static readonly Regex ControlRegex = new(@"\p{Cc}", RegexOptions.Compiled);
     private const string Number = @"[0-9]{1,16}(?:\.[0-9]{1,8})?";
     private const string Size = "(" + Number + @") *(B|[KMGTPEZY]iB)";
     private static readonly Regex PercentRegex = new(@"\A(" + Number + @")%\z");
@@ -19,10 +24,18 @@ public sealed class ProgressParser
     private DateTime _lastStatsTime = DateTime.MinValue;
     private string? _stableSpeed;
     private string? _stableEta;
+    private string? _title;
     private double _lastReportedPercent = -1;
     private DateTime _lastEmitTime = DateTime.MinValue;
 
     public DownloadProgressUpdate? Parse(string line, DateTime utcNow)
+    {
+        var update = ParseLine(line, utcNow);
+        if (update is not null && _title is not null && update.Title is null) update.Title = _title;
+        return update;
+    }
+
+    private DownloadProgressUpdate? ParseLine(string line, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(line)) return null;
 
@@ -31,14 +44,17 @@ public sealed class ProgressParser
 
         if (clean.StartsWith("download-progress:", StringComparison.OrdinalIgnoreCase))
         {
-            var rawParts = clean.Substring("download-progress:".Length).Split('|');
-            if (rawParts.Length == 5)
+            var rawParts = clean.Substring("download-progress:".Length).Split('|', 6);
+            if (rawParts.Length == 6)
             {
                 var percentMatch = PercentRegex.Match(rawParts[0].Trim());
                 if (percentMatch.Success &&
                     double.TryParse(percentMatch.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var percent) &&
                     percent is >= 0 and <= 100)
                 {
+                    var title = NormalizeTitle(rawParts[5]);
+                    if (title is not null && !string.Equals(title, "NA", StringComparison.Ordinal)) _title = title;
+
                     var total = CleanValue(rawParts[1], SizeRegex);
                     var estimate = CleanValue(rawParts[2], SizeRegex);
                     var effectiveTotal = total ?? estimate;
@@ -180,6 +196,13 @@ public sealed class ProgressParser
         }
 
         return null;
+    }
+
+    private static string? NormalizeTitle(string raw)
+    {
+        var title = ControlRegex.Replace(raw, " ").Trim();
+        if (title.Length == 0) return null;
+        return title.Length > MaxTitleLength ? title[..MaxTitleLength].TrimEnd() : title;
     }
 
     private static string? CleanValue(string raw, Regex pattern)

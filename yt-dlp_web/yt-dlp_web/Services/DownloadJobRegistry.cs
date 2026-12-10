@@ -15,6 +15,7 @@ public sealed record DownloadJobSubmission(DownloadRequest Request, bool UseSave
 public sealed record DownloadJobSnapshot(
     string Id,
     string Url,
+    string? Title,
     DownloadJobState State,
     DownloadProgressUpdate? Progress,
     DownloadResult? Result,
@@ -80,7 +81,8 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
         lock (_gate)
         {
             if (!TryFind(owner, id, out var partition, out var job) || IsTerminal(job.State)) return false;
-            job.Progress = Clone(update);
+            if (!string.IsNullOrWhiteSpace(update.Title)) job.Title = Limit(update.Title);
+            if (!update.TitleOnly) job.Progress = Clone(update);
             if (update.IsAcquired) job.State = DownloadJobState.Downloading;
             job.UpdatedAt = _clock.GetUtcNow();
             return true;
@@ -160,6 +162,7 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
             var now = partition.LastActivity = _clock.GetUtcNow();
             var retry = NewJob(owner, new(old.Request, useSavedCookies ?? old.UseSavedCookies, old.KeepRunning),
                 now, old.Request.ClientIp, createAttempt);
+            retry.Title = old.Title;
             partition.Jobs.Remove(id);
             partition.Jobs.Add(retry.Id, retry);
             replacement = Snapshot(retry);
@@ -211,7 +214,7 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
         return job;
     }
 
-    private static DownloadJobSnapshot Snapshot(Job job) => new(job.Id, job.Request.Url ?? "", job.State,
+    private static DownloadJobSnapshot Snapshot(Job job) => new(job.Id, job.Request.Url ?? "", job.Title, job.State,
         job.Progress is null ? null : Clone(job.Progress), job.Result is null ? null : Clone(job.Result),
         job.Diagnostic, job.CreatedAt, job.UpdatedAt);
 
@@ -219,7 +222,7 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
     private static string? Limit(string? value) => value is { Length: > 500 } ? value[..500] : value;
     private static DownloadProgressUpdate Clone(DownloadProgressUpdate value) => new()
     {
-        Percent = value.Percent, Speed = Limit(value.Speed), Eta = Limit(value.Eta), DownloadedSize = Limit(value.DownloadedSize),
+        Percent = value.Percent, Title = Limit(value.Title), Speed = Limit(value.Speed), Eta = Limit(value.Eta), DownloadedSize = Limit(value.DownloadedSize),
         TotalSize = Limit(value.TotalSize), StatusMessage = Limit(value.StatusMessage) ?? "", IsIndeterminate = value.IsIndeterminate, IsAcquired = value.IsAcquired
     };
     private static DownloadRequest Clone(DownloadRequest value) => new()
@@ -245,7 +248,7 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
     }
     private sealed class Job
     {
-        public string Id = ""; public DownloadRequest Request = new(); public bool UseSavedCookies; public bool KeepRunning;
+        public string Id = ""; public DownloadRequest Request = new(); public string? Title; public bool UseSavedCookies; public bool KeepRunning;
         public DownloadJobState State; public DownloadProgressUpdate? Progress; public DownloadResult? Result; public string? Diagnostic;
         public DateTimeOffset CreatedAt; public DateTimeOffset UpdatedAt; public DownloadJobAttempt? Attempt;
     }

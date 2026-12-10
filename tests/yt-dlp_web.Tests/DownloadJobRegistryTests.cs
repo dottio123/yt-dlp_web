@@ -204,6 +204,25 @@ public sealed class DownloadJobRegistryTests
             Assert.Contains(visible, row => row.Id == replacement.Id);
     }
 
+    [Fact]
+    public void ProgressTitleIsStoredAndTitleOnlyUpdatesKeepProgress()
+    {
+        var registry = new DownloadJobRegistry();
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        var job = Assert.Single(registry.Submit(owner, [Submission("https://example.com/title")]).Jobs);
+
+        Assert.True(registry.UpdateProgress(owner, job.Id, new() { Percent = 42, IsAcquired = true }));
+        Assert.True(registry.UpdateProgress(owner, job.Id, new() { Title = "Video Title", TitleOnly = true }));
+
+        var row = Assert.Single(registry.List(owner));
+        Assert.Equal("Video Title", row.Title);
+        Assert.Equal(42, row.Progress!.Percent);
+        Assert.True(registry.Finish(owner, job.Id, new() { ErrorMessage = "failed" }));
+        Assert.Equal("Video Title", Assert.Single(registry.List(owner)).Title);
+        Assert.True(registry.TryRetry(owner, job.Id, out var retry));
+        Assert.Equal("Video Title", retry!.Title);
+    }
+
     private static DownloadJobSubmission Submission(string url = "https://example.com") => new(new DownloadRequest { Url = url });
 
     private sealed class TestClock(DateTimeOffset now) : TimeProvider

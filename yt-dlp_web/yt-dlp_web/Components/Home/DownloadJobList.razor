@@ -45,12 +45,13 @@
             @foreach (var job in Jobs)
             {
                 var title = JobTitle(job);
+                var tooltip = DownloadJobDisplay.Tooltip(job.Title, job.Url);
                 var terminal = IsTerminal(job.State);
                 <li class="job-row @(job.Id == FocusedJobId ? "is-focused" : "")">
                     <div class="job-row-main">
                         <div class="job-row-heading">
                             <span class="status-pill @StatusClass(job.State)">@StatusText(job.State)</span>
-                            <span class="job-row-title" title="@title">@title</span>
+                            <span class="job-row-title" title="@tooltip">@title</span>
                         </div>
                         <div class="job-row-meta">
                             @if (job.State is DownloadJobState.Queued)
@@ -174,12 +175,8 @@
         _ => "status-pill-warning"
     };
 
-    private static string JobTitle(DownloadJobSnapshot job)
-    {
-        if (job.State == DownloadJobState.Done && !string.IsNullOrEmpty(job.Result?.File))
-            return Path.GetFileName(job.Result.File);
-        return string.IsNullOrWhiteSpace(job.Url) ? "Download" : job.Url;
-    }
+    private static string JobTitle(DownloadJobSnapshot job) =>
+        DownloadJobDisplay.Title(job.State, job.Title, job.Url, job.Result?.File);
 
     private static string FailureReason(DownloadJobSnapshot job) =>
         job.Result?.FriendlyError ?? job.Result?.ErrorMessage ?? job.Diagnostic ?? "Download failed.";

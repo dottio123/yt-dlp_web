@@ -632,11 +632,14 @@ a:focus {
 
 .arrive-reveal {
     display: grid;
+    grid-template-columns: 100%;
     grid-template-rows: 1fr;
     animation: revealOpen var(--dur-reveal) var(--ease-out) both;
 }
 
 .arrive-reveal-inner {
+    min-width: 0;
+    max-width: 100%;
     min-height: 0;
     animation: revealClip var(--dur-reveal) linear both;
 }

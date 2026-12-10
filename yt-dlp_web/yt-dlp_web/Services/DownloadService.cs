@@ -9,6 +9,9 @@ namespace yt_dlp_web.Services;
 public class DownloadProgressUpdate
 {
     public double Percent { get; set; }
+    public string? Title { get; set; }
+    // The title line repeats on every progress tick; only the job title should change.
+    public bool TitleOnly { get; set; }
     public string? Speed { get; set; }
     public string? Eta { get; set; }
     public string? DownloadedSize { get; set; }
