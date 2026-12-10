@@ -7,18 +7,18 @@ Each finding was re-checked against current code before touching it.
 
 ## 1. Package 3 — collapsed History groups built full file tables
 
-- **Done.** `Components/Pages/History.razor`: `<HistoryFileTable>` is now
-  rendered only inside `@if (groupExpanded[group])`, so collapsed groups never
-  build their per-file rows or `FileRows` badges. The subrow,
-  `.collapsible-reveal` wrapper, `inert`/`aria-hidden` handling and the
-  `aria-controls` target div are unchanged, as are selection and ZIP state
-  (both derive from the group header rows, not the file table). The expand
-  toggle that collapses a group sits outside the subrow, so unmounting the
-  table does not strand keyboard focus.
-- Note: per the brief's "only for expanded groups" wording, the table unmounts
-  on collapse rather than being retained after first expansion for the close
-  animation, so a collapsing reveal now has no mounted content to animate.
-  Flagging in case the lead wants the retain-after-first-mount variant instead.
+- **Done.** `Components/Pages/History.razor`: `<HistoryFileTable>` is mounted
+  lazily — groups are added to `mountedTableGroups` the first time they are
+  expanded (`ToggleGroup`), and the table renders only for mounted groups, so
+  never-expanded collapsed groups never build their per-file rows or `FileRows`
+  badges. Once mounted, a table stays mounted while collapsed (the existing
+  `inert`/`aria-hidden` wrapper applies), so the close transition animates as
+  on master. `RefreshList` intersects the mounted set with the current groups,
+  forgetting tables for groups that no longer exist (a successful refresh
+  creates new group instances, so the set empties; a failed refresh keeps it).
+  The subrow, `.collapsible-reveal` wrapper and `aria-controls` target div are
+  unchanged, as are selection and ZIP state (both derive from the group header
+  rows, not the file table).
 
 ## 2. Package 5 — Logs search/clipboard renders recounted three times
 
@@ -88,8 +88,8 @@ Each finding was re-checked against current code before touching it.
 
 ## Behaviour changes
 
-Only the intended History change: collapsed groups' file tables are no longer
-built or rendered (and unmount on collapse, per section 1). Log tab counts are
+Only the intended History change: never-expanded groups' file tables are no
+longer built or rendered (per section 1). Log tab counts are
 the same values, computed once per refresh instead of per render. All CSS
 consolidations above are computed-style identical by inspection (same values,
 same specificity, same breakpoint).
@@ -99,11 +99,11 @@ same specificity, same breakpoint).
 ```
  tests/yt-dlp_web.Tests/LogListFilterTests.cs                          | 35 ++++++---
  yt-dlp_web/yt-dlp_web/Components/Layout/NavMenu.razor.css             | 12 ++---
- yt-dlp_web/yt-dlp_web/Components/Pages/History.razor                  |  7 ++--
+ yt-dlp_web/yt-dlp_web/Components/Pages/History.razor                  | 24 +++++++++++----
  yt-dlp_web/yt-dlp_web/Components/Pages/Logs.razor                     | 16 +++++--
  yt-dlp_web/yt-dlp_web/Services/LogListFilter.cs                       | 27 +++++++++--
  yt-dlp_web/yt-dlp_web/wwwroot/app.css                                 | 30 +++++-----------
- 6 files changed, 84 insertions(+), 43 deletions(-)
+ 6 files changed, 97 insertions(+), 47 deletions(-)
 ```
 
 ## Verification
