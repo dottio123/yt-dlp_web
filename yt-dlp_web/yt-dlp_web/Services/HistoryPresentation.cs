@@ -60,6 +60,14 @@ public static class HistoryPresentation
             ? $"Deleted the download ({Counted(fileCount, "file", "files")})."
             : $"Deleted all {Counted(downloadCount, "download", "downloads")} ({Counted(fileCount, "file", "files")}).";
 
+    // Hint shown next to the toolbar zip button when the selection exceeds
+    // the POST /download-zip token cap (button disabled in that case, so a
+    // 400 never replaces the page); empty within the cap.
+    public static string ZipLimitHint(int zipTokenCount) =>
+        zipTokenCount > DownloadZipHelper.MaxTokenCount
+            ? $"Select at most {DownloadZipHelper.MaxTokenCount} downloads to zip"
+            : string.Empty;
+
     // Tokens of the selected groups that can be zipped (untokened groups are
     // single loose files and have no token for /download-zip).
     public static IReadOnlyList<string> ZipTokensFor(IReadOnlyList<DownloadGroup> selectedGroups) =>

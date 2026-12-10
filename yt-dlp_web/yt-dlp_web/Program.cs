@@ -234,13 +234,13 @@ app.MapGet("/download-zip/{token}", async (string token, IDownloadStore store, H
         // Client aborted mid-zip: return quietly, no unhandled error log.
         return new EmptyResult();
     }
-    catch (IOException)
+    catch (Exception ex) when (ex is IOException or ObjectDisposedException)
     {
-        // Client aborted mid-zip: return quietly.
-        return new EmptyResult();
-    }
-    catch (ObjectDisposedException)
-    {
+        // Client abort: return quietly. A file-read failure while the client
+        // is still connected must abort the response, not end it normally --
+        // otherwise the browser saves a zip that is quietly missing data.
+        if (!ctx.RequestAborted.IsCancellationRequested)
+            ctx.Abort();
         return new EmptyResult();
     }
 
@@ -254,15 +254,29 @@ app.MapGet("/download-zip/{token}", async (string token, IDownloadStore store, H
 // Single-group zips reuse GET /download-zip/{token} above.
 app.MapPost("/download-zip", async (HttpContext ctx, IDownloadStore store) =>
 {
+    // Bound the body before parsing anything: 50 tokens never approach
+    // 16 KB, so oversize requests fail (413) instead of being buffered.
+    var maxBody = ctx.Features.Get<IHttpMaxRequestBodySizeFeature>();
+    if (maxBody is not null)
+        maxBody.MaxRequestBodySize = DownloadZipHelper.MaxRequestBodyBytes;
+
+    // Only the toolbar form encoding or JSON; multipart (buffered file
+    // parts) and anything else is refused before a byte is read.
+    var mediaType = (ctx.Request.ContentType?.Split(';')[0].Trim() ?? string.Empty).ToLowerInvariant();
+    var isForm = mediaType == "application/x-www-form-urlencoded";
+    var isJson = mediaType == "application/json";
+    if (!isForm && !isJson)
+        return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
     List<string> tokens;
-    if (ctx.Request.HasFormContentType)
+    try
     {
-        var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
-        tokens = form["tokens"].Select(token => token ?? string.Empty).ToList();
-    }
-    else
-    {
-        try
+        if (isForm)
+        {
+            var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+            tokens = form["tokens"].Select(token => token ?? string.Empty).ToList();
+        }
+        else
         {
             using var doc = await JsonDocument.ParseAsync(ctx.Request.Body, cancellationToken: ctx.RequestAborted);
             var root = doc.RootElement;
@@ -301,10 +315,20 @@ app.MapPost("/download-zip", async (HttpContext ctx, IDownloadStore store) =>
                 tokens.Add(element.GetString()!);
             }
         }
-        catch (JsonException)
-        {
-            return Results.BadRequest();
-        }
+    }
+    catch (BadHttpRequestException ex)
+    {
+        // Oversize body (413 from Kestrel's max-body-size feature) etc.
+        return Results.StatusCode(ex.StatusCode);
+    }
+    catch (InvalidDataException)
+    {
+        // e.g. form value count over the limit -- a client error, not a 500.
+        return Results.BadRequest();
+    }
+    catch (JsonException)
+    {
+        return Results.BadRequest();
     }
 
     // Empty list, over-cap list, or any malformed/traversal token -> 400.
@@ -355,12 +379,12 @@ app.MapPost("/download-zip", async (HttpContext ctx, IDownloadStore store) =>
     {
         return new EmptyResult();
     }
-    catch (IOException)
+    catch (Exception ex) when (ex is IOException or ObjectDisposedException)
     {
-        return new EmptyResult();
-    }
-    catch (ObjectDisposedException)
-    {
+        // As on the GET handler: abort unless the client aborted, so a
+        // failed file read never yields a quietly truncated zip.
+        if (!ctx.RequestAborted.IsCancellationRequested)
+            ctx.Abort();
         return new EmptyResult();
     }
 

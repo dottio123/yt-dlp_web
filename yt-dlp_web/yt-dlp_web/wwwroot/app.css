@@ -1927,6 +1927,12 @@ dialog.modal-dialog-custom.confirm-dialog {
     overflow-wrap: anywhere;
 }
 
+/* Focus lands here after a confirmed delete (tabindex="-1"): show it. */
+.history-status-callout:focus {
+    outline: 2px solid var(--status-success-border);
+    outline-offset: 2px;
+}
+
 /* Logs Page */
 .log-filters {
     display: flex;

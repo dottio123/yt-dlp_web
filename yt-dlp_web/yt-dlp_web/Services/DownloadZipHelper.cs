@@ -13,7 +13,8 @@ public static class DownloadZipHelper
 
     // OS-independent unsafe set: Windows forbidden chars <>:"/\|?* plus control chars.
     // Space is deliberately NOT here: ContentDispositionHeaderValue quotes the value,
-    // so "My Show" stays "My Show.zip". Tab is already caught by c < 32.
+    // so "My Show" stays "My Show.zip". Tab and DEL are caught by c < 32 || c == 127
+    // (Kestrel rejects raw DEL in headers).
     private static readonly HashSet<char> UnsafeFileNameChars = new()
     {
         '<', '>', ':', '"', '/', '\\', '|', '?', '*', ';'
@@ -22,6 +23,10 @@ public static class DownloadZipHelper
     // Cap for the multi-group POST /download-zip endpoint: bounds the token
     // list (and therefore the number of groups streamed into one response).
     public const int MaxTokenCount = 50;
+
+    // Request-body cap for POST /download-zip: 50 tokens need well under
+    // 2 KB, so 16 KB refuses oversize bodies before parsing (413).
+    public const long MaxRequestBodyBytes = 16 * 1024;
 
     public static bool IsValidToken(string? token) =>
         !string.IsNullOrEmpty(token) && TokenRegex.IsMatch(token);
@@ -87,7 +92,7 @@ public static class DownloadZipHelper
         var sb = new StringBuilder(title.Length);
         foreach (var c in title)
         {
-            if (c < 32 || UnsafeFileNameChars.Contains(c))
+            if (c < 32 || c == 127 || UnsafeFileNameChars.Contains(c))
                 sb.Append('_');
             else
                 sb.Append(c);

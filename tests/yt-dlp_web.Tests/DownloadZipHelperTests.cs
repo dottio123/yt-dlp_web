@@ -158,4 +158,19 @@ public class DownloadZipHelperTests
             DownloadZipHelper.ZipFileNames("..", "20261205_201616_5a3ebf16"));
         Assert.Equal(("downloads.zip", "downloads.zip"), DownloadZipHelper.ZipFileNames(string.Empty, null));
     }
+
+    [Fact]
+    public void SanitizeFileName_ReplacesDelAscII127()
+    {
+        // DEL (0x7F) passes a c < 128 ASCII check but Kestrel rejects it in
+        // headers (500); both sanitized names must have it replaced.
+        Assert.Equal("a_b", DownloadZipHelper.SanitizeFileName("a\u007fb"));
+        Assert.Equal(("a_b.zip", "a_b.zip"), DownloadZipHelper.ZipFileNames("a\u007fb", null));
+    }
+
+    [Fact]
+    public void MaxRequestBodyBytes_Is16KiB()
+    {
+        Assert.Equal(16 * 1024, DownloadZipHelper.MaxRequestBodyBytes);
+    }
 }

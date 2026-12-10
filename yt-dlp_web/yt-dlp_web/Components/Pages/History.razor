@@ -34,7 +34,7 @@
 
 @if (!string.IsNullOrEmpty(actionStatus))
 {
-    <div class="callout-card callout-success mb-4 d-flex align-items-center justify-content-between gap-3">
+    <div @ref="statusRef" tabindex="-1" class="callout-card callout-success history-status-callout mb-4 d-flex align-items-center justify-content-between gap-3">
         <div class="d-flex align-items-center gap-2" style="color: var(--status-success-text);">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9.5"></circle>
@@ -112,37 +112,45 @@ else
                                checked="@AllSelected" @onchange="HandleSelectAllChanged" />
                         <label class="form-check-label mb-0" for="selectAll">Select all</label>
                     </div>
+                    @* Zip downloads (GET link and POST form alike) target the hidden
+                       iframe below, so a 400/404 can never replace this page or
+                       kill the Blazor circuit -- the error lands in the iframe. *@
                     @if (selectedCount == 1 && selectedZipTokens.Count == 1)
                     {
-                        <a href="@($"/download-zip/{selectedZipTokens[0]}")" class="btn btn-outline-secondary btn-sm history-download-zip" download title="@HistoryPresentation.DownloadAllFilesAsZip" aria-label="@($"Download zip for the selected download")">
+                        <a href="@($"/download-zip/{selectedZipTokens[0]}")" target="history-zip-download" class="btn btn-outline-secondary btn-sm history-download-zip" download title="@HistoryPresentation.DownloadAllFilesAsZip" aria-label="Download zip for the selected download">
                             <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <rect width="20" height="5" x="2" y="3" rx="1"></rect>
                                 <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"></path>
                                 <path d="M10 12h4"></path>
                             </svg>
                             <span>Download zip</span>
-                            <span class="history-zip-count">@selectedCount</span>
+                            <span class="history-zip-count">@selectedZipTokens.Count</span>
                         </a>
                     }
                     else
                     {
-                        <form method="post" action="/download-zip" class="history-download-zip-form">
+                        <form method="post" action="/download-zip" target="history-zip-download" class="history-download-zip-form">
                             @foreach (var token in selectedZipTokens)
                             {
                                 <input type="hidden" name="tokens" value="@token" />
                             }
                             <button type="submit" class="btn btn-outline-secondary btn-sm history-download-zip"
-                                    disabled="@(selectedZipTokens.Count == 0 || isLoading)" title="@HistoryPresentation.DownloadAllFilesAsZip" aria-label="Download zip for selected downloads">
+                                    disabled="@(selectedZipTokens.Count == 0 || IsZipOverLimit || isLoading)" title="@HistoryPresentation.DownloadAllFilesAsZip" aria-label="Download zip for selected downloads">
                                 <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <rect width="20" height="5" x="2" y="3" rx="1"></rect>
                                     <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"></path>
                                     <path d="M10 12h4"></path>
                                 </svg>
                                 <span>Download zip</span>
-                                <span class="history-zip-count">@selectedCount</span>
+                                <span class="history-zip-count">@selectedZipTokens.Count</span>
                             </button>
                         </form>
+                        @if (IsZipOverLimit)
+                        {
+                            <span class="small text-muted">@HistoryPresentation.ZipLimitHint(selectedZipTokens.Count)</span>
+                        }
                     }
+                    <iframe name="history-zip-download" class="visually-hidden" title="Download zip" aria-hidden="true" tabindex="-1"></iframe>
                     <button type="button" class="btn btn-outline-danger btn-sm history-delete-selected" @onclick="RequestDeleteSelected"
                             disabled="@(selectedCount == 0 || isLoading)" title="Delete selected downloads">
                         <span>Delete selected</span>
@@ -161,7 +169,7 @@ else
 
             <div class="history-toolbar-filters">
                 <div class="history-search-wrap">
-                    <input @ref="SearchRef" type="text" class="form-control form-control-sm history-search" @bind="@searchTerm" @bind:event="oninput" placeholder="Search title or file name" aria-label="Search title or file name" />
+                    <input @ref="SearchRef" type="text" class="form-control form-control-sm history-search" @bind="@searchTerm" @bind:event="oninput" @bind:after="ClearActionStatus" placeholder="Search title or file name" aria-label="Search title or file name" />
                     @if (!string.IsNullOrEmpty(searchTerm))
                     {
                         <button type="button" class="btn btn-ghost btn-sm history-search-clear" @onclick="ClearSearch" title="Clear search" aria-label="Clear search">
@@ -173,13 +181,13 @@ else
                     }
                 </div>
                 <div class="history-filter-selects">
-                    <select class="form-select form-select-sm" @bind="@sortBy" aria-label="Sort downloads">
+                    <select class="form-select form-select-sm" @bind="@sortBy" @bind:after="ClearActionStatus" aria-label="Sort downloads">
                         <option value="Newest">Newest</option>
                         <option value="Oldest">Oldest</option>
                         <option value="Largest">Largest</option>
                         <option value="Name">Name A-Z</option>
                     </select>
-                    <select class="form-select form-select-sm" @bind="@typeFilter" aria-label="Filter by type">
+                    <select class="form-select form-select-sm" @bind="@typeFilter" @bind:after="ClearActionStatus" aria-label="Filter by type">
                         <option value="All">All</option>
                         <option value="Video">Video</option>
                         <option value="Audio">Audio</option>
@@ -462,6 +470,8 @@ else
     private bool _disposed;
     private bool _rendered;
     private bool _focusSearchPending;
+    private bool _focusStatusPending;
+    private ElementReference statusRef;
 
     // Toolbar state
     private string searchTerm = string.Empty;
@@ -478,6 +488,15 @@ else
     private IReadOnlyList<string> selectedZipTokens =>
         HistoryPresentation.ZipTokensFor(filteredGroups.Where(g => selectedGroupKeys.Contains(GroupKey(g))).ToList());
 
+    // Over the POST /download-zip cap the button is disabled (with a hint),
+    // so an over-cap selection can never trigger a page-replacing 400.
+    private bool IsZipOverLimit => selectedZipTokens.Count > DownloadZipHelper.MaxTokenCount;
+
+    // A filter change supersedes the last delete announcement: clearing lets
+    // the live region announce the new filter result (and a later identical
+    // delete message re-announce).
+    private void ClearActionStatus() => actionStatus = null;
+
     // Header checkbox is checked only when every visible group is selected; indeterminate when some are.
     private bool AllSelected => filteredGroups.Count > 0 && selectedCount == filteredGroups.Count;
     private bool HeaderIndeterminate => selectedCount > 0 && selectedCount < filteredGroups.Count;
@@ -490,6 +509,26 @@ else
             // Probe main files only after the component is interactive. Never during SSR prerender,
             // so a cancelled prerender probe cannot poison the cache with null.
             _ = ProbeGroupsAsync(groups);
+        }
+
+        // After a confirmed delete the dialog's opener is gone (row removed
+        // or list emptied), so dialog focus-restore has nowhere to land:
+        // move focus to the status callout (or the search box on failure).
+        if (_focusStatusPending)
+        {
+            _focusStatusPending = false;
+            try
+            {
+                await statusRef.FocusAsync();
+            }
+            catch (JSDisconnectedException ex)
+            {
+                Logger.LogWarning(ex, "Browser disconnected while focusing history delete status.");
+            }
+            catch (JSException ex)
+            {
+                Logger.LogWarning(ex, "JS interop failed while focusing history delete status.");
+            }
         }
 
         if (_focusSearchPending)
@@ -651,6 +690,7 @@ else
     private void ClearSearch()
     {
         searchTerm = string.Empty;
+        actionStatus = null;
         _focusSearchPending = true;
     }
 
@@ -658,6 +698,7 @@ else
     {
         searchTerm = string.Empty;
         typeFilter = "All";
+        actionStatus = null;
         _focusSearchPending = true;
     }
 
@@ -682,6 +723,13 @@ else
         pendingDelete = null;
         if (deleteAction is not null)
             await deleteAction();
+
+        // The dialog opener is gone after RefreshList, so land focus on the
+        // status callout; on failure (no status) fall back to the search box.
+        if (!string.IsNullOrEmpty(actionStatus))
+            _focusStatusPending = true;
+        else
+            _focusSearchPending = true;
     }
 
     private void RequestDeleteGroup(DownloadGroup group)

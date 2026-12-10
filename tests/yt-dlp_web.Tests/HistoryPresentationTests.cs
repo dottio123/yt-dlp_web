@@ -248,4 +248,13 @@ public class HistoryPresentationTests
         Assert.Empty(HistoryPresentation.ZipTokensFor(new[] { untokened }));
         Assert.Empty(HistoryPresentation.ZipTokensFor(Array.Empty<DownloadGroup>()));
     }
+
+    [Fact]
+    public void ZipLimitHint_OnlyOverCap()
+    {
+        Assert.Equal(string.Empty, HistoryPresentation.ZipLimitHint(0));
+        Assert.Equal(string.Empty, HistoryPresentation.ZipLimitHint(DownloadZipHelper.MaxTokenCount));
+        Assert.Equal($"Select at most {DownloadZipHelper.MaxTokenCount} downloads to zip",
+            HistoryPresentation.ZipLimitHint(DownloadZipHelper.MaxTokenCount + 1));
+    }
 }

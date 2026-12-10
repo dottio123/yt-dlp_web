@@ -204,6 +204,53 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
     }
 
     [Fact]
+    public async Task DownloadZipPost_Multipart_ReturnsUnsupportedMediaType()
+    {
+        // Multipart is refused before reading (file parts would buffer to disk).
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent("20261205_201616_5a3ebf16"), "tokens" },
+            { new ByteArrayContent(new byte[] { 1, 2, 3 }), "file", "x.bin" }
+        };
+        var response = await _client.PostAsync("/download-zip", form);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DownloadZipPost_TextBody_ReturnsUnsupportedMediaType()
+    {
+        using var content = new StringContent("tokens=20261205_201616_5a3ebf16", System.Text.Encoding.UTF8, "text/plain");
+        var response = await _client.PostAsync("/download-zip", content);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DownloadZipPost_OversizeBody_Returns400Or413Not500()
+    {
+        // Body far over the 16 KB cap (a single huge invalid "token").
+        var response = await _client.PostAsJsonAsync("/download-zip",
+            new { tokens = new[] { new string('a', 32 * 1024) } });
+        Assert.True(
+            response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge,
+            $"expected 400/413, got {(int)response.StatusCode}");
+    }
+
+    [Fact]
+    public async Task DownloadZipPost_TooManyFormValues_Returns400Or413Not500()
+    {
+        // Over the 1024 form-value limit: InvalidDataException must map to a
+        // client error, not bubble up as 500.
+        var fields = Enumerable.Range(0, 1030)
+            .Select(i => new KeyValuePair<string, string>("tokens", $"20261205_201616_{i:x8}"))
+            .ToArray();
+        using var content = new FormUrlEncodedContent(fields);
+        var response = await _client.PostAsync("/download-zip", content);
+        Assert.True(
+            response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge,
+            $"expected 400/413, got {(int)response.StatusCode}");
+    }
+
+    [Fact]
     public async Task ApiDownload_InvalidUrl_ReturnsBadRequest()
     {
         var response = await _client.PostAsJsonAsync("/api/download", new { url = "ftp://x/y" });
