@@ -12,29 +12,47 @@ public static class DownloadOutputLocator
         }
 
         var tokenPattern = $"_{jobToken}.";
-        var matchedFiles = Directory.GetFiles(downloadsPath)
-            .Where(f => Path.GetFileName(f).Contains(tokenPattern, StringComparison.Ordinal) && !MediaFileTypes.IsPartial(f))
-            .ToList();
+        string? newestMedia = null;
+        var newestMediaTime = DateTime.MinValue;
+        string? newestThumbnail = null;
+        var newestThumbnailTime = DateTime.MinValue;
+        var subtitleFiles = new List<string>();
 
-        var mediaFiles = matchedFiles
-            .Where(f => !MediaFileTypes.IsImage(f) && !MediaFileTypes.IsSubtitle(f))
-            .OrderByDescending(f => new FileInfo(f).LastWriteTimeUtc)
-            .ToList();
+        foreach (var file in Directory.EnumerateFiles(downloadsPath))
+        {
+            if (!Path.GetFileName(file).Contains(tokenPattern, StringComparison.Ordinal) || MediaFileTypes.IsPartial(file))
+                continue;
 
-        var thumbnailFiles = matchedFiles
-            .Where(MediaFileTypes.IsImage)
-            .OrderByDescending(f => new FileInfo(f).LastWriteTimeUtc)
-            .ToList();
+            if (MediaFileTypes.IsSubtitle(file))
+            {
+                subtitleFiles.Add(file);
+            }
+            else if (MediaFileTypes.IsImage(file))
+            {
+                // Strictly newer wins, so a tie keeps the first file enumerated,
+                // matching the previous stable descending sort.
+                var time = new FileInfo(file).LastWriteTimeUtc;
+                if (newestThumbnail is null || time > newestThumbnailTime)
+                {
+                    newestThumbnail = file;
+                    newestThumbnailTime = time;
+                }
+            }
+            else
+            {
+                var time = new FileInfo(file).LastWriteTimeUtc;
+                if (newestMedia is null || time > newestMediaTime)
+                {
+                    newestMedia = file;
+                    newestMediaTime = time;
+                }
+            }
+        }
 
-        var subtitleFiles = matchedFiles
-            .Where(MediaFileTypes.IsSubtitle)
+        subtitleFiles = subtitleFiles
             .OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal)
             .ToList();
 
-        return new LocatedOutputs(
-            mediaFiles.FirstOrDefault(),
-            thumbnailFiles.FirstOrDefault(),
-            subtitleFiles
-        );
+        return new LocatedOutputs(newestMedia, newestThumbnail, subtitleFiles);
     }
 }

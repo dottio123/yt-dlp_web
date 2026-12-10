@@ -29,6 +29,40 @@ public class MediaPreviewTests
         finally { File.Delete(executable); }
     }
 
+    [UnixProcessFact]
+    public async Task QueuedRequestRechecksCacheAfterSlotAdmission()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "yt-dlp-preview-queued-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var executable = Path.Combine(dir.FullName, "fake-yt-dlp");
+            var trace = Path.Combine(dir.FullName, "trace");
+            var release = Path.Combine(dir.FullName, "release");
+            await File.WriteAllTextAsync(executable,
+                "#!/bin/sh\nroot=\"$(dirname \"$0\")\"\nprintf 'x\\n' >> \"$root/trace\"\nwhile [ ! -f \"$root/release\" ]; do sleep 0.01; done\nprintf '{\"title\":\"preview-title\"}'\n");
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var service = new MediaPreviewService(
+                Options.Create(new YtDlpOptions { ExecutablePath = executable }),
+                new NoopCookieStore(), NullLogger<MediaPreviewService>.Instance);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var url = "https://example.com/video";
+            var running = Enumerable.Range(0, 3).Select(_ => service.GetAsync(url, false, null, timeout.Token)).ToArray();
+            while (!File.Exists(trace) || File.ReadAllLines(trace).Length < 3)
+                await Task.Delay(10, timeout.Token);
+            // The preview service admits three requests; this fourth waits for a slot.
+            var queued = service.GetAsync(url, false, null, timeout.Token);
+            Assert.False(queued.IsCompleted);
+            File.WriteAllText(release, "");
+            var results = await Task.WhenAll([.. running, queued]).WaitAsync(timeout.Token);
+            Assert.All(results, result => Assert.Equal("preview-title", result?.Title));
+            // The queued request rechecked the cache after admission instead of
+            // launching a fourth process for the same key.
+            Assert.Equal(3, File.ReadAllLines(trace).Length);
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+
     private sealed class NoopCookieStore : ICookieStore
     {
         public Task<CookieUploadResult> SaveAsync(string browserId, Stream upload, CancellationToken cancellationToken = default) => Task.FromResult(new CookieUploadResult(0, 0, null));

@@ -195,57 +195,70 @@ public class DownloadService : IDownloadService
                 linkedCts.Cancel();
         }
 
-        if (_limiter.IsSaturated)
-        {
-            onProgress?.Invoke(new DownloadProgressUpdate
-            {
-                Percent = 0,
-                StatusMessage = "Waiting for another download to finish...",
-                IsIndeterminate = true
-            });
-        }
-
-        try
-        {
-            await _limiter.WaitAsync(linkedCts.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return Cancelled(clientIp, Volatile.Read(ref cancellationReason) == timedOut);
-        }
-
+        CookieCheckout? checkout = null;
+        CancellationTokenSource? attemptCts = null;
         string? activeToken = null;
         var releaseActiveToken = true;
+        var permitAcquired = false;
         try
         {
-            onProgress?.Invoke(new DownloadProgressUpdate
+            // Check out cookies before acquiring a download permit, so a request
+            // blocked on another download's checkout for the same browser does
+            // not consume a permit (or claim to have acquired one) while waiting.
+            if (browserId != null && IsYouTube(uri))
             {
-                Percent = 0,
-                StatusMessage = "Starting download process...",
-                IsIndeterminate = true,
-                IsAcquired = true
-            });
+                checkout = await _cookies.CheckoutAsync(browserId, linkedCts.Token).ConfigureAwait(false);
+                if (checkout != null)
+                    attemptCts = CancellationTokenSource.CreateLinkedTokenSource(linkedCts.Token, checkout.Revoked);
+            }
 
-            var jobToken = YtDlpArguments.NewJobToken();
-            activeToken = jobToken;
-            _limiter.Register(jobToken);
-            using var checkout = browserId != null && IsYouTube(uri)
-                ? await _cookies.CheckoutAsync(browserId, linkedCts.Token).ConfigureAwait(false)
-                : null;
-            using var attemptCts = checkout == null
-                ? null
-                : CancellationTokenSource.CreateLinkedTokenSource(linkedCts.Token, checkout.Revoked);
+            var permitToken = attemptCts?.Token ?? linkedCts.Token;
 
-            if (checkout != null)
+            if (_limiter.IsSaturated)
             {
-                onProgress?.Invoke(new DownloadProgressUpdate { StatusMessage = "Using your cookies" });
-                if (uri.Scheme == "http")
-                    uri = new UriBuilder(uri) { Scheme = "https", Port = -1 }.Uri;
+                onProgress?.Invoke(new DownloadProgressUpdate
+                {
+                    Percent = 0,
+                    StatusMessage = "Waiting for another download to finish...",
+                    IsIndeterminate = true
+                });
             }
 
             try
             {
-                var result = await RunAttemptAsync(uri, jobToken, checkout, attemptCts?.Token ?? linkedCts.Token).ConfigureAwait(false);
+                await _limiter.WaitAsync(permitToken).ConfigureAwait(false);
+                permitAcquired = true;
+            }
+            catch (OperationCanceledException) when (checkout?.Revoked.IsCancellationRequested == true)
+            {
+                return new DownloadResult { ErrorMessage = "Download cancelled because your cookies were deleted." };
+            }
+            // Caller/timeout cancellation while waiting for checkout or a permit
+            // propagates to the outer catch, preserving cancellation attribution.
+
+            try
+            {
+                permitToken.ThrowIfCancellationRequested();
+                onProgress?.Invoke(new DownloadProgressUpdate
+                {
+                    Percent = 0,
+                    StatusMessage = "Starting download process...",
+                    IsIndeterminate = true,
+                    IsAcquired = true
+                });
+
+                var jobToken = YtDlpArguments.NewJobToken();
+                activeToken = jobToken;
+                _limiter.Register(jobToken);
+
+                if (checkout != null)
+                {
+                    onProgress?.Invoke(new DownloadProgressUpdate { StatusMessage = "Using your cookies" });
+                    if (uri.Scheme == "http")
+                        uri = new UriBuilder(uri) { Scheme = "https", Port = -1 }.Uri;
+                }
+
+                var result = await RunAttemptAsync(uri, jobToken, checkout, permitToken).ConfigureAwait(false);
                 if (!result.Success)
                     DeleteJobFiles(jobToken);
                 return result;
@@ -261,9 +274,17 @@ public class DownloadService : IDownloadService
         }
         finally
         {
-            if (releaseActiveToken && activeToken != null)
-                _limiter.Unregister(activeToken);
-            _limiter.Release();
+            // Release only a permit that was actually acquired: cancellation or
+            // revocation while waiting for checkout or a permit must not
+            // release (or over-release) one.
+            attemptCts?.Dispose();
+            checkout?.Dispose();
+            if (permitAcquired)
+            {
+                if (releaseActiveToken && activeToken != null)
+                    _limiter.Unregister(activeToken);
+                _limiter.Release();
+            }
         }
 
         async Task<DownloadResult> RunAttemptAsync(Uri uri, string jobToken, CookieCheckout? checkout, CancellationToken attemptToken)

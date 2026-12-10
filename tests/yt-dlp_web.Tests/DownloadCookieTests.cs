@@ -184,6 +184,171 @@ public sealed class DownloadCookieTests : IDisposable
         Assert.False(limiter.IsSaturated);
     }
 
+    [UnixProcessFact]
+    public async Task BlockedSameBrowserCheckoutDoesNotConsumePermitWhileCookieFreeRuns()
+    {
+        var limiter = TwoPermits();
+        var (downloads, cookies, _) = Setup("", "checkout-block", limiter: limiter);
+        Assert.Null((await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed)).Error);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+        var first = downloads.DownloadAsync(new() { Url = Video + "&hold=1" },
+            cancellationToken: timeout.Token, browserId: "browser");
+        while (!File.Exists(Root("ready")) && !first.IsCompleted)
+            await Task.Delay(10, timeout.Token);
+        Assert.True(File.Exists(Root("ready")));
+        Assert.StartsWith("cookies|", Assert.Single(Invocations()));
+
+        var blockedProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+        var blocked = downloads.DownloadAsync(new() { Url = Video }, blockedProgress.Enqueue,
+            timeout.Token, browserId: "browser");
+        await Task.Delay(200, timeout.Token);
+        Assert.False(blocked.IsCompleted);
+        Assert.DoesNotContain(blockedProgress, update => update.IsAcquired);
+        Assert.Single(Invocations());
+
+        var free = downloads.DownloadAsync(new() { Url = Video }, cancellationToken: timeout.Token);
+        Assert.True((await free.WaitAsync(timeout.Token)).Success);
+        Assert.False(blocked.IsCompleted);
+        Assert.DoesNotContain(blockedProgress, update => update.IsAcquired);
+        Assert.Equal(2, Invocations().Length);
+        Assert.StartsWith("anonymous|", Invocations()[1]);
+
+        File.WriteAllText(Root("release"), "");
+        Assert.True((await first.WaitAsync(timeout.Token)).Success);
+        Assert.True((await blocked.WaitAsync(timeout.Token)).Success);
+        Assert.Single(blockedProgress, update => update.IsAcquired);
+        Assert.Equal(3, Invocations().Length);
+        Assert.StartsWith("cookies|", Invocations()[2]);
+        Assert.False(limiter.IsSaturated);
+        Assert.Empty(limiter.ActiveTokens);
+    }
+
+    [UnixProcessFact]
+    public async Task CancellingCheckoutWaitReleasesCheckoutWithoutConsumingPermit()
+    {
+        var limiter = TwoPermits();
+        var (downloads, cookies, _) = Setup("", "checkout-block", limiter: limiter);
+        Assert.Null((await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed)).Error);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+        var first = downloads.DownloadAsync(new() { Url = Video + "&hold=1" },
+            cancellationToken: timeout.Token, browserId: "browser");
+        while (!File.Exists(Root("ready")) && !first.IsCompleted)
+            await Task.Delay(10, timeout.Token);
+        Assert.True(File.Exists(Root("ready")));
+
+        using var waitingCts = new CancellationTokenSource();
+        var waitingProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+        var waiting = downloads.DownloadAsync(new() { Url = Video }, waitingProgress.Enqueue,
+            waitingCts.Token, browserId: "browser");
+        Assert.False(waiting.IsCompleted);
+        waitingCts.Cancel();
+        Assert.Equal("Download cancelled", (await waiting.WaitAsync(timeout.Token)).ErrorMessage);
+        Assert.DoesNotContain(waitingProgress, update => update.IsAcquired);
+        Assert.Single(Invocations());
+
+        File.WriteAllText(Root("release"), "");
+        Assert.True((await first.WaitAsync(timeout.Token)).Success);
+        var next = downloads.DownloadAsync(new() { Url = Video }, cancellationToken: timeout.Token, browserId: "browser");
+        Assert.True((await next.WaitAsync(timeout.Token)).Success);
+        Assert.Empty(limiter.ActiveTokens);
+
+        // Both permits are reusable, so the cancelled wait neither leaked nor
+        // over-released a permit.
+        await limiter.WaitAsync(timeout.Token);
+        await limiter.WaitAsync(timeout.Token);
+        Assert.True(limiter.IsSaturated);
+        limiter.Release();
+        limiter.Release();
+        Assert.False(limiter.IsSaturated);
+    }
+
+    [UnixProcessFact]
+    public async Task DeletingCookiesWhileWaitingForPermitCancelsWithoutStartingProcess()
+    {
+        var limiter = SinglePermit();
+        var (downloads, cookies, _) = Setup("", "checkout-block", limiter: limiter);
+        Assert.Null((await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed)).Error);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        await limiter.WaitAsync(timeout.Token);
+        try
+        {
+            var waitingProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+            var waiting = downloads.DownloadAsync(new() { Url = Video }, waitingProgress.Enqueue,
+                timeout.Token, browserId: "browser");
+            Assert.False(waiting.IsCompleted);
+            Assert.DoesNotContain(waitingProgress, update => update.IsAcquired);
+            Assert.False(File.Exists(Root("trace")));
+
+            var deletion = cookies.DeleteAsync("browser");
+            Assert.Equal("Download cancelled because your cookies were deleted.",
+                (await waiting.WaitAsync(timeout.Token)).ErrorMessage);
+            Assert.True(await deletion.WaitAsync(timeout.Token));
+            Assert.DoesNotContain(waitingProgress, update => update.IsAcquired);
+            Assert.False(File.Exists(Root("trace")));
+        }
+        finally
+        {
+            limiter.Release();
+        }
+
+        var next = downloads.DownloadAsync(new() { Url = Video }, cancellationToken: timeout.Token);
+        Assert.True((await next.WaitAsync(timeout.Token)).Success);
+        Assert.StartsWith("anonymous|", Assert.Single(Invocations()));
+        Assert.Empty(limiter.ActiveTokens);
+        await limiter.WaitAsync(timeout.Token);
+        Assert.True(limiter.IsSaturated);
+        limiter.Release();
+        Assert.False(limiter.IsSaturated);
+    }
+
+    [UnixProcessTheory]
+    [InlineData(false, "Download cancelled")]
+    [InlineData(true, "Download timed out after 180 minutes")]
+    public async Task CancellingPermitWaitWithCookiesHeldPreservesAttribution(bool timingOut, string message)
+    {
+        var limiter = SinglePermit();
+        var timeoutClock = timingOut ? new ManualTimeoutClock() : null;
+        var (downloads, cookies, _) = Setup("", "checkout-block", limiter: limiter, clock: timeoutClock);
+        Assert.Null((await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed)).Error);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var caller = new CancellationTokenSource();
+        await limiter.WaitAsync(timeout.Token);
+        try
+        {
+            var waitingProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+            var waiting = downloads.DownloadAsync(new() { Url = Video }, waitingProgress.Enqueue,
+                caller.Token, browserId: "browser");
+            Assert.False(waiting.IsCompleted);
+            Assert.DoesNotContain(waitingProgress, update => update.IsAcquired);
+            Assert.False(File.Exists(Root("trace")));
+
+            if (timingOut)
+                timeoutClock!.ExpireFirst();
+            else
+                caller.Cancel();
+            var result = await waiting.WaitAsync(timeout.Token);
+            Assert.Equal(message, result.ErrorMessage);
+            Assert.Equal(timingOut, result.TimedOut);
+            Assert.DoesNotContain(waitingProgress, update => update.IsAcquired);
+            Assert.False(File.Exists(Root("trace")));
+        }
+        finally
+        {
+            limiter.Release();
+        }
+
+        var next = downloads.DownloadAsync(new() { Url = Video }, cancellationToken: timeout.Token, browserId: "browser");
+        Assert.True((await next.WaitAsync(timeout.Token)).Success);
+        Assert.StartsWith("cookies|", Assert.Single(Invocations()));
+        Assert.Empty(limiter.ActiveTokens);
+        await limiter.WaitAsync(timeout.Token);
+        Assert.True(limiter.IsSaturated);
+        limiter.Release();
+        Assert.False(limiter.IsSaturated);
+    }
+
     [UnixProcessTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -267,6 +432,8 @@ public sealed class DownloadCookieTests : IDisposable
     }
 
     private static DownloadLimiter SinglePermit() => new(Options.Create(new YtDlpOptions { MaxConcurrentDownloads = 1 }));
+
+    private static DownloadLimiter TwoPermits() => new(Options.Create(new YtDlpOptions { MaxConcurrentDownloads = 2 }));
 
     [UnixProcessFact]
     public async Task UnlimitedLimiterAcquiresEveryRequestWithoutWaiting()
@@ -515,6 +682,21 @@ public sealed class DownloadCookieTests : IDisposable
               touch "$out.part" "$root/ready"
               while [ ! -f "$root/release" ]; do sleep 0.01; done
               touch "$out"
+              exit 0
+            fi
+            if [ "$(cat "$root/mode")" = "checkout-block" ]; then
+              if [ -z "$cookies" ]; then
+                printf 'anonymous|%s\n' "$out" >> "$root/trace"
+              else
+                printf 'cookies|%s|%s\n' "$out" "$cookies" >> "$root/trace"
+                sed 's/synthetic-secret/new-cookie-value/' "$cookies" > "$cookies.new"
+                cat "$cookies.new" > "$cookies"
+                rm "$cookies.new"
+              fi
+              case "$2" in
+                *hold=1*) touch "$out.part" "$root/ready"; while [ ! -f "$root/release" ]; do sleep 0.01; done; touch "$out" ;;
+                *) touch "$out" ;;
+              esac
               exit 0
             fi
             if [ -z "$cookies" ]; then

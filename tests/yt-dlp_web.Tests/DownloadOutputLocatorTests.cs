@@ -52,6 +52,44 @@ public class DownloadOutputLocatorTests : IDisposable
     }
 
     [Fact]
+    public void Find_ReturnsNewestMediaAndThumbnailAndSortsSubtitlesByName()
+    {
+        var now = DateTime.UtcNow;
+        var oldMedia = Path.Combine(_tempDir, "z_tokNew.mp4");
+        var newMedia = Path.Combine(_tempDir, "a_tokNew.mkv");
+        var oldThumb = Path.Combine(_tempDir, "z_tokNew.jpg");
+        var newThumb = Path.Combine(_tempDir, "a_tokNew.webp");
+        var partialNewest = Path.Combine(_tempDir, "p_tokNew.mp4.part");
+        var subFr = Path.Combine(_tempDir, "m_tokNew.fr.vtt");
+        var subEn = Path.Combine(_tempDir, "b_tokNew.en.vtt");
+        var subDe = Path.Combine(_tempDir, "a_tokNew.de.srt");
+
+        foreach (var file in new[] { oldMedia, newMedia, oldThumb, newThumb, partialNewest, subFr, subEn, subDe })
+            File.WriteAllText(file, "x");
+
+        File.SetLastWriteTimeUtc(oldMedia, now.AddMinutes(-10));
+        File.SetLastWriteTimeUtc(newMedia, now);
+        File.SetLastWriteTimeUtc(oldThumb, now.AddMinutes(-20));
+        File.SetLastWriteTimeUtc(newThumb, now.AddMinutes(-1));
+        File.SetLastWriteTimeUtc(partialNewest, now.AddMinutes(5));
+
+        var located = DownloadOutputLocator.Find(_tempDir, "tokNew");
+
+        Assert.Equal(newMedia, located.MediaPath);
+        Assert.Equal(newThumb, located.ThumbnailPath);
+        Assert.Equal(new[] { subDe, subEn, subFr }, located.SubtitlePaths);
+    }
+
+    [Fact]
+    public void Find_MissingDirectory_ReturnsNullMedia()
+    {
+        var located = DownloadOutputLocator.Find(Path.Combine(_tempDir, "missing"), "tok1");
+        Assert.Null(located.MediaPath);
+        Assert.Null(located.ThumbnailPath);
+        Assert.Empty(located.SubtitlePaths);
+    }
+
+    [Fact]
     public void Find_NoMatch_ReturnsNullMedia()
     {
         var located = DownloadOutputLocator.Find(_tempDir, "zzz");
