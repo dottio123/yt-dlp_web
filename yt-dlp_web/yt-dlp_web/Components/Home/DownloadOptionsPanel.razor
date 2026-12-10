@@ -10,11 +10,11 @@
                     <div class="options-inline-pair">
                         <select class="form-select form-select-sm options-quality-select" id="quality" @bind="Options.Quality" @bind:after="HandleQualityChanged" disabled="@Options.ExtractAudio">
                             <option value="best">@(MaxHeight is { } max ? $"Best ({max}p)" : "Best")</option>
-                            <option value="2160" disabled="@(!PreviewQuality.IsEnabled("2160", MaxHeight))">2160p (4K)</option>
-                            <option value="1440" disabled="@(!PreviewQuality.IsEnabled("1440", MaxHeight))">1440p</option>
-                            <option value="1080" disabled="@(!PreviewQuality.IsEnabled("1080", MaxHeight))">1080p</option>
-                            <option value="720" disabled="@(!PreviewQuality.IsEnabled("720", MaxHeight))">720p</option>
-                            <option value="480" disabled="@(!PreviewQuality.IsEnabled("480", MaxHeight))">480p</option>
+                            <option value="2160" disabled="@(!PreviewQuality.IsEnabled("2160", MaxHeight))">Up to 2160p (4K)</option>
+                            <option value="1440" disabled="@(!PreviewQuality.IsEnabled("1440", MaxHeight))">Up to 1440p</option>
+                            <option value="1080" disabled="@(!PreviewQuality.IsEnabled("1080", MaxHeight))">Up to 1080p</option>
+                            <option value="720" disabled="@(!PreviewQuality.IsEnabled("720", MaxHeight))">Up to 720p</option>
+                            <option value="480" disabled="@(!PreviewQuality.IsEnabled("480", MaxHeight))">Up to 480p</option>
                             <option value="smallest">Smallest file</option>
                         </select>
                         <div class="form-check mb-0">
