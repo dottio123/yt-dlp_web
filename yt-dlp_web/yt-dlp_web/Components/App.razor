@@ -62,7 +62,7 @@
     <Routes />
     <script>
         window.ytDlp = window.ytDlp || {};
-        window.ytDlp.circuitRetentionMinutes = @Math.Max(3, Options.Value.CircuitRetentionMinutes);
+        window.ytDlp.circuitRetentionMinutes = @Options.Value.EffectiveCircuitRetentionMinutes;
     </script>
     <script src="_framework/blazor.web.js" autostart="false"></script>
     <script>

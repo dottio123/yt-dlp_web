@@ -11,6 +11,7 @@ public sealed class YtDlpOptions
     public int MaxConcurrentDownloads { get; set; } = 4;
     public int DisconnectGraceSeconds { get; set; } = 30;
     public int CircuitRetentionMinutes { get; set; } = 30;
+    public int EffectiveCircuitRetentionMinutes => Math.Max(3, CircuitRetentionMinutes);
     public int CookieIdleHours { get; set; } = 24;
     public int MaxCookieBrowsers { get; set; } = 50;
     public int DownloadRetentionDays { get; set; }

@@ -1,9 +1,12 @@
 // YT-DLP Web: auto-reload page when the Blazor circuit can no longer be rejoined.
 // Keeps the default reconnect modal; watches it and, once reconnection has
 // failed, polls /healthz and reloads the page as soon as the server answers.
+// Guards ensure only one /healthz polling chain ever runs and stop after reload.
 (function () {
     const HEALTH_URL = '/healthz';
     const POLL_INTERVAL_MS = 3000;
+
+    var polling = false;
 
     function isReconnectFailed(modal) {
         var cl = modal.classList;
@@ -16,6 +19,8 @@
     }
 
     function pollHealthAndReload() {
+        if (polling) return;
+        polling = true;
         fetch(HEALTH_URL, { cache: 'no-store', credentials: 'same-origin' })
             .then(function (response) {
                 if (response.ok) {
@@ -39,11 +44,13 @@
         if (isReconnectFailed(modal)) {
             pollHealthAndReload();
         }
-        new MutationObserver(function () {
-            if (isReconnectFailed(modal)) {
+        var observer = new MutationObserver(function () {
+            if (!polling && isReconnectFailed(modal)) {
+                observer.disconnect();
                 pollHealthAndReload();
             }
-        }).observe(modal, {
+        });
+        observer.observe(modal, {
             childList: true,
             subtree: true,
             attributes: true,

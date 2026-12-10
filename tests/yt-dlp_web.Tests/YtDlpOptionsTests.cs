@@ -19,12 +19,14 @@ public class YtDlpOptionsTests
     }
 
     [Fact]
-    public void CircuitRetentionMinutes_ClampedToMinimum3()
+    public void EffectiveCircuitRetentionMinutes_ClampsToMinimum3()
     {
         var options = new YtDlpOptions { CircuitRetentionMinutes = 1 };
-        Assert.Equal(3, Math.Max(3, options.CircuitRetentionMinutes));
+        Assert.Equal(3, options.EffectiveCircuitRetentionMinutes);
         options.CircuitRetentionMinutes = 30;
-        Assert.Equal(30, Math.Max(3, options.CircuitRetentionMinutes));
+        Assert.Equal(30, options.EffectiveCircuitRetentionMinutes);
+        options.CircuitRetentionMinutes = 0;
+        Assert.Equal(3, options.EffectiveCircuitRetentionMinutes);
     }
 
     [Theory]
