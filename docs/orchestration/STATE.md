@@ -2,7 +2,7 @@ Lead: yt-dlp_web Project Lead #6 · S3w:P1gws:G9sk5 (Claude Opus 5.5)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-10 (Lead #6: PRs #39 titles+card width, #40 DRH-226 part 1 notifications/tab title, #41 clip full-length fix merged; test server :7023 @ 65e5b8e; user browser check Q11 open. Earlier, Lead #5: v1.5.0 released — PRs #32-#38 merged; tag v1.5.0 @ dda9e40; image.yml run 48466891649; Flowplan YT-DLP Web hub + Info + yaml Example + Changelogs rewritten from docs/orchestration/flowplan/; Linear DRH-240..242 Done + project update)
+Updated: 2026-12-10 late (Lead #6: v1.6.0 released — tag v1.6.0 @ 399ad5a (PR #66), GitHub release up, image.yml run 48655224843 success -> GHCR 1.6.0 + latest. Covers PRs #39-#66: DRH-226 part 1, usability pass DRH-243 (Done), DRH-255/256, clean code pass DRH-257 (PRs #58-#65). Test server :7023 @ be00822. Local cleanup: all merged branches, empty worktree dirs and thread docker images removed. Linear project update posted; DRH-226 back to Backlog for the webhook part.)
 
 ## Snapshot
 - `master` @ 386fe74 (PR #31 release 1.4.1 version bump @ 1dbbce0 + state commit @ 386fe74; tag v1.4.1 @ 386fe74; GHCR 1.4.1 + latest published via image.yml run 47685344980). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 1dbbce0, stopped (2026-12-06).
@@ -21,6 +21,7 @@ Updated: 2026-12-10 (Lead #6: PRs #39 titles+card width, #40 DRH-226 part 1 noti
   rebuild test server, ask user to check in browser.
 
 ## Next up
+- After v1.6.0: nothing running. Backlog: DRH-226 webhook part, DRH-225 sign-in, DRH-220 playlists. Coordinator memory: no Claude threads (usage); reviews/audits on Codex gpt-6.2-sol medium, builds free pool first. Clean code plans: designs/clean-code-plan.md (v1, done) and clean-code-plan-v2.md (done; cookie-before-permit reorder and History error-focus move deliberately dropped). Node JS tests (tests/js) are manual, not in CI (adding them to ci.yml needs user OK).
 - 2026-12-10 after usability pass: PR #54 single theme button (user rejected segmented control), #55 tab title fix (static HeadOutlet; Home syncs document.title), #56 download-started feedback (button, sticky bar, started notification; design addendum in designs/notify-tab-progress.md). Test server @ f9466d2; user check asked. Open: DRH-255 (low), DRH-226 webhook part, earlier Opus NITs (Windows UTF-8 encoding, dead TitleOnly), en.* subtitle 429.
 - Usability pass DRH-243: all 11 sub-issues merged (PRs #43-#53, Muse Ember 1.1 builds, Codex/Claude reviews); test server :7023 @ d9ecdc1; user visual check asked. Follow-up DRH-255 (queue edge cases, low). merge helper pattern: PR + --merge [skip ci] + remove thread worktree.
 - Lead #6 2026-12-10: after Q11 browser check -> small cleanup thread: Opus NITs from docs/orchestration/reports/review2-queue-title-and-result-width.md (dead TitleOnly, UTF-8 StandardOutputEncoding on Windows), `--sub-langs en.*` 429 on auto-translate tracks. DRH-226 webhook part still open (design: docs/orchestration/designs/notify-tab-progress.md covers part 1). Coordinator memory note 1: Opus reviews OpenCode work until 2026-12-10 17:00, then Hydrogen.
