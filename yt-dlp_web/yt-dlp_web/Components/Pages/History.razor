@@ -27,14 +27,6 @@
             </svg>
             <span>Refresh</span>
         </button>
-
-        <button type="button" class="btn btn-sm btn-ghost btn-danger-ghost" @onclick="DeleteAll" disabled="@(groups.Count == 0 || isLoading)">
-            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
-            <span>Delete All</span>
-        </button>
     </div>
 </div>
 
@@ -104,11 +96,30 @@ else
                         <span>Delete selected</span>
                         <span class="history-selection-count">@selectedCount</span>
                     </button>
+                    <button type="button" class="btn btn-sm btn-ghost btn-danger-ghost history-delete-all" @onclick="DeleteAll"
+                            disabled="@(groups.Count == 0 || isLoading)" title="Delete all downloads">
+                        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                        <span>Delete All</span>
+                    </button>
                 </div>
             </div>
 
             <div class="history-toolbar-filters">
-                <input type="text" class="form-control form-control-sm history-search" @bind="@searchTerm" placeholder="Search title or file name" aria-label="Search title or file name" />
+                <div class="history-search-wrap">
+                    <input @ref="SearchRef" type="text" class="form-control form-control-sm history-search" @bind="@searchTerm" @bind:event="oninput" placeholder="Search title or file name" aria-label="Search title or file name" />
+                    @if (!string.IsNullOrEmpty(searchTerm))
+                    {
+                        <button type="button" class="btn btn-ghost btn-sm history-search-clear" @onclick="ClearSearch" title="Clear search" aria-label="Clear search">
+                            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    }
+                </div>
                 <div class="history-filter-selects">
                     <select class="form-select form-select-sm" @bind="@sortBy" aria-label="Sort downloads">
                         <option value="Newest">Newest</option>
@@ -127,6 +138,24 @@ else
             </div>
         </div>
 
+        <div class="visually-hidden" role="status" aria-live="polite">@HistoryPresentation.FilterStatusMessage(filteredGroups.Count)</div>
+
+        @if (filteredGroups.Count == 0)
+        {
+            <div class="empty-state history-filter-empty">
+                <div class="empty-state-icon" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </div>
+                <h5 class="fw-semibold mb-1">@HistoryPresentation.NoMatchesMessage</h5>
+                <p class="text-secondary small mb-3">Try a different search or reset the filters.</p>
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="ResetFilters">Reset filters</button>
+            </div>
+        }
+        else
+        {
         <div class="table-responsive">
             <table class="modern-table history-table">
                 <thead>
@@ -160,14 +189,7 @@ else
                                     <div class="overflow-hidden" style="min-width: 0;">
                                         <div class="fw-semibold text-truncate history-title-cell" title="@group.MainFile.Name">@group.Title</div>
                                         <div class="text-xs text-muted text-truncate" style="min-width: 0;" title="@GroupDetailsTooltip(group)">
-                                            @if (groupDetails.TryGetValue(group, out var detailsLine))
-                                            {
-                                                @detailsLine
-                                            }
-                                            else
-                                            {
-                                                <span class="font-monospace tabular-nums">@group.Token</span>
-                                            }
+                                            @HistoryPresentation.DetailLine(group, groupDetails.TryGetValue(group, out var detailsLine) ? detailsLine : null, completedProbeGroups.Contains(group))
                                         </div>
                                     </div>
                                 </div>
@@ -252,6 +274,9 @@ else
                                             <tbody>
                                                 @foreach (var file in group.Files)
                                                 {
+                                                    var groupFileNames = group.Files.Select(f => f.Name).ToArray();
+                                                    var fileBadges = HistoryPresentation.FileBadges(file.Name, groupFileNames);
+                                                    var fileLabel = HistoryPresentation.FileLabel(file.Name, groupFileNames);
                                                     <tr>
                                                         <td class="text-secondary small history-file-col">
                                                             <div class="d-flex align-items-center gap-2">
@@ -295,7 +320,12 @@ else
                                                                     </span>
                                                                 }
                                                                 <div class="overflow-hidden" style="min-width: 0;">
-                                                                    <div class="text-truncate history-file-cell" title="@file.Name">@file.Name</div>
+                                                                    <div class="history-file-badges" title="@fileLabel">
+                                                                        @foreach (var badge in fileBadges)
+                                                                        {
+                                                                            <span class="type-badge">@badge</span>
+                                                                        }
+                                                                    </div>
                                                                 </div>
                                                             </div>
                                                         </td>
@@ -306,14 +336,14 @@ else
                                                             <div class="d-inline-flex align-items-center gap-1">
                                                                 @if (MediaFileTypes.IsPlayable(file.Name))
                                                                 {
-                                                                    <button type="button" class="btn btn-sm btn-secondary px-2" @onclick="() => PlayMedia(file)" @onclick:stopPropagation aria-label="Play @file.Name" title="Preview Media">
+                                                                    <button type="button" class="btn btn-sm btn-secondary px-2" @onclick="() => PlayMedia(file)" @onclick:stopPropagation aria-label="@($"Play {fileLabel}")" title="Preview Media">
                                                                         <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                                                             <polygon points="6 4 20 12 6 20 6 4"></polygon>
                                                                         </svg>
                                                                     </button>
                                                                 }
 
-                                                                <a href="@file.DownloadUrl" class="btn btn-sm btn-ghost px-2" @onclick:stopPropagation aria-label="Download @file.Name" title="Save File" download>
+                                                                <a href="@file.DownloadUrl" class="btn btn-sm btn-ghost px-2" @onclick:stopPropagation aria-label="@($"Download {fileLabel}")" title="Save File" download>
                                                                     <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                                                         <polyline points="7 10 12 15 17 10"></polyline>
@@ -321,7 +351,7 @@ else
                                                                     </svg>
                                                                 </a>
 
-                                                                <button type="button" class="btn btn-sm btn-ghost btn-danger-ghost px-2" @onclick="() => DeleteFile(file.Name)" @onclick:stopPropagation aria-label="Delete @file.Name" title="Delete File">
+                                                                <button type="button" class="btn btn-sm btn-ghost btn-danger-ghost px-2" @onclick="() => DeleteFile(file.Name)" @onclick:stopPropagation aria-label="@($"Delete {fileLabel}")" title="Delete File">
                                                                     <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                                         <polyline points="3 6 5 6 21 6"></polyline>
                                                                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -342,6 +372,7 @@ else
                 </tbody>
             </table>
         </div>
+        }
     </div>
 }
 
@@ -356,6 +387,7 @@ else
 @code {
     private List<DownloadGroup> groups = new();
     private Dictionary<DownloadGroup, string> groupDetails = new(ReferenceEqualityComparer.Instance);
+    private HashSet<DownloadGroup> completedProbeGroups = new(ReferenceEqualityComparer.Instance);
     private Dictionary<DownloadGroup, bool> groupExpanded = new(ReferenceEqualityComparer.Instance);
     private bool isLoading = true;
     private string? actionError;
@@ -363,6 +395,7 @@ else
     private CancellationTokenSource? probeCts;
     private bool _disposed;
     private bool _rendered;
+    private bool _focusSearchPending;
 
     // Toolbar state
     private string searchTerm = string.Empty;
@@ -372,6 +405,7 @@ else
     // Multi-select state, tracked by group key (token, or main file name for untokened groups)
     private HashSet<string> selectedGroupKeys = new(StringComparer.Ordinal);
     private ElementReference? SelectAllRef;
+    private ElementReference SearchRef;
 
     private int selectedCount => filteredGroups.Count(g => selectedGroupKeys.Contains(GroupKey(g)));
 
@@ -387,6 +421,23 @@ else
             // Probe main files only after the component is interactive. Never during SSR prerender,
             // so a cancelled prerender probe cannot poison the cache with null.
             _ = ProbeGroupsAsync(groups);
+        }
+
+        if (_focusSearchPending)
+        {
+            _focusSearchPending = false;
+            try
+            {
+                await SearchRef.FocusAsync();
+            }
+            catch (JSDisconnectedException ex)
+            {
+                Logger.LogWarning(ex, "Browser disconnected while returning focus to history search.");
+            }
+            catch (JSException ex)
+            {
+                Logger.LogWarning(ex, "JS interop failed while returning focus to history search.");
+            }
         }
 
         if (SelectAllRef is not null)
@@ -408,12 +459,10 @@ else
 
     private string GroupKey(DownloadGroup group) => group.Token ?? group.MainFile.Name;
 
-    private string GroupDetailsTooltip(DownloadGroup group)
-    {
-        if (groupDetails.TryGetValue(group, out var detailsLine))
-            return group.Token is not null ? $"{detailsLine} — {group.Token}" : detailsLine;
-        return group.Token ?? string.Empty;
-    }
+    private string GroupDetailsTooltip(DownloadGroup group) =>
+        HistoryPresentation.DetailLine(group,
+            groupDetails.TryGetValue(group, out var detailsLine) ? detailsLine : null,
+            completedProbeGroups.Contains(group));
 
     private string GroupDomId(DownloadGroup group) =>
         group.Token is not null
@@ -455,41 +504,8 @@ else
     private int groupCount => groups.Count;
     private string totalSize => FormatFileSize(groups.Sum(g => g.TotalSize));
 
-    private IReadOnlyList<DownloadGroup> filteredGroups
-    {
-        get
-        {
-            var result = groups.Where(g =>
-            {
-                var matchesSearch = string.IsNullOrWhiteSpace(searchTerm)
-                    || g.Title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
-                    || g.Files.Any(f => f.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
-
-                var matchesType = typeFilter == "All"
-                    || g.Files.Any(f => TypeMatches(f.Name, typeFilter));
-
-                return matchesSearch && matchesType;
-            });
-
-            return sortBy switch
-            {
-                "Oldest" => result.OrderBy(g => g.Date).ToList(),
-                "Largest" => result.OrderByDescending(g => g.TotalSize).ToList(),
-                "Name" => result.OrderBy(g => g.Title, StringComparer.OrdinalIgnoreCase).ToList(),
-                _ => result.OrderByDescending(g => g.Date).ToList(),
-            };
-        }
-    }
-
-    private bool TypeMatches(string fileName, string type) =>
-        type switch
-        {
-            "Video" => MediaFileTypes.IsVideo(fileName),
-            "Audio" => MediaFileTypes.IsAudio(fileName),
-            "Image" => MediaFileTypes.IsImage(fileName),
-            "Subtitles" => MediaFileTypes.IsSubtitle(fileName),
-            _ => true,
-        };
+    private IReadOnlyList<DownloadGroup> filteredGroups =>
+        HistoryPresentation.Filter(groups, searchTerm, typeFilter, sortBy);
 
     private IEnumerable<string> GroupTypeBadges(DownloadGroup group)
     {
@@ -550,6 +566,7 @@ else
         // New group instances on refresh: drop stale details and probe the main files off the render path.
         // Only probe once the component is interactive (OnAfterRenderAsync); never during SSR prerender.
         groupDetails.Clear();
+        completedProbeGroups.Clear();
         if (_rendered)
             _ = ProbeGroupsAsync(groups);
     }
@@ -560,6 +577,19 @@ else
             groupExpanded[group] = !groupExpanded[group];
         else
             groupExpanded[group] = true;
+    }
+
+    private void ClearSearch()
+    {
+        searchTerm = string.Empty;
+        _focusSearchPending = true;
+    }
+
+    private void ResetFilters()
+    {
+        searchTerm = string.Empty;
+        typeFilter = "All";
+        _focusSearchPending = true;
     }
 
     private async Task DeleteGroup(DownloadGroup group)
@@ -729,14 +759,27 @@ else
             return;
 
         if (!Store.TryResolve(group.MainFile.Name, out var fullPath))
+        {
+            completedProbeGroups.Add(group);
+            await ScheduleRefreshAsync(ct);
             return;
+        }
 
         var details = await DetailsService.GetAsync(fullPath, ct);
-        if (details is null || _disposed || ct.IsCancellationRequested)
+        if (_disposed || ct.IsCancellationRequested)
             return;
 
-        var line = MediaDetailsFormatter.Format(details, group.MainFile.Name);
-        groupDetails[group] = line;
+        if (details is null)
+        {
+            // Probe finished without details: fall back to the clean type label
+            // instead of leaving the placeholder up forever.
+            completedProbeGroups.Add(group);
+        }
+        else
+        {
+            groupDetails[group] = MediaDetailsFormatter.Format(details, group.MainFile.Name);
+        }
+
         // Flush immediately so each row updates within about a second of its probe finishing.
         await ScheduleRefreshAsync(ct);
     }

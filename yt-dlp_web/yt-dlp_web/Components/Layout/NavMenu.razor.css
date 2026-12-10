@@ -198,6 +198,22 @@
 }
 
 @media (max-width: 767.98px) {
+    .nav-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        background-color: var(--modal-backdrop);
+        opacity: 0.55;
+        cursor: pointer;
+    }
+
+    .sidebar-header,
+    .sidebar-collapse {
+        position: relative;
+        z-index: 1;
+        background-color: var(--bg-sidebar);
+    }
+
     .sidebar-header {
         padding: 0 1rem;
         justify-content: space-between;
