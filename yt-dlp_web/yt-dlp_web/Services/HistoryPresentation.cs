@@ -1,13 +1,5 @@
 namespace yt_dlp_web.Services;
 
-// Where focus lands after a delete confirmation (see DeleteFocusTarget).
-public enum HistoryFocusTarget
-{
-    Error,
-    Status,
-    Search,
-}
-
 public static class HistoryPresentation
 {
     public const string CheckingDetails = "Checking details\u2026";
@@ -108,16 +100,6 @@ public static class HistoryPresentation
         failureError is not null
             ? (null, failureError)
             : (successMessage, refreshError);
-
-    // Where focus lands after a confirmed delete. When a successful removal
-    // is reported together with a refresh error, the error wins focus;
-    // otherwise the previous behaviour stands (status, else search box).
-    public static HistoryFocusTarget DeleteFocusTarget(string? actionError, string? actionStatus)
-    {
-        if (!string.IsNullOrEmpty(actionError) && !string.IsNullOrEmpty(actionStatus))
-            return HistoryFocusTarget.Error;
-        return !string.IsNullOrEmpty(actionStatus) ? HistoryFocusTarget.Status : HistoryFocusTarget.Search;
-    }
 
     public static string FormatFileSize(long bytes)
     {

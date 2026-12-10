@@ -53,7 +53,7 @@
 
 @if (!string.IsNullOrEmpty(actionError))
 {
-    <div @ref="errorRef" tabindex="-1" class="callout-card download-error-card mb-4 d-flex align-items-center justify-content-between gap-3" role="alert">
+    <div class="callout-card download-error-card mb-4 d-flex align-items-center justify-content-between gap-3" role="alert">
         <div class="d-flex align-items-center gap-2" style="color: var(--status-error-text);">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9.5"></circle>
@@ -337,7 +337,7 @@ else
 }
 
 <!-- Delete confirmation dialog -->
-<ConfirmDialog @ref="confirmDialogRef" IsOpen="isConfirmOpen"
+<ConfirmDialog IsOpen="isConfirmOpen"
                Title="@confirmTitle"
                Message="@confirmMessage"
                ConfirmText="Delete"
@@ -367,16 +367,13 @@ else
     private string confirmTitle = string.Empty;
     private string confirmMessage = string.Empty;
     private Func<Task>? pendingDelete;
-    private ConfirmDialog? confirmDialogRef;
 
     private CancellationTokenSource? probeCts;
     private bool _disposed;
     private bool _rendered;
     private bool _focusSearchPending;
     private bool _focusStatusPending;
-    private bool _focusErrorPending;
     private ElementReference statusRef;
-    private ElementReference errorRef;
 
     // Toolbar state
     private string searchTerm = string.Empty;
@@ -441,29 +438,6 @@ else
         // After a confirmed delete the dialog's opener is gone (row removed
         // or list emptied), so dialog focus-restore has nowhere to land:
         // move focus to the status callout (or the search box on failure).
-        // When a successful removal is reported with a refresh error, the
-        // error callout wins focus instead of the success notice. This flag
-        // is only set after ConfirmDeleteAsync has awaited the dialog's
-        // actual close (ConfirmDialog.CloseAsync: modal closed, opener focus
-        // restored), so focusing here — in a render after that await — keeps
-        // final focus; no render-pass staging is involved.
-        if (_focusErrorPending)
-        {
-            _focusErrorPending = false;
-            try
-            {
-                await errorRef.FocusAsync();
-            }
-            catch (JSDisconnectedException ex)
-            {
-                Logger.LogWarning(ex, "Browser disconnected while focusing history delete error.");
-            }
-            catch (JSException ex)
-            {
-                Logger.LogWarning(ex, "JS interop failed while focusing history delete error.");
-            }
-        }
-
         if (_focusStatusPending)
         {
             _focusStatusPending = false;
@@ -683,26 +657,12 @@ else
 
         // The dialog opener is gone after RefreshList, so land focus on the
         // status callout; on failure (no status) fall back to the search box.
-        // A successful removal reported with a refresh error focuses the
-        // error callout instead, so the success notice does not win focus.
-        // That focus must wait for the dialog's actual close: await
-        // CloseAsync (modal closed, opener focus restored — the opener is
-        // still present when the refresh failed) and only then pend the
-        // error focus for the next render, so the error keeps final focus.
-        switch (HistoryPresentation.DeleteFocusTarget(actionError, actionStatus))
-        {
-            case HistoryFocusTarget.Error:
-                if (confirmDialogRef is not null)
-                    await confirmDialogRef.CloseAsync();
-                _focusErrorPending = true;
-                break;
-            case HistoryFocusTarget.Status:
-                _focusStatusPending = true;
-                break;
-            default:
-                _focusSearchPending = true;
-                break;
-        }
+        // (When a successful removal is reported alongside a refresh error
+        // both messages show, and focus stays where master leaves it.)
+        if (!string.IsNullOrEmpty(actionStatus))
+            _focusStatusPending = true;
+        else
+            _focusSearchPending = true;
     }
 
     private void RequestDeleteGroup(DownloadGroup group)

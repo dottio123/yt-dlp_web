@@ -383,26 +383,6 @@ public class HistoryPresentationTests
         Assert.Equal("Could not delete: a.mp4", error);
     }
 
-    [Fact]
-    public void DeleteFocusTarget_SuccessWithRefreshErrorFocusesError()
-    {
-        Assert.Equal(HistoryFocusTarget.Error,
-            HistoryPresentation.DeleteFocusTarget("Error loading downloads: boom", "Deleted \"Show\"."));
-    }
-
-    [Fact]
-    public void DeleteFocusTarget_SuccessOnlyFocusesStatusErrorOnlyFallsBackToSearch()
-    {
-        Assert.Equal(HistoryFocusTarget.Status,
-            HistoryPresentation.DeleteFocusTarget(null, "Deleted \"Show\"."));
-        Assert.Equal(HistoryFocusTarget.Search,
-            HistoryPresentation.DeleteFocusTarget("Could not delete: a.mp4", null));
-        Assert.Equal(HistoryFocusTarget.Search,
-            HistoryPresentation.DeleteFocusTarget(null, null));
-        Assert.Equal(HistoryFocusTarget.Search,
-            HistoryPresentation.DeleteFocusTarget(string.Empty, string.Empty));
-    }
-
     [Theory]
     [InlineData(0, "0 B")]
     [InlineData(512, "512 B")]
