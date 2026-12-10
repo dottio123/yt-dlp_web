@@ -1,0 +1,7 @@
+# Task history-video-details-review3: re-review fix round 2 + UI pass (read-only)
+
+PR: https://github.com/dottio123/yt-dlp_web/pull/37 (branch checked out here). Diff: `origin/master...HEAD`. Previous review: docs/orchestration/reports/history-video-details-review2.md. Builder report: docs/orchestration/reports/history-video-details.md. Read-only: do NOT edit, commit or push anything except your report and screenshots.
+1. Are review 2's BLOCKERs fixed (probe CTS disposed on completion and in Dispose via Interlocked.Exchange; ScheduleRefreshAsync honours ct + _disposed; ffprobe `-show_entries format=duration:stream` and attached_pic skipped; non-zero exit = failure)? Cache-cap test now real; no xUnit1031.
+2. UI pass as before (6 ffmpeg test files plus an mp3 with embedded cover art, :7031, temp /app/config): History at 1280 dark and 360 light. Time from page load until every playable row shows details (target: a few seconds; say the number). Cover-art mp3 shows `m:ss · MP3 · MP3 <kbps>`. Refresh while probing: no server/page errors. Stop/remove the container and temp folder.
+Screenshots to docs/orchestration/reports/history-details-ui/: history-1280-dark.png, history-360-light.png (overwrite). List full paths.
+Report: docs/orchestration/reports/history-video-details-review3.md, BLOCKER / SHOULD-FIX / NIT + UI pass/fail + fill time, 10 lines max; end your turn with it. Do not publish pages. Report tersely. Logs over about 200 lines are never read whole: read only the failing lines.
