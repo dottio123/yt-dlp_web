@@ -4,6 +4,8 @@ namespace yt_dlp_web.Services;
 
 public class LogEntry
 {
+    // New entries are stored UTC so the instant (and its local offset) survives DST transitions.
+    // Legacy entries on disk are offset-less local wall times (Unspecified kind after JSON parse).
     public DateTime Timestamp { get; set; }
     public string Type { get; set; } = string.Empty; // "Download", "Update", "Error"
     public string Message { get; set; } = string.Empty;
@@ -42,7 +44,7 @@ public class LoggingService : ILoggingService
     {
         var entry = new LogEntry
         {
-            Timestamp = DateTimeOffset.Now.DateTime,
+            Timestamp = DateTime.UtcNow,
             Type = "Download",
             Message = $"Downloaded: {fileName}",
             ClientIp = clientIp,
@@ -55,7 +57,7 @@ public class LoggingService : ILoggingService
     {
         SaveEntry(new LogEntry
         {
-            Timestamp = DateTimeOffset.Now.DateTime,
+            Timestamp = DateTime.UtcNow,
             Type = "Info",
             Message = message,
             RelatedType = relatedType
@@ -66,7 +68,7 @@ public class LoggingService : ILoggingService
     {
         SaveEntry(new LogEntry
         {
-            Timestamp = DateTimeOffset.Now.DateTime,
+            Timestamp = DateTime.UtcNow,
             Type = "Warning",
             Message = message,
             ClientIp = clientIp,
@@ -78,7 +80,7 @@ public class LoggingService : ILoggingService
     {
         var entry = new LogEntry
         {
-            Timestamp = DateTimeOffset.Now.DateTime,
+            Timestamp = DateTime.UtcNow,
             Type = "Update",
             Message = success ? $"✓ Update successful: {message}" : $"✗ Update failed: {message}"
         };
@@ -89,7 +91,7 @@ public class LoggingService : ILoggingService
     {
         var entry = new LogEntry
         {
-            Timestamp = DateTimeOffset.Now.DateTime,
+            Timestamp = DateTime.UtcNow,
             Type = "Error",
             Message = message,
             ClientIp = clientIp,

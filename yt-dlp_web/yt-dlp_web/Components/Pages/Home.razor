@@ -315,6 +315,8 @@
     private string? errorHint;
     private string? errorJobId;
     private bool useCookies;
+    private bool useCookiesTouched;
+    private bool? loadedUseCookies;
     private bool uploadingCookies;
     private bool savedCookiesRejected;
     private string? signInRetryJobId;
@@ -419,6 +421,9 @@
                 options.ShowOptions = saved.ShowOptions;
                 if (!keepRunningTouched)
                     keepRunning = saved.KeepRunning;
+                loadedUseCookies = saved.UseCookies;
+                if (!useCookiesTouched && saved.UseCookies is { } savedUseCookies)
+                    useCookies = savedUseCookies && cookieStatus is not null;
                 StateHasChanged();
             }
 
@@ -648,6 +653,7 @@
             options.ShowOptions = true;
             RefreshCookieStatus();
             useCookies = true;
+            useCookiesTouched = true;
             cookieRetryJobId = job.Id;
             savedCookiesRejected = result.SavedCookiesRejected;
             _ = SaveOptions();
@@ -703,7 +709,8 @@
                     .Where(options.SponsorBlockCategories.Contains)
                     .ToList(),
                 ShowOptions = options.ShowOptions,
-                KeepRunning = keepRunning
+                KeepRunning = keepRunning,
+                UseCookies = yt_dlp_web.Components.Pages.CookieDeleteConfirm.UseCookiesToSave(useCookiesTouched, useCookies, loadedUseCookies)
             });
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
@@ -824,6 +831,8 @@
     private void HandleUseCookiesChanged(bool value)
     {
         useCookies = value;
+        useCookiesTouched = true;
+        _ = SaveOptions();
         CookiesToggled();
     }
     private void CookiesToggled()

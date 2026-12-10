@@ -1,10 +1,13 @@
 @page "/cookies"
 @rendermode InteractiveServer
+@implements IAsyncDisposable
 @using Microsoft.Extensions.Options
 @using yt_dlp_web.Services
 @inject BrowserCookieSession BrowserSession
 @inject ICookieStore CookieStore
 @inject IOptions<YtDlpOptions> Options
+@inject IJSRuntime JS
+@inject ILogger<Cookies> Logger
 
 <PageTitle>YT-DLP Web | Cookies</PageTitle>
 
@@ -71,10 +74,29 @@
         </div>
     }
 
+    <p class="cookie-use-cookies mb-3">
+        <span class="status-pill @(HomeUseCookiesOn ? "status-pill-success" : "status-pill-neutral")">Use cookies @(HomeUseCookiesOn ? "On" : "Off")</span>
+        <span class="text-secondary small">
+            @(HomeUseCookiesOn
+                ? "Home will send this browser's cookies with YouTube downloads."
+                : "Home will not send this browser's cookies with YouTube downloads.")
+            Change it in Download Options on <a href="/">Home</a>.
+        </span>
+    </p>
+
     @if (status is not null || !CookieActionsAvailable || deleting)
     {
-        <div class="mb-3">
-            <button type="button" class="btn btn-secondary btn-sm" @onclick="DeleteCookies" disabled="@(!CookieActionsAvailable || uploading || deleting)">@(deleting ? "Deleting cookies…" : "Delete my cookies now")</button>
+        <div class="mb-3 cookie-delete-confirm">
+            @if (deleteConfirm.IsAwaitingConfirmation && !deleting)
+            {
+                <span class="small fw-semibold" role="status">Delete all cookies for this browser?</span>
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="CancelDeleteConfirm" disabled="@uploading">Cancel</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="ConfirmDeleteCookies" disabled="@(!CookieActionsAvailable || uploading)">Yes, delete</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="ArmDeleteConfirm" disabled="@(!CookieActionsAvailable || uploading || deleting)">@(deleting ? "Deleting cookies…" : "Delete my cookies now")</button>
+            }
         </div>
     }
     <p class="text-muted small mb-0 tabular-nums">Cookies are deleted after @Math.Max(1, Options.Value.CookieIdleHours) h idle.</p>
@@ -125,9 +147,35 @@
     private bool uploading;
     private bool deleting;
     private int uploadVersion;
+    private readonly CookieDeleteConfirm deleteConfirm = new();
+    private bool? savedUseCookies;
+    private CancellationTokenSource? confirmCts;
+    private Task? confirmTimer;
+    private bool disposed;
     private bool CookieActionsAvailable => BrowserSession.BrowserId is not null;
+    private bool HomeUseCookiesOn => CookieDeleteConfirm.HomeUseCookiesOn(savedUseCookies, status is not null);
 
     protected override void OnInitialized() => RefreshStatus();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            var saved = await JS.InvokeAsync<SavedDownloadOptions?>("ytDownloadOptions.get");
+            if (disposed)
+                return;
+
+            savedUseCookies = saved?.UseCookies;
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to load saved download options.");
+        }
+    }
 
     private void RefreshStatus() => status = BrowserSession.BrowserId is { } id ? CookieStore.GetStatus(id) : null;
 
@@ -135,14 +183,81 @@
     {
         uploading = inProgress;
         if (uploading)
+        {
             message = null;
+            CancelDeleteConfirm();
+        }
     }
 
-    private async Task DeleteCookies()
+    private void ArmDeleteConfirm()
+    {
+        if (deleting || uploading || BrowserSession.BrowserId is null)
+            return;
+
+        deleteConfirm.RequestConfirmation(DateTimeOffset.UtcNow);
+        RestartConfirmTimer();
+    }
+
+    private async Task ConfirmDeleteCookies()
     {
         if (deleting || uploading || BrowserSession.BrowserId is not { } id)
             return;
 
+        if (!deleteConfirm.TryConfirm(DateTimeOffset.UtcNow))
+            return;
+
+        CancelConfirmTimer();
+        await DeleteCookiesAsync(id);
+    }
+
+    private void CancelDeleteConfirm()
+    {
+        deleteConfirm.Cancel();
+        CancelConfirmTimer();
+    }
+
+    private void RestartConfirmTimer()
+    {
+        CancelConfirmTimer();
+        confirmCts = new CancellationTokenSource();
+        confirmTimer = ExpireConfirmAfterWindowAsync(confirmCts.Token);
+    }
+
+    private async Task ExpireConfirmAfterWindowAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(CookieDeleteConfirm.ConfirmWindow, token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            return;
+        }
+
+        if (disposed)
+            return;
+
+        try
+        {
+            await InvokeAsync(() =>
+            {
+                if (deleteConfirm.ExpireIfStale(DateTimeOffset.UtcNow))
+                    StateHasChanged();
+            });
+        }
+        catch (ObjectDisposedException) { }
+    }
+
+    private void CancelConfirmTimer()
+    {
+        confirmCts?.Cancel();
+        confirmCts?.Dispose();
+        confirmCts = null;
+        confirmTimer = null;
+    }
+
+    private async Task DeleteCookiesAsync(string id)
+    {
         deleting = true;
         message = null;
         uploadVersion++;
@@ -155,9 +270,34 @@
         finally
         {
             deleting = false;
+            deleteConfirm.Cancel();
         }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (disposed)
+            return;
+
+        disposed = true;
+        deleteConfirm.Cancel();
+        confirmCts?.Cancel();
+        if (confirmTimer is { } timer)
+        {
+            try
+            {
+                await timer;
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException) { }
+        }
+        confirmCts?.Dispose();
     }
 
     private static string FormatTime(DateTimeOffset time) =>
         time.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
+
+    private sealed class SavedDownloadOptions
+    {
+        public bool? UseCookies { get; set; }
+    }
 }
