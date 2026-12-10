@@ -1,6 +1,7 @@
 namespace yt_dlp_web.Services;
 
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
 
@@ -14,6 +15,7 @@ public sealed class MediaDetailsService : IMediaDetailsService
     private readonly string _ffprobePath;
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _semaphore = new(2, 2);
+    private bool _ffprobeMissingLogged;
 
     private sealed record CacheEntry(MediaDetails? Details, DateTime InsertedAt);
 
@@ -83,9 +85,24 @@ public sealed class MediaDetailsService : IMediaDetailsService
         {
             json = await _runner.RunAsync(_ffprobePath, arguments, linked.Token).WaitAsync(linked.Token);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (timeoutCts.Token.IsCancellationRequested && !ct.IsCancellationRequested)
         {
             _logger.LogWarning("ffprobe timed out for {Path}", fullPath);
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            // Caller cancelled (refresh/dispose); not an error.
+            return null;
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode is 2 or 123 or 126)
+        {
+            // Executable not found (ffprobe missing): log once, never per-file.
+            if (!_ffprobeMissingLogged)
+            {
+                _ffprobeMissingLogged = true;
+                _logger.LogWarning(ex, "ffprobe not found at {Path}; media details will be unavailable", _ffprobePath);
+            }
             return null;
         }
         catch (Exception ex)

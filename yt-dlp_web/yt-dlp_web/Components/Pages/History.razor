@@ -1,8 +1,10 @@
 @page "/history"
 @rendermode InteractiveServer
+@implements IDisposable
 @using yt_dlp_web.Services
 @using Microsoft.JSInterop
 @using System.Runtime.CompilerServices
+@using System.Threading
 @inject IDownloadStore Store
 @inject NavigationManager Nav
 @inject IJSRuntime JSRuntime
@@ -157,7 +159,7 @@ else
                                     </button>
                                     <div class="overflow-hidden" style="min-width: 0;">
                                         <div class="fw-semibold text-truncate history-title-cell" title="@group.MainFile.Name">@group.Title</div>
-                                        <div class="text-xs text-muted" title="@group.Token">
+                                        <div class="text-xs text-muted text-truncate" style="min-width: 0;" title="@GroupDetailsTooltip(group)">
                                             @if (groupDetails.TryGetValue(group, out var detailsLine))
                                             {
                                                 @detailsLine
@@ -396,6 +398,13 @@ else
     }
 
     private string GroupKey(DownloadGroup group) => group.Token ?? group.MainFile.Name;
+
+    private string GroupDetailsTooltip(DownloadGroup group)
+    {
+        if (groupDetails.TryGetValue(group, out var detailsLine))
+            return $"{detailsLine} — {group.Token}";
+        return group.Token ?? string.Empty;
+    }
 
     private string GroupDomId(DownloadGroup group) =>
         group.Token is not null
@@ -667,6 +676,14 @@ else
 
     private async Task ProbeGroupsAsync(IReadOnlyList<DownloadGroup> groups)
     {
+        // Cancel and dispose the previous probe pass before starting a new one.
+        var previous = Interlocked.Exchange(ref probeCts, null);
+        if (previous is not null)
+        {
+            previous.Cancel();
+            try { previous.Dispose(); } catch { }
+        }
+
         var cts = new CancellationTokenSource();
         probeCts = cts;
         var ct = cts.Token;
@@ -710,9 +727,20 @@ else
         if (refreshScheduled)
             return;
         refreshScheduled = true;
-        await Task.Delay(50);
-        refreshScheduled = false;
-        await InvokeAsync(StateHasChanged);
+        try
+        {
+            await Task.Delay(50);
+            refreshScheduled = false;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException)
+        {
+            refreshScheduled = false;
+        }
+        catch (ObjectDisposedException)
+        {
+            refreshScheduled = false;
+        }
     }
 
     public void Dispose()

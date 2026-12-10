@@ -25,14 +25,12 @@ public sealed class ProcessMediaDetailsRunner : IMediaDetailsRunner
         if (proc is null)
             return null;
 
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
-
         try
         {
-            var outputTask = proc.StandardOutput.ReadToEndAsync(linked.Token);
-            var errorTask = proc.StandardError.ReadToEndAsync(linked.Token);
+            var outputTask = proc.StandardOutput.ReadToEndAsync(ct);
+            var errorTask = proc.StandardError.ReadToEndAsync(ct);
             await Task.WhenAll(outputTask, errorTask);
-            await proc.WaitForExitAsync(linked.Token);
+            await proc.WaitForExitAsync(ct);
             return await outputTask;
         }
         catch (OperationCanceledException)

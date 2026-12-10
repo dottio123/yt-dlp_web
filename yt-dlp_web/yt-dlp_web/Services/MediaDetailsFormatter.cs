@@ -37,6 +37,11 @@ public static class MediaDetailsFormatter
         {
             foreach (var stream in streams.EnumerateArray())
             {
+                // Skip attached-picture (cover art) streams so embedded cover art on .m4a/.mp3
+                // does not get mistaken for a video stream and break audio-only formatting.
+                if (IsAttachedPic(stream))
+                    continue;
+
                 var codecType = GetString(stream, "codec_type");
                 if (codecType is null)
                     continue;
@@ -64,28 +69,51 @@ public static class MediaDetailsFormatter
     /// </summary>
     public static string Format(MediaDetails details, string fileName)
     {
-        var length = FormatLength(details.Duration);
         var container = Path.GetExtension(fileName).TrimStart('.').ToUpperInvariant();
+        var parts = new List<string>();
 
         if (IsAudioOnly(details))
         {
+            var audioLength = FormatLength(details.Duration);
+            if (audioLength.Length > 0) parts.Add(audioLength);
+            parts.Add(container);
             var codec = FormatCodec(details.AudioCodec);
-            var bitRate = details.AudioBitRateKbps is { } kbps ? $" {kbps} kbps" : "";
-            return $"{length} · {container} · {codec}{bitRate}";
+            var bitRate = details.AudioBitRateKbps is { } kbps
+                ? $"{codec} {kbps} kbps"
+                : codec ?? string.Empty;
+            if (bitRate.Length > 0) parts.Add(bitRate);
+            return string.Join(" · ", parts);
         }
 
+        var len = FormatLength(details.Duration);
+        if (len.Length > 0) parts.Add(len);
         var resolution = details.Width is { } w && details.Height is { } h
             ? $"{Math.Min(w, h)}p"
             : string.Empty;
+        if (resolution.Length > 0) parts.Add(resolution);
+        parts.Add(container);
         var videoCodec = details.VideoCodec is { } vc ? FormatCodec(vc) : string.Empty;
         var audioCodec = details.AudioCodec is { } ac ? FormatCodec(ac) : string.Empty;
         var codecs = JoinSlash(videoCodec, audioCodec);
+        if (codecs.Length > 0) parts.Add(codecs);
 
-        return $"{length} · {resolution} · {container} · {codecs}";
+        return string.Join(" · ", parts);
     }
 
     private static bool IsAudioOnly(MediaDetails details) =>
         details.VideoCodec is null && details.Width is null && details.AudioCodec is not null;
+
+    // Embedded cover art (e.g. MJPEG in .m4a/.mp3) is a video-typed stream with
+    // disposition.attached_pic == 1; it must not be treated as the video stream.
+    private static bool IsAttachedPic(JsonElement stream)
+    {
+        if (stream.TryGetProperty("disposition", out var disp) && disp.ValueKind == JsonValueKind.Object)
+        {
+            if (disp.TryGetProperty("attached_pic", out var pic) && pic.ValueKind == JsonValueKind.Number)
+                return pic.GetInt32() != 0;
+        }
+        return false;
+    }
 
     private static string? FormatCodec(string? codec)
     {
@@ -112,14 +140,18 @@ public static class MediaDetailsFormatter
         if (duration is null)
             return string.Empty;
 
-        var totalSeconds = (int)duration.Value.TotalSeconds;
-        var hours = totalSeconds / 3600;
-        var minutes = (totalSeconds % 3600) / 60;
-        var seconds = totalSeconds % 60;
+        var totalSeconds = duration.Value.TotalSeconds;
+        if (!double.IsFinite(totalSeconds) || totalSeconds < 0)
+            return string.Empty;
+
+        var seconds = (int)totalSeconds;
+        var hours = seconds / 3600;
+        var minutes = (seconds % 3600) / 60;
+        var secs = seconds % 60;
 
         return hours > 0
-            ? $"{hours}:{minutes:00}:{seconds:00}"
-            : $"{minutes}:{seconds:00}";
+            ? $"{hours}:{minutes:00}:{secs:00}"
+            : $"{minutes}:{secs:00}";
     }
 
     private static string JoinSlash(string? a, string? b)
@@ -156,7 +188,8 @@ public static class MediaDetailsFormatter
             return null;
         if (!format.TryGetProperty("duration", out var duration) || duration.ValueKind != JsonValueKind.String)
             return null;
-        if (double.TryParse(duration.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var seconds))
+        if (double.TryParse(duration.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var seconds)
+            && double.IsFinite(seconds) && seconds >= 0)
             return TimeSpan.FromSeconds(seconds);
         return null;
     }

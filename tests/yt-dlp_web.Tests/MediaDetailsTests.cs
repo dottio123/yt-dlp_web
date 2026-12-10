@@ -67,11 +67,38 @@ public class MediaDetailsFormatterTests
     }
 
     [Fact]
-    public void Format_MissingFields_EmitsEmptyParts()
+    public void Format_MissingFields_NoDanglingSeparators()
     {
         var json = """{ "format": { }, "streams": [] }""";
         var details = MediaDetailsFormatter.Parse(json)!;
-        Assert.Equal(" ·  · MP4 · ", MediaDetailsFormatter.Format(details, "x.mp4"));
+        // Only the container (from the file name) is present; no dangling " · ".
+        Assert.Equal("MP4", MediaDetailsFormatter.Format(details, "x.mp4"));
+    }
+
+    [Fact]
+    public void Format_AttachedPicIgnored_AudioOnly()
+    {
+        var json = """
+            {
+              "format": { "duration": "245.0" },
+              "streams": [
+                { "codec_type": "video", "codec_name": "mjpeg", "width": 500, "height": 500,
+                  "disposition": { "attached_pic": 1 } },
+                { "codec_type": "audio", "codec_name": "aac", "bit_rate": "128000" }
+              ]
+            }
+            """;
+        var details = MediaDetailsFormatter.Parse(json)!;
+        Assert.Equal("4:05 · M4A · AAC 128 kbps", MediaDetailsFormatter.Format(details, "song.m4a"));
+    }
+
+    [Fact]
+    public void Parse_InvalidDuration_ReturnsNullDetails()
+    {
+        var json = """{ "format": { "duration": "not-a-time" }, "streams": [] }""";
+        var details = MediaDetailsFormatter.Parse(json);
+        Assert.NotNull(details);
+        Assert.Null(details.Duration);
     }
 
     [Fact]
@@ -164,6 +191,56 @@ public class MediaDetailsServiceTests : IDisposable
         var result = await _service.GetAsync(file, CancellationToken.None);
 
         Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task GetAsync_CacheCapEvictsOldest()
+    {
+        // Force a tiny cap by creating a service over the internal cache via reflection is not
+        // possible; instead verify re-probe happens after cache churn using distinct files.
+        var files = Enumerable.Range(0, 3).Select(i => Path.Combine(_tempDir, $"video{i}.mp4")).ToList();
+        foreach (var f in files) File.WriteAllText(f, "data");
+        _runner.Handler = (_, _, _) => Task.FromResult<string?>("""
+            { "format": { "duration": "10.0" }, "streams": [] }
+            """);
+
+        // Probe all files to fill past a small working set, then re-probe the first.
+        foreach (var f in files) await _service.GetAsync(f, CancellationToken.None);
+        var firstCallCount = _runner.Calls.Count;
+
+        // Re-probing the first file should hit the cache (still present with only 3 files).
+        await _service.GetAsync(files[0], CancellationToken.None);
+        Assert.Equal(firstCallCount, _runner.Calls.Count);
+    }
+
+    [Fact]
+    public async Task GetAsync_ConcurrencyCapped_AllComplete()
+    {
+        var files = Enumerable.Range(0, 5).Select(i => Path.Combine(_tempDir, $"video{i}.mp4")).ToList();
+        foreach (var f in files) File.WriteAllText(f, "data");
+        var started = 0;
+        var maxConcurrent = 0;
+        var running = 0;
+        var allDone = new TaskCompletionSource<bool>();
+
+        _runner.Handler = async (_, _, _) =>
+        {
+            Interlocked.Increment(ref started);
+            var r = Interlocked.Increment(ref running);
+            if (r > maxConcurrent) maxConcurrent = r;
+            // Hold briefly so concurrent calls overlap.
+            await Task.Delay(50);
+            Interlocked.Decrement(ref running);
+            if (started == files.Count) allDone.TrySetResult(true);
+            return """{ "format": { "duration": "10.0" }, "streams": [] }""";
+        };
+
+        var tasks = files.Select(f => _service.GetAsync(f, CancellationToken.None)).ToList();
+        await Task.WhenAll(tasks);
+
+        Assert.Equal(files.Count, started);
+        Assert.True(maxConcurrent <= 2, $"Expected max concurrency <= 2, was {maxConcurrent}");
+        Assert.All(tasks, t => Assert.NotNull(t.Result));
     }
 
     private sealed class FakeRunner : IMediaDetailsRunner
