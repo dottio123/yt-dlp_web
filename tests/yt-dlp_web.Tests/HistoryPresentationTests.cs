@@ -154,4 +154,107 @@ public class HistoryPresentationTests
         Assert.Equal(string.Empty, HistoryPresentation.FilterStatusMessage(1));
         Assert.Equal(string.Empty, HistoryPresentation.FilterStatusMessage(5));
     }
+
+    [Fact]
+    public void StatusRegionMessage_DeleteStatusWinsAndEmptyHistorySilent()
+    {
+        Assert.Equal("Deleted \"Show\".", HistoryPresentation.StatusRegionMessage("Deleted \"Show\".", 0, hasDownloads: true));
+        Assert.Equal("No downloads match your filters", HistoryPresentation.StatusRegionMessage(null, 0, hasDownloads: true));
+        Assert.Equal(string.Empty, HistoryPresentation.StatusRegionMessage(null, 0, hasDownloads: false));
+        Assert.Equal(string.Empty, HistoryPresentation.StatusRegionMessage(null, 3, hasDownloads: true));
+        Assert.Equal(string.Empty, HistoryPresentation.StatusRegionMessage(string.Empty, 3, hasDownloads: true));
+    }
+
+    [Fact]
+    public void DeleteGroupConfirm_UsesTitleAndFileCountWithoutTokenedNames()
+    {
+        var g = Group("My Show", "MyShow_20261205_201616_5a3ebf16.mp4", otherFiles: new[] { "MyShow_20261205_201616_5a3ebf16.en.vtt" });
+
+        var (title, message) = HistoryPresentation.DeleteGroupConfirm(g);
+
+        Assert.Equal("Delete download?", title);
+        Assert.Equal("Delete \"My Show\" and its 2 files? This can't be undone.", message);
+        Assert.DoesNotContain("20261205_201616_5a3ebf16", message);
+    }
+
+    [Fact]
+    public void DeleteGroupConfirm_SingleFileSingular()
+    {
+        var g = Group("Solo", "Solo_20261205_201616_5a3ebf16.mp4");
+
+        Assert.Equal("Delete \"Solo\" and its 1 file? This can't be undone.", HistoryPresentation.DeleteGroupConfirm(g).Message);
+    }
+
+    [Fact]
+    public void DeleteFileConfirm_UsesCleanLabelWithoutTokenedNames()
+    {
+        var names = new[] { "Show_20261205_201616_5a3ebf16.mp4", "Show_20261205_201616_5a3ebf16.en.vtt" };
+
+        var (title, message) = HistoryPresentation.DeleteFileConfirm("Show", names[1], names);
+
+        Assert.Equal("Delete file?", title);
+        Assert.Equal("Delete the Subtitles \u00b7 VTT \u00b7 en file from \"Show\"? This can't be undone.", message);
+        Assert.DoesNotContain("20261205_201616_5a3ebf16", message);
+    }
+
+    [Theory]
+    [InlineData(1, 1, "Delete 1 download (1 file)? This can't be undone.")]
+    [InlineData(2, 5, "Delete 2 downloads (5 files)? This can't be undone.")]
+    public void DeleteSelectedConfirm_Counts(int downloads, int files, string expected)
+    {
+        var (title, message) = HistoryPresentation.DeleteSelectedConfirm(downloads, files);
+
+        Assert.Equal("Delete selected downloads?", title);
+        Assert.Equal(expected, message);
+    }
+
+    [Theory]
+    [InlineData(1, 2, "Delete the download (2 files)? This can't be undone.")]
+    [InlineData(4, 9, "Delete all 4 downloads (9 files)? This can't be undone.")]
+    public void DeleteAllConfirm_Counts(int downloads, int files, string expected)
+    {
+        var (title, message) = HistoryPresentation.DeleteAllConfirm(downloads, files);
+
+        Assert.Equal("Delete all downloads?", title);
+        Assert.Equal(expected, message);
+    }
+
+    [Fact]
+    public void DeletedMessages_CleanWording()
+    {
+        var names = new[] { "Show_20261205_201616_5a3ebf16.f137.mp4", "Show_20261205_201616_5a3ebf16.mp4" };
+
+        Assert.Equal("Deleted \"Show\".", HistoryPresentation.DeletedGroupMessage("Show"));
+        Assert.Equal("Deleted the Video \u00b7 MP4 \u00b7 f137 file from \"Show\".",
+            HistoryPresentation.DeletedFileMessage("Show", names[0], names));
+        Assert.Equal("Deleted 1 download (1 file).", HistoryPresentation.DeletedSelectedMessage(1, 1));
+        Assert.Equal("Deleted 3 downloads (7 files).", HistoryPresentation.DeletedSelectedMessage(3, 7));
+        Assert.Equal("Deleted the download (2 files).", HistoryPresentation.DeletedAllMessage(1, 2));
+        Assert.Equal("Deleted all 3 downloads (7 files).", HistoryPresentation.DeletedAllMessage(3, 7));
+        Assert.DoesNotContain("20261205_201616_5a3ebf16",
+            HistoryPresentation.DeletedFileMessage("Show", names[0], names));
+    }
+
+    [Fact]
+    public void ZipTokensFor_OnlyTokenedSelectedGroupsDistinct()
+    {
+        var tokened = new DownloadGroup("Show", "20261205_201616_5a3ebf16", Date1, 100,
+            File("Show_20261205_201616_5a3ebf16.mp4"), new[] { File("Show_20261205_201616_5a3ebf16.mp4") });
+        var untokened = new DownloadGroup("loose.mp4", null, Date1, 100,
+            File("loose.mp4"), new[] { File("loose.mp4") });
+
+        Assert.Equal(new[] { "20261205_201616_5a3ebf16" },
+            HistoryPresentation.ZipTokensFor(new[] { tokened, untokened, tokened }));
+        Assert.Empty(HistoryPresentation.ZipTokensFor(new[] { untokened }));
+        Assert.Empty(HistoryPresentation.ZipTokensFor(Array.Empty<DownloadGroup>()));
+    }
+
+    [Fact]
+    public void ZipLimitHint_OnlyOverCap()
+    {
+        Assert.Equal(string.Empty, HistoryPresentation.ZipLimitHint(0));
+        Assert.Equal(string.Empty, HistoryPresentation.ZipLimitHint(DownloadZipHelper.MaxTokenCount));
+        Assert.Equal($"Select at most {DownloadZipHelper.MaxTokenCount} downloads to zip",
+            HistoryPresentation.ZipLimitHint(DownloadZipHelper.MaxTokenCount + 1));
+    }
 }

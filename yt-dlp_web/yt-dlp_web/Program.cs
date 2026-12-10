@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Net.Http.Headers;
 using System.IO.Compression;
+using System.Text.Json;
 using yt_dlp_web.Components;
 using yt_dlp_web.Services;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -205,17 +206,11 @@ app.MapGet("/download-zip/{token}", async (string token, IDownloadStore store, H
 
     // Content-Disposition: FileName (ASCII-only fallback, non-ASCII -> '_') for old clients,
     // FileNameStar (UTF-8) preserves non-ASCII titles (é, 東京, emoji) that Kestrel rejects in headers.
-    var asciiFallback = new string(group.Title.Select(c => c < 128 ? c : '_').ToArray());
-    var fallback = DownloadZipHelper.SanitizeFileName(asciiFallback);
-    if (string.IsNullOrEmpty(fallback))
-        fallback = $"download_{token}";
-    var utf8Name = DownloadZipHelper.SanitizeFileName(group.Title);
-    if (string.IsNullOrEmpty(utf8Name))
-        utf8Name = $"download_{token}";
+    var (fallback, utf8Name) = DownloadZipHelper.ZipFileNames(group.Title, token);
     var disposition = new ContentDispositionHeaderValue("attachment")
     {
-        FileName = fallback + ".zip",
-        FileNameStar = utf8Name + ".zip"
+        FileName = fallback,
+        FileNameStar = utf8Name
     };
     ctx.Response.Headers.ContentDisposition = disposition.ToString();
 
@@ -239,13 +234,157 @@ app.MapGet("/download-zip/{token}", async (string token, IDownloadStore store, H
         // Client aborted mid-zip: return quietly, no unhandled error log.
         return new EmptyResult();
     }
-    catch (IOException)
+    catch (Exception ex) when (ex is IOException or ObjectDisposedException)
     {
-        // Client aborted mid-zip: return quietly.
+        // Client abort: return quietly. A file-read failure while the client
+        // is still connected must abort the response, not end it normally --
+        // otherwise the browser saves a zip that is quietly missing data.
+        if (!ctx.RequestAborted.IsCancellationRequested)
+            ctx.Abort();
         return new EmptyResult();
     }
-    catch (ObjectDisposedException)
+
+    return new EmptyResult();
+});
+
+// Download endpoint that streams one zip of every file in several tokened
+// groups. Accepts JSON {"tokens":[...]} (or a bare JSON array) from API
+// callers, and the History toolbar's form post (repeated "tokens" fields) --
+// a native form post streams the download with no JS/blob buffering.
+// Single-group zips reuse GET /download-zip/{token} above.
+app.MapPost("/download-zip", async (HttpContext ctx, IDownloadStore store) =>
+{
+    // Bound the body before parsing anything: 50 tokens never approach
+    // 16 KB, so oversize requests fail (413) instead of being buffered.
+    var maxBody = ctx.Features.Get<IHttpMaxRequestBodySizeFeature>();
+    if (maxBody is not null)
+        maxBody.MaxRequestBodySize = DownloadZipHelper.MaxRequestBodyBytes;
+
+    // Only the toolbar form encoding or JSON; multipart (buffered file
+    // parts) and anything else is refused before a byte is read.
+    var mediaType = (ctx.Request.ContentType?.Split(';')[0].Trim() ?? string.Empty).ToLowerInvariant();
+    var isForm = mediaType == "application/x-www-form-urlencoded";
+    var isJson = mediaType == "application/json";
+    if (!isForm && !isJson)
+        return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+    List<string> tokens;
+    try
     {
+        if (isForm)
+        {
+            var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+            tokens = form["tokens"].Select(token => token ?? string.Empty).ToList();
+        }
+        else
+        {
+            using var doc = await JsonDocument.ParseAsync(ctx.Request.Body, cancellationToken: ctx.RequestAborted);
+            var root = doc.RootElement;
+            JsonElement array;
+            if (root.ValueKind == JsonValueKind.Array)
+            {
+                array = root;
+            }
+            else if (root.ValueKind == JsonValueKind.Object)
+            {
+                var found = false;
+                array = default;
+                foreach (var property in root.EnumerateObject())
+                {
+                    if (string.Equals(property.Name, "tokens", StringComparison.OrdinalIgnoreCase)
+                        && property.Value.ValueKind == JsonValueKind.Array)
+                    {
+                        array = property.Value;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found)
+                    return Results.BadRequest();
+            }
+            else
+            {
+                return Results.BadRequest();
+            }
+
+            tokens = new List<string>();
+            foreach (var element in array.EnumerateArray())
+            {
+                if (element.ValueKind != JsonValueKind.String)
+                    return Results.BadRequest();
+                tokens.Add(element.GetString()!);
+            }
+        }
+    }
+    catch (BadHttpRequestException ex)
+    {
+        // Oversize body (413 from Kestrel's max-body-size feature) etc.
+        return Results.StatusCode(ex.StatusCode);
+    }
+    catch (InvalidDataException)
+    {
+        // e.g. form value count over the limit -- a client error, not a 500.
+        return Results.BadRequest();
+    }
+    catch (JsonException)
+    {
+        return Results.BadRequest();
+    }
+
+    // Empty list, over-cap list, or any malformed/traversal token -> 400.
+    if (!DownloadZipHelper.TryValidateTokens(tokens, out var distinctTokens))
+        return Results.BadRequest();
+
+    var allGroups = DownloadGroups.Group(store.List());
+    if (!DownloadZipHelper.TryFindGroups(allGroups, distinctTokens, out var groups))
+        return Results.NotFound();
+
+    // ZipArchive writes synchronously; Kestrel forbids sync IO by default.
+    var bodyControl = ctx.Features.Get<IHttpBodyControlFeature>();
+    if (bodyControl is not null)
+        bodyControl.AllowSynchronousIO = true;
+
+    ctx.Response.ContentType = "application/zip";
+
+    var zipTitle = distinctTokens.Count == 1 ? groups[0].Title : "downloads";
+    var (fallback, utf8Name) = DownloadZipHelper.ZipFileNames(
+        zipTitle, distinctTokens.Count == 1 ? distinctTokens[0] : null);
+    var disposition = new ContentDispositionHeaderValue("attachment")
+    {
+        FileName = fallback,
+        FileNameStar = utf8Name
+    };
+    ctx.Response.Headers.ContentDisposition = disposition.ToString();
+
+    try
+    {
+        using var zip = new ZipArchive(ctx.Response.Body, ZipArchiveMode.Create, leaveOpen: true);
+        foreach (var group in groups)
+        {
+            foreach (var file in group.Files)
+            {
+                if (ctx.RequestAborted.IsCancellationRequested)
+                    return new EmptyResult();
+                // Every file resolves only through the store (no traversal, no symlinks).
+                if (!store.TryResolve(file.Name, out var fullPath) || !File.Exists(fullPath))
+                    continue;
+                var entry = zip.CreateEntry(file.Name, CompressionLevel.NoCompression);
+                await using var entryStream = entry.Open();
+                await using var fileStream = File.OpenRead(fullPath);
+                await fileStream.CopyToAsync(entryStream, ctx.RequestAborted);
+            }
+        }
+    }
+    catch (OperationCanceledException)
+    {
+        return new EmptyResult();
+    }
+    catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+    {
+        // As on the GET handler: abort unless the client aborted, so a
+        // failed file read never yields a quietly truncated zip.
+        if (!ctx.RequestAborted.IsCancellationRequested)
+            ctx.Abort();
         return new EmptyResult();
     }
 

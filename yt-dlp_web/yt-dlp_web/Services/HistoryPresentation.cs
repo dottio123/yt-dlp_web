@@ -11,6 +11,72 @@ public static class HistoryPresentation
     public static string FilterStatusMessage(int matchCount) =>
         matchCount == 0 ? NoMatchesMessage : string.Empty;
 
+    // Live-region text after an action: a just-completed delete wins over the
+    // filter result; with no downloads at all there is nothing to announce.
+    public static string StatusRegionMessage(string? actionStatus, int matchCount, bool hasDownloads)
+    {
+        if (!string.IsNullOrEmpty(actionStatus))
+            return actionStatus;
+        return hasDownloads ? FilterStatusMessage(matchCount) : string.Empty;
+    }
+
+    public const string DownloadAllFilesAsZip = "Download all files as zip";
+
+    private static string Counted(int count, string singular, string plural) =>
+        $"{count} {(count == 1 ? singular : plural)}";
+
+    // Confirm-dialog wording: counts and the item title only, never the
+    // tokened server file names.
+    public static (string Title, string Message) DeleteGroupConfirm(DownloadGroup group) =>
+        ("Delete download?",
+         $"Delete \"{group.Title}\" and its {Counted(group.Files.Count, "file", "files")}? This can't be undone.");
+
+    public static (string Title, string Message) DeleteFileConfirm(
+        string groupTitle, string fileName, IReadOnlyList<string> groupFileNames) =>
+        ("Delete file?",
+         $"Delete the {FileLabel(fileName, groupFileNames)} file from \"{groupTitle}\"? This can't be undone.");
+
+    public static (string Title, string Message) DeleteSelectedConfirm(int downloadCount, int fileCount) =>
+        ("Delete selected downloads?",
+         $"Delete {Counted(downloadCount, "download", "downloads")} ({Counted(fileCount, "file", "files")})? This can't be undone.");
+
+    public static (string Title, string Message) DeleteAllConfirm(int downloadCount, int fileCount) =>
+        ("Delete all downloads?",
+         downloadCount == 1
+            ? $"Delete the download ({Counted(fileCount, "file", "files")})? This can't be undone."
+            : $"Delete all {Counted(downloadCount, "download", "downloads")} ({Counted(fileCount, "file", "files")})? This can't be undone.");
+
+    // Short status shown (and announced) after a delete completes.
+    public static string DeletedGroupMessage(string groupTitle) => $"Deleted \"{groupTitle}\".";
+
+    public static string DeletedFileMessage(string groupTitle, string fileName, IReadOnlyList<string> groupFileNames) =>
+        $"Deleted the {FileLabel(fileName, groupFileNames)} file from \"{groupTitle}\".";
+
+    public static string DeletedSelectedMessage(int downloadCount, int fileCount) =>
+        $"Deleted {Counted(downloadCount, "download", "downloads")} ({Counted(fileCount, "file", "files")}).";
+
+    public static string DeletedAllMessage(int downloadCount, int fileCount) =>
+        downloadCount == 1
+            ? $"Deleted the download ({Counted(fileCount, "file", "files")})."
+            : $"Deleted all {Counted(downloadCount, "download", "downloads")} ({Counted(fileCount, "file", "files")}).";
+
+    // Hint shown next to the toolbar zip button when the selection exceeds
+    // the POST /download-zip token cap (button disabled in that case, so a
+    // 400 never replaces the page); empty within the cap.
+    public static string ZipLimitHint(int zipTokenCount) =>
+        zipTokenCount > DownloadZipHelper.MaxTokenCount
+            ? $"Select at most {DownloadZipHelper.MaxTokenCount} downloads to zip"
+            : string.Empty;
+
+    // Tokens of the selected groups that can be zipped (untokened groups are
+    // single loose files and have no token for /download-zip).
+    public static IReadOnlyList<string> ZipTokensFor(IReadOnlyList<DownloadGroup> selectedGroups) =>
+        selectedGroups
+            .Where(g => g.Token is not null)
+            .Select(g => g.Token!)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
     // Clean badges for one server file: type/container (and subtitle language),
     // never the tokened server file name.
     public static IReadOnlyList<string> FileBadges(string fileName)

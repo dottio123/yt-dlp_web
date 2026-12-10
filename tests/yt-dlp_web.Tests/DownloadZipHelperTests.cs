@@ -103,4 +103,74 @@ public class DownloadZipHelperTests
         // Spaces are kept but trailing/leading ones are trimmed; whitespace-only -> empty.
         Assert.Equal(string.Empty, DownloadZipHelper.SanitizeFileName("   "));
     }
+
+    [Fact]
+    public void TryValidateTokens_AcceptsAndDedupes()
+    {
+        Assert.True(DownloadZipHelper.TryValidateTokens(
+            new[] { "20261205_201616_5a3ebf16", "20261206_201616_5a3ebf17", "20261205_201616_5a3ebf16" },
+            out var distinct));
+        Assert.Equal(new[] { "20261205_201616_5a3ebf16", "20261206_201616_5a3ebf17" }, distinct);
+    }
+
+    [Fact]
+    public void TryValidateTokens_RejectsEmptyNullOverCapAndTraversal()
+    {
+        Assert.False(DownloadZipHelper.TryValidateTokens(null, out _));
+        Assert.False(DownloadZipHelper.TryValidateTokens(Array.Empty<string>(), out _));
+        Assert.False(DownloadZipHelper.TryValidateTokens(new[] { "../secret" }, out _));
+        Assert.False(DownloadZipHelper.TryValidateTokens(new[] { "..\\..\\secret" }, out _));
+        Assert.False(DownloadZipHelper.TryValidateTokens(new[] { "20261205_201616_5a3ebf16", "nope" }, out _));
+
+        var overCap = Enumerable.Range(0, DownloadZipHelper.MaxTokenCount + 1)
+            .Select(i => $"20261205_201616_{i:x8}")
+            .ToArray();
+        Assert.False(DownloadZipHelper.TryValidateTokens(overCap, out _));
+    }
+
+    [Fact]
+    public void TryFindGroups_AllOrNothing()
+    {
+        var groups = new List<DownloadGroup>
+        {
+            Group("Show", "20261205_201616_5a3ebf16", "a.mp4"),
+            Group("Other", "20261206_201616_5a3ebf17", "b.mp4"),
+        };
+
+        Assert.True(DownloadZipHelper.TryFindGroups(groups,
+            new[] { "20261206_201616_5a3ebf17", "20261205_201616_5a3ebf16" }, out var found));
+        Assert.Equal(new[] { "Other", "Show" }, found.Select(g => g.Title));
+
+        Assert.False(DownloadZipHelper.TryFindGroups(groups,
+            new[] { "20261205_201616_5a3ebf16", "00000000_000000_00000000" }, out var missing));
+        Assert.Empty(missing);
+    }
+
+    [Fact]
+    public void ZipFileNames_TitleAndFallbacks()
+    {
+        Assert.Equal(("My Show.zip", "My Show.zip"),
+            DownloadZipHelper.ZipFileNames("My Show", "20261205_201616_5a3ebf16"));
+        // ASCII fallback underscores non-ASCII, UTF-8 name preserves it.
+        Assert.Equal(("Caf_.zip", "Café.zip"), DownloadZipHelper.ZipFileNames("Café", null));
+        // Empty/dangerous title falls back to the token (single group) or "downloads" (multi).
+        Assert.Equal(("download_20261205_201616_5a3ebf16.zip", "download_20261205_201616_5a3ebf16.zip"),
+            DownloadZipHelper.ZipFileNames("..", "20261205_201616_5a3ebf16"));
+        Assert.Equal(("downloads.zip", "downloads.zip"), DownloadZipHelper.ZipFileNames(string.Empty, null));
+    }
+
+    [Fact]
+    public void SanitizeFileName_ReplacesDelAscII127()
+    {
+        // DEL (0x7F) passes a c < 128 ASCII check but Kestrel rejects it in
+        // headers (500); both sanitized names must have it replaced.
+        Assert.Equal("a_b", DownloadZipHelper.SanitizeFileName("a\u007fb"));
+        Assert.Equal(("a_b.zip", "a_b.zip"), DownloadZipHelper.ZipFileNames("a\u007fb", null));
+    }
+
+    [Fact]
+    public void MaxRequestBodyBytes_Is16KiB()
+    {
+        Assert.Equal(16 * 1024, DownloadZipHelper.MaxRequestBodyBytes);
+    }
 }
