@@ -6,6 +6,7 @@
 @inject IDownloadStore Store
 @inject NavigationManager Nav
 @inject IJSRuntime JSRuntime
+@inject IMediaDetailsService DetailsService
 @inject ILogger<History> Logger
 
 <PageTitle>YT-DLP Web | History</PageTitle>
@@ -156,7 +157,16 @@ else
                                     </button>
                                     <div class="overflow-hidden" style="min-width: 0;">
                                         <div class="fw-semibold text-truncate history-title-cell" title="@group.MainFile.Name">@group.Title</div>
-                                        <div class="text-xs text-muted font-monospace tabular-nums">@group.Token</div>
+                                        <div class="text-xs text-muted" title="@group.Token">
+                                            @if (groupDetails.TryGetValue(group, out var detailsLine))
+                                            {
+                                                @detailsLine
+                                            }
+                                            else
+                                            {
+                                                <span class="font-monospace tabular-nums">@group.Token</span>
+                                            }
+                                        </div>
                                     </div>
                                 </div>
                             </td>
@@ -343,9 +353,13 @@ else
 
 @code {
     private List<DownloadGroup> groups = new();
+    private Dictionary<DownloadGroup, string> groupDetails = new(ReferenceEqualityComparer.Instance);
     private Dictionary<DownloadGroup, bool> groupExpanded = new(ReferenceEqualityComparer.Instance);
     private bool isLoading = true;
     private string? actionError;
+
+    private CancellationTokenSource? probeCts;
+    private bool refreshScheduled;
 
     // Toolbar state
     private string searchTerm = string.Empty;
@@ -514,6 +528,10 @@ else
         // Drop selections for groups no longer visible after search/filter/refresh.
         var visibleKeys = new HashSet<string>(groups.Select(GroupKey), StringComparer.Ordinal);
         selectedGroupKeys.IntersectWith(visibleKeys);
+
+        // New group instances on refresh: drop stale details and probe the main files off the render path.
+        groupDetails.Clear();
+        _ = ProbeGroupsAsync(groups);
     }
 
     private void ToggleGroup(DownloadGroup group)
@@ -645,6 +663,64 @@ else
             len = len / 1024;
         }
         return $"{len:0.##} {sizes[order]}";
+    }
+
+    private async Task ProbeGroupsAsync(IReadOnlyList<DownloadGroup> groups)
+    {
+        var cts = new CancellationTokenSource();
+        probeCts = cts;
+        var ct = cts.Token;
+
+        try
+        {
+            var probeTasks = groups
+                .Where(g => MediaFileTypes.IsPlayable(g.MainFile.Name))
+                .Select(g => ProbeGroupAsync(g, ct))
+                .ToList();
+
+            await Task.WhenAll(probeTasks);
+        }
+        catch (OperationCanceledException)
+        {
+            // Refresh or dispose cancelled the probes.
+        }
+        finally
+        {
+            if (ReferenceEquals(probeCts, cts))
+                probeCts = null;
+        }
+    }
+
+    private async Task ProbeGroupAsync(DownloadGroup group, CancellationToken ct)
+    {
+        if (!Store.TryResolve(group.MainFile.Name, out var fullPath))
+            return;
+
+        var details = await DetailsService.GetAsync(fullPath, ct);
+        if (details is null)
+            return;
+
+        var line = MediaDetailsFormatter.Format(details, group.MainFile.Name);
+        groupDetails[group] = line;
+        await ScheduleRefreshAsync();
+    }
+
+    private async Task ScheduleRefreshAsync()
+    {
+        if (refreshScheduled)
+            return;
+        refreshScheduled = true;
+        await Task.Delay(50);
+        refreshScheduled = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        probeCts?.Cancel();
+        try { probeCts?.Dispose(); } catch { }
+        probeCts = null;
+        GC.SuppressFinalize(this);
     }
 
     private sealed class ReferenceEqualityComparer : IEqualityComparer<DownloadGroup>

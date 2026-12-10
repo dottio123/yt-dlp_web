@@ -52,6 +52,10 @@ builder.Services.AddScoped<BrowserCookieSession>();
 // Register download limiter
 builder.Services.AddSingleton<DownloadLimiter>();
 
+// Register media details (ffprobe) service and process runner
+builder.Services.AddSingleton<IMediaDetailsRunner, ProcessMediaDetailsRunner>();
+builder.Services.AddSingleton<IMediaDetailsService, MediaDetailsService>();
+
 // Register download service
 builder.Services.AddScoped<IDownloadService, DownloadService>();
 builder.Services.AddSingleton<DownloadJobRegistry>();
