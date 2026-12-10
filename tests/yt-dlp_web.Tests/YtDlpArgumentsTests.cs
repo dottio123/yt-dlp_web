@@ -1,5 +1,6 @@
 namespace yt_dlp_web.Tests;
 
+using System.Text.RegularExpressions;
 using yt_dlp_web.Services;
 
 public class YtDlpArgumentsTests
@@ -35,6 +36,8 @@ public class YtDlpArgumentsTests
 
         Assert.Contains(ProgressParser.Template, args);
         Assert.Single(args, arg => arg == "--progress-template");
+        Assert.Single(args, arg => arg == "--encoding");
+        Assert.Equal("utf-8", args[args.IndexOf("--encoding") + 1]);
         Assert.EndsWith("|%(info.title)s", ProgressParser.Template);
         Assert.StartsWith("download-progress:", ProgressParser.Template);
     }
@@ -273,7 +276,7 @@ public class YtDlpArgumentsTests
         Assert.Null(YtDlpArguments.Validate(req, out var uri));
         var args = YtDlpArguments.Build(req, uri!, "out", null);
 
-        Assert.Equal("en.*", args[args.IndexOf("--sub-langs") + 1]);
+        Assert.Equal("en,en-orig,en-US,en-GB,en-AU,en-CA,en-NZ,en-IE,en-IN,en-SG,en-ZA,en-PH,en-001", args[args.IndexOf("--sub-langs") + 1]);
         Assert.Contains("--write-auto-subs", args);
     }
 
@@ -314,11 +317,11 @@ public class YtDlpArgumentsTests
 
         var subsIndex = args.IndexOf("--sub-langs");
         Assert.True(subsIndex >= 0);
-        Assert.Equal("en.*", args[subsIndex + 1]);
+        Assert.Equal("en,en-orig,en-US,en-GB,en-AU,en-CA,en-NZ,en-IE,en-IN,en-SG,en-ZA,en-PH,en-001", args[subsIndex + 1]);
     }
 
     [Theory]
-    [InlineData("en", "en.*")]
+    [InlineData("en", "en,en-orig,en-US,en-GB,en-AU,en-CA,en-NZ,en-IE,en-IN,en-SG,en-ZA,en-PH,en-001")]
     [InlineData("all", "all")]
     public void Build_MapsSubtitleLanguages(string subLangs, string expected)
     {
@@ -334,6 +337,21 @@ public class YtDlpArgumentsTests
         var subsIndex = args.IndexOf("--sub-langs");
         Assert.True(subsIndex >= 0);
         Assert.Equal(expected, args[subsIndex + 1]);
+    }
+
+    [Fact]
+    public void EnglishSubLangs_KeepsRealEnglishAndOrigButSkipsTranslations()
+    {
+        // yt-dlp full-matches each comma entry as a case-insensitive regex.
+        bool Requested(string code) => YtDlpArguments.EnglishSubLangs.Split(',')
+            .Any(pattern => Regex.IsMatch(code, $"\\A(?:{pattern})\\z", RegexOptions.IgnoreCase));
+
+        Assert.All(
+            new[] { "en", "en-orig", "en-US", "en-GB", "en-AU", "en-CA", "en-001" },
+            code => Assert.True(Requested(code), code));
+        Assert.All(
+            new[] { "en-ar", "en-de", "en-es", "en-en", "en-de-DE", "en-zh-Hans" },
+            code => Assert.False(Requested(code), code));
     }
 
     [Fact]

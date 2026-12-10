@@ -197,6 +197,7 @@
                  OnClearFinished="ClearFinished">
     <HeaderControls>
         <DownloadNotifier Jobs="jobs"
+                          PrunedJobs="prunedJobs"
                           Tracker="notificationTracker"
                           OnEndStateChanged="TabEndStateChanged"
                           OnJobClicked="NotificationJobClicked" />
@@ -355,15 +356,23 @@
 
     private DownloadJobOwner? owner;
     private IReadOnlyList<DownloadJobSnapshot> jobs = Array.Empty<DownloadJobSnapshot>();
+    // Recently pruned/cleared terminal rows (registry keeps them 2 minutes) so
+    // this tab's tracker can count a batch another tab pruned before we saw it.
+    private IReadOnlyList<DownloadJobSnapshot> prunedJobs = Array.Empty<DownloadJobSnapshot>();
     private readonly HashSet<string> localJobIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> batchJobIds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DownloadRequest> localRequests = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedResults = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedErrors = new(StringComparer.Ordinal);
-    // Last terminal state seen per job, kept after the row is pruned/cleared so a
-    // late notification click can still tell a success (History) from a failure.
-    private readonly Dictionary<string, DownloadJobState> terminalOutcomes = new(StringComparer.Ordinal);
+    // Final snapshot per terminal job, kept after the row is pruned/cleared so a
+    // late notification click can still open the result, re-show the failure, or
+    // fall back by outcome (success file is in History).
+    private readonly Dictionary<string, DownloadJobSnapshot> terminalSnapshots = new(StringComparer.Ordinal);
     private string? focusedJobId;
+    // Job whose error card was shown by a notification click after its row was
+    // pruned; ApplySnapshot must not clear that card on the next refresh just
+    // because the id is no longer live (auto-presented failures still clear).
+    private string? notificationErrorJobId;
     private readonly DownloadNotificationTracker notificationTracker = new();
     private readonly DownloadRunProgressTracker runProgressTracker = new();
     private DownloadRunProgressInfo? runProgress;
@@ -687,6 +696,7 @@
     {
         if (disposed) return;
         var snapshot = JobRunner.List(Owner);
+        prunedJobs = JobRunner.ListPrunedTerminal(Owner);
         ApplySnapshot(snapshot);
         jobs = snapshot;
         StateHasChanged();
@@ -698,11 +708,16 @@
         // with every snapshot here so both read the run this render's jobs belong to.
         runProgress = runProgressTracker.Observe(snapshot);
 
-        // Remember terminal outcomes even after their row leaves the list (pruned
-        // or cleared); unlike the sets below this one is not intersected with live ids.
+        // Remember final snapshots even after their row leaves the list (pruned
+        // or cleared); unlike the sets below this one is not intersected with
+        // live ids. Pruned rows this tab never rendered live (pruned by another
+        // tab) arrive via prunedJobs, fetched in RefreshJobs before this runs.
         foreach (var job in snapshot)
             if (job.State is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled)
-                terminalOutcomes[job.Id] = job.State;
+                terminalSnapshots[job.Id] = job;
+        foreach (var job in prunedJobs)
+            if (job.State is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled)
+                terminalSnapshots[job.Id] = job;
 
         var liveIds = snapshot.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
         localJobIds.IntersectWith(liveIds);
@@ -714,14 +729,15 @@
 
         if (focusedJobId is not null && !liveIds.Contains(focusedJobId))
             CloseResult();
-        if (errorJobId is not null && !liveIds.Contains(errorJobId))
+        if (errorJobId is not null && !liveIds.Contains(errorJobId) && errorJobId != notificationErrorJobId)
         {
             error = null;
             errorDetails = null;
             errorHint = null;
             errorJobId = null;
         }
-        if (cookieRetryJobId is not null && !liveIds.Contains(cookieRetryJobId))
+        if (cookieRetryJobId is not null && !liveIds.Contains(cookieRetryJobId) &&
+            cookieRetryJobId != notificationErrorJobId)
             cookieRetryJobId = null;
 
         DownloadJobSnapshot? completed = null;
@@ -1161,32 +1177,32 @@
 
     // Notification click (DRH-226 Q8), forwarded by <DownloadNotifier> for a single job:
     // open its result (or failure). Batch clicks scroll from the notifier itself.
-    // If the row was already pruned/cleared, fall back by its remembered outcome:
-    // a finished file is in History; a failure has no file, so show the Downloads list.
+    // If the row was already pruned/cleared, act on its remembered final snapshot:
+    // a finished file is in History, a failure re-shows its error card. A
+    // still-listed cancelled job scrolls to the Downloads list that shows it.
     private void NotificationJobClicked(string? jobId)
     {
-        if (disposed) return;
-        if (jobs.FirstOrDefault(job => job.Id == jobId) is { } job)
+        if (disposed || jobId is null) return;
+        var liveJob = jobs.FirstOrDefault(job => job.Id == jobId);
+        terminalSnapshots.TryGetValue(jobId, out var rememberedJob);
+        var (action, job) = NotificationJobClick.Resolve(liveJob, rememberedJob);
+        switch (action)
         {
-            if (job.State == DownloadJobState.Done)
+            case NotificationJobClickAction.OpenResult when job is not null:
                 OpenJobResult(job.Id);
-            else if (job.State == DownloadJobState.Failed)
-            {
+                break;
+            case NotificationJobClickAction.ShowFailure when job is not null:
+                notificationErrorJobId = liveJob is null ? job.Id : null;
                 ShowFailure(job);
                 StateHasChanged();
-            }
-        }
-        else if (jobId is not null && terminalOutcomes.TryGetValue(jobId, out var outcome))
-        {
-            if (outcome == DownloadJobState.Done)
-            {
-                Nav.NavigateTo("history");
-            }
-            else
-            {
+                break;
+            case NotificationJobClickAction.ScrollToJobs:
                 _scrollJobsPending = true;
                 StateHasChanged();
-            }
+                break;
+            case NotificationJobClickAction.GoToHistory:
+                Nav.NavigateTo("history");
+                break;
         }
     }
 

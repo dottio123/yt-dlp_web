@@ -19,6 +19,9 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<DownloadJobSnapshot> Jobs { get; set; } = Array.Empty<DownloadJobSnapshot>();
+    // Recent terminal rows pruned/cleared from Jobs (possibly by another tab);
+    // the tracker still counts pending ids found here.
+    [Parameter] public IReadOnlyList<DownloadJobSnapshot> PrunedJobs { get; set; } = Array.Empty<DownloadJobSnapshot>();
     [Parameter, EditorRequired] public DownloadNotificationTracker Tracker { get; set; } = null!;
     [Parameter] public EventCallback<bool?> OnEndStateChanged { get; set; }
     [Parameter] public EventCallback<string?> OnJobClicked { get; set; }
@@ -49,7 +52,7 @@
     protected override async Task OnParametersSetAsync()
     {
         if (disposed) return;
-        var observation = Tracker.Observe(Jobs, isBackground);
+        var observation = Tracker.Observe(Jobs, isBackground, PrunedJobs);
 
         if (!endReported || observation.LastRunFailed != reportedEndState)
         {

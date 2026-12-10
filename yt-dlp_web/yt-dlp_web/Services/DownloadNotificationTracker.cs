@@ -39,9 +39,12 @@ public sealed record DownloadTrackerObservation(
 /// (flushed on the next Observe, foreground or background; retries via
 /// <see cref="ReplaceJob"/> do not re-announce a start). The end mark is frozen only when a
 /// run ends while the tab is in the background; the caller clears it when the tab is activated again.
-/// Known small window: a job that ends and is cleared (possibly from another tab with
-/// the same owner) inside one refresh interval is never observed terminal, so it is
-/// pruned from its batch uncounted (batch summary under-counts; a single is not notified).
+/// A job pruned/cleared by another tab before this tracker observed it can still be
+/// counted from the registry's short-lived pruned record, supplied as
+/// <paramref name="prunedTerminal"/>: pending ids found there count as finished
+/// exactly like a live terminal row. Known small window: that record lives only
+/// 2 minutes in the registry, so a tracker that next observes after it expires
+/// (e.g. a tab frozen longer than that) still loses the outcome.
 /// </summary>
 public sealed class DownloadNotificationTracker
 {
@@ -148,9 +151,22 @@ public sealed class DownloadNotificationTracker
         singles.Add(newId);
     }
 
-    public DownloadTrackerObservation Observe(IReadOnlyList<DownloadJobSnapshot> snapshot, bool isBackground)
+    public DownloadTrackerObservation Observe(IReadOnlyList<DownloadJobSnapshot> snapshot, bool isBackground,
+        IReadOnlyList<DownloadJobSnapshot>? prunedTerminal = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+
+        // Pruned/cleared terminal rows ride along for counting only; a live row
+        // with the same id (snapshot taken before the prune) wins this pass and
+        // the pruned copy counts on the next one if still tracked.
+        var effective = snapshot;
+        if (prunedTerminal is { Count: > 0 })
+        {
+            var liveIds = snapshot.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
+            effective = snapshot
+                .Concat(prunedTerminal.Where(job => !liveIds.Contains(job.Id)))
+                .ToArray();
+        }
 
         // Started announcements flush first, in Register order and regardless of
         // background (the Q2 exception for starts only): a job can rarely already be
@@ -162,7 +178,7 @@ public sealed class DownloadNotificationTracker
         {
             if (pending.JobId is { } jobId)
             {
-                var job = snapshot.FirstOrDefault(candidate => candidate.Id == jobId);
+                var job = effective.FirstOrDefault(candidate => candidate.Id == jobId);
                 startedNotifications.Add(new DownloadNotification(
                     job is null ? DownloadJobDisplay.Fallback : NotificationName(job),
                     "Download started", jobId, null, DownloadNotificationKind.Started));
@@ -176,7 +192,7 @@ public sealed class DownloadNotificationTracker
         }
         pendingStarted.Clear();
 
-        var snapshotIds = snapshot.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
+        var snapshotIds = effective.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
         terminalSeen.IntersectWith(snapshotIds);
         singles.IntersectWith(snapshotIds);
         foreach (var batch in batches.Values)
@@ -187,7 +203,7 @@ public sealed class DownloadNotificationTracker
             tracked.UnionWith(batch.Pending);
         tracked.UnionWith(jobBatch.Keys);
 
-        var hasActive = snapshot.Any(job => tracked.Contains(job.Id) &&
+        var hasActive = effective.Any(job => tracked.Contains(job.Id) &&
             job.State is DownloadJobState.Queued or DownloadJobState.Downloading);
         if (hasActive && !runActive)
         {
@@ -196,7 +212,7 @@ public sealed class DownloadNotificationTracker
         }
 
         var notifications = new List<DownloadNotification>();
-        foreach (var job in snapshot)
+        foreach (var job in effective)
         {
             if (job.State is not (DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled))
                 continue;

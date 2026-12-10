@@ -40,6 +40,14 @@ public static partial class YtDlpArguments
         "all"
     };
 
+    // "English only" --sub-langs value. yt-dlp matches each entry as a
+    // case-insensitive regex (full match), so a pattern cannot tell a real
+    // regional track (en-US) from an auto-translated one (en-ar): en.* asked
+    // for every translation and YouTube answered with HTTP 429s. Enumerate
+    // instead: plain en, the en-orig auto track, and common regional tracks.
+    public const string EnglishSubLangs =
+        "en,en-orig,en-US,en-GB,en-AU,en-CA,en-NZ,en-IE,en-IN,en-SG,en-ZA,en-PH,en-001";
+
     private static readonly IReadOnlyDictionary<string, string> QualityFormats = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["2160"] = "bv*[height<=2160]+ba/b[height<=2160]",
@@ -143,6 +151,8 @@ public static partial class YtDlpArguments
             "--progress",
             "--newline",
             "--no-colors",
+            "--encoding",
+            "utf-8",
             "--progress-template",
             ProgressParser.Template,
             "-o",
@@ -157,12 +167,11 @@ public static partial class YtDlpArguments
         }
 
         var clip = ClipRange.Parse(req.ClipStart, req.ClipEnd);
-        var subLangs = req.SubLangs == "all" ? "all" : "en.*";
+        var subLangs = req.SubLangs == "all" ? "all" : EnglishSubLangs;
         if (req.DownloadSubs || req.EmbedSubs)
         {
             args.Add("--write-subs");
             args.Add("--sub-langs");
-            // "en" is a regex for yt-dlp, so match regional tracks such as en-US and en-GB too
             args.Add(subLangs);
         }
 
@@ -181,7 +190,7 @@ public static partial class YtDlpArguments
             args.Add("--convert-thumbnails");
             args.Add("jpg");
         }
-        if (req.EmbedSubs && subLangs == "en.*")
+        if (req.EmbedSubs && subLangs == EnglishSubLangs)
         {
             args.Add("--write-auto-subs");
         }
