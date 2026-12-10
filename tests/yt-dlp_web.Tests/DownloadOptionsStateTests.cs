@@ -55,6 +55,69 @@ public class DownloadOptionsStateTests
     }
 
     [Fact]
+    public void SponsorCategoryClickWhileOff_SwitchesToRemoveAndKeepsChipState()
+    {
+        var options = new DownloadOptionsState();
+
+        options.ToggleSponsorBlockCategory("intro", true);
+
+        Assert.Equal("remove", options.SponsorBlockMode);
+        Assert.Contains("intro", options.SponsorBlockCategories);
+    }
+
+    [Fact]
+    public void SponsorCategoryUncheckWhileOff_SwitchesToRemoveAndKeepsChipState()
+    {
+        var options = new DownloadOptionsState();
+
+        options.ToggleSponsorBlockCategory("sponsor", false);
+
+        Assert.Equal("remove", options.SponsorBlockMode);
+        Assert.DoesNotContain("sponsor", options.SponsorBlockCategories);
+    }
+
+    [Fact]
+    public void SponsorCategoryClickWhileMark_KeepsMarkMode()
+    {
+        var options = new DownloadOptionsState { SponsorBlockMode = "mark" };
+
+        options.ToggleSponsorBlockCategory("intro", true);
+
+        Assert.Equal("mark", options.SponsorBlockMode);
+        Assert.Contains("intro", options.SponsorBlockCategories);
+    }
+
+    [Fact]
+    public void ExtractAudio_DisablesEmbedChaptersAndSubsOnly()
+    {
+        var options = new DownloadOptionsState { ExtractAudio = true };
+
+        Assert.True(options.EmbedChaptersAndSubsDisabled);
+
+        options.ExtractAudio = false;
+
+        Assert.False(options.EmbedChaptersAndSubsDisabled);
+    }
+
+    [Fact]
+    public void DirectPreview_UsesHostAndFileTypeFromUrl()
+    {
+        Assert.Equal("example.com · MP4",
+            LinkPreviewText.HostAndFileType("https://example.com/media/sample-5s.mp4?x=1", "sample-5s.mp4"));
+    }
+
+    [Fact]
+    public void DirectPreview_FallsBackToTitleExtensionAndHandlesMissingParts()
+    {
+        Assert.Equal("example.com · WEBM",
+            LinkPreviewText.HostAndFileType("https://example.com/watch?v=1", "clip.webm"));
+        Assert.Equal("example.com",
+            LinkPreviewText.HostAndFileType("https://example.com/watch?v=1", "watch"));
+        Assert.Null(LinkPreviewText.HostAndFileType(null, null));
+        Assert.Null(LinkPreviewText.HostAndFileType("", ""));
+    }
+
+    [Fact]
     public void SavedOptions_DoNotStoreClipDerivedText()
     {
         var json = JsonSerializer.Serialize(

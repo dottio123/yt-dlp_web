@@ -36,6 +36,61 @@ public sealed class DownloadOptionsState
     public string? EmbedSubsHint => IsClipping
         ? "Clips can't embed subtitles. They're saved as a separate .vtt file trimmed to the clip."
         : null;
+
+    /// <summary>Audio-only files can't carry embedded chapters or subtitles.</summary>
+    [JsonIgnore]
+    public bool EmbedChaptersAndSubsDisabled => ExtractAudio;
+
+    /// <summary>
+    /// Applies a SponsorBlock category chip click. Clicking any chip while the mode is
+    /// Off switches it to Remove, keeping the chip's new checked state.
+    /// </summary>
+    public void ToggleSponsorBlockCategory(string category, bool selected)
+    {
+        if (selected)
+        {
+            if (!SponsorBlockCategories.Contains(category))
+                SponsorBlockCategories.Add(category);
+        }
+        else
+        {
+            SponsorBlockCategories.Remove(category);
+        }
+
+        if (SponsorBlockMode == "off")
+            SponsorBlockMode = "remove";
+    }
+}
+
+/// <summary>Secondary preview text for direct media links that have no thumbnail.</summary>
+public static class LinkPreviewText
+{
+    /// <summary>Returns "host · FILETYPE" from the URL (falling back to the title's extension).</summary>
+    public static string? HostAndFileType(string? url, string? title = null)
+    {
+        string? host = null;
+        string? extension = null;
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            host = string.IsNullOrWhiteSpace(uri.Host) ? null : uri.Host;
+            extension = Path.GetExtension(uri.AbsolutePath);
+        }
+
+        if (string.IsNullOrWhiteSpace(extension))
+            extension = Path.GetExtension(title ?? string.Empty);
+
+        var fileType = extension?.TrimStart('.').ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(fileType))
+            fileType = null;
+
+        return (host, fileType) switch
+        {
+            (not null, not null) => $"{host} · {fileType}",
+            (not null, null) => host,
+            (null, not null) => fileType,
+            _ => null
+        };
+    }
 }
 
 public sealed record DownloadResultSubtitle(string Url, string File);
