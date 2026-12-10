@@ -1,6 +1,7 @@
 @page "/logs"
 @rendermode InteractiveServer
 @inject ILoggingService Logger
+@inject IJSRuntime JS
 
 <PageTitle>YT-DLP Web | Logs</PageTitle>
 
@@ -21,21 +22,39 @@
     </div>
 </div>
 
-<!-- Filter Tabs -->
-<div class="log-filters" role="group" aria-label="Log category filter">
-    <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "all" ? "active" : "")" aria-pressed="@(currentFilter == "all" ? "true" : "false")" @onclick="@(() => FilterLogsBy("all"))">
-        All Logs (@allLogs.Count)
-    </button>
-    <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "download" ? "active" : "")" aria-pressed="@(currentFilter == "download" ? "true" : "false")" @onclick="@(() => FilterLogsBy("download"))">
-        Downloads
-    </button>
-    <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "update" ? "active" : "")" aria-pressed="@(currentFilter == "update" ? "true" : "false")" @onclick="@(() => FilterLogsBy("update"))">
-        Updates
-    </button>
-    <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "error" ? "active" : "")" aria-pressed="@(currentFilter == "error" ? "true" : "false")" @onclick="@(() => FilterLogsBy("error"))">
-        Errors
-    </button>
+<!-- Filter Tabs + Search -->
+<div class="log-controls">
+    <div class="log-filters" role="group" aria-label="Log category filter">
+        <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "all" ? "active" : "")" aria-pressed="@(currentFilter == "all" ? "true" : "false")" @onclick="@(() => FilterLogsBy("all"))">
+            All Logs (@allLogs.Count)
+        </button>
+        <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "download" ? "active" : "")" aria-pressed="@(currentFilter == "download" ? "true" : "false")" @onclick="@(() => FilterLogsBy("download"))">
+            Downloads (@LogListFilter.CountFor(allLogs, "download"))
+        </button>
+        <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "update" ? "active" : "")" aria-pressed="@(currentFilter == "update" ? "true" : "false")" @onclick="@(() => FilterLogsBy("update"))">
+            Updates (@LogListFilter.CountFor(allLogs, "update"))
+        </button>
+        <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "error" ? "active" : "")" aria-pressed="@(currentFilter == "error" ? "true" : "false")" @onclick="@(() => FilterLogsBy("error"))">
+            Errors (@LogListFilter.CountFor(allLogs, "error"))
+        </button>
+    </div>
+    <div class="log-search">
+        <svg class="icon-sm log-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" class="form-control form-control-sm log-search-input" @bind="searchText" @bind:event="oninput" @bind:after="ApplyFilter" placeholder="Search logs" aria-label="Search logs" />
+        @if (!string.IsNullOrEmpty(searchText))
+        {
+            <button type="button" class="btn btn-secondary btn-sm log-search-clear" @onclick="ClearSearch" aria-label="Clear search">Clear</button>
+        }
+    </div>
 </div>
+
+@if (isTruncated)
+{
+    <p class="log-cap-note small text-secondary" role="status">Showing the latest @LogListFilter.MaxEntries entries.</p>
+}
 
 @if (filteredLogs.Count == 0)
 {
@@ -47,8 +66,8 @@
             </svg>
         </div>
         <h5 class="fw-semibold mb-1">@(allLogs.Count == 0 ? "No Logs Yet" : "No Matches")</h5>
-        <p class="text-secondary small mb-3">@(allLogs.Count == 0 ? "Download and update activity will appear here." : "No log entries match the selected filter.")</p>
-        @if (allLogs.Count > 0 && currentFilter != "all")
+        <p class="text-secondary small mb-3">@(allLogs.Count == 0 ? "Download and update activity will appear here." : !string.IsNullOrWhiteSpace(searchText) ? "No log entries match the selected filter and search." : "No log entries match the selected filter.")</p>
+        @if (allLogs.Count > 0 && (currentFilter != "all" || !string.IsNullOrWhiteSpace(searchText)))
         {
             <button type="button" class="btn btn-secondary btn-sm" @onclick="ResetFilters">Reset filters</button>
         }
@@ -90,8 +109,8 @@ else
                             : log.Type;
 
                         <tr>
-                            <td class="text-secondary small log-timestamp">
-                                @log.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")
+                            <td class="text-secondary small log-timestamp" title="Local time (@TimeZoneInfo.Local.DisplayName)">
+                                @LogListFilter.FormatTimestamp(log.Timestamp)
                             </td>
                             <td>
                                 <span class="@badgeClass">
@@ -99,7 +118,19 @@ else
                                 </span>
                             </td>
                             <td>
-                                <div class="text-main log-message">@log.Message</div>
+                                <div class="log-message-row">
+                                    <div class="text-main log-message">@log.Message</div>
+                                    @if (isError)
+                                    {
+                                        <button type="button" class="btn btn-secondary btn-sm log-copy-btn" @onclick="() => CopyErrorMessage(log)" aria-label="Copy error message" title="Copy error message">
+                                            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                            </svg>
+                                            <span>@(copiedLog == log ? "Copied" : copyFailedLog == log ? "Copy failed" : "Copy")</span>
+                                        </button>
+                                    }
+                                </div>
                                 @if (!string.IsNullOrEmpty(log.FileName))
                                 {
                                     <div class="log-file-meta small text-muted mt-1 font-monospace" title="@log.FileName">
@@ -126,6 +157,10 @@ else
     private List<LogEntry> allLogs = new();
     private List<LogEntry> filteredLogs = new();
     private string currentFilter = "all";
+    private string searchText = string.Empty;
+    private bool isTruncated;
+    private LogEntry? copiedLog;
+    private LogEntry? copyFailedLog;
 
     protected override void OnInitialized()
     {
@@ -134,11 +169,24 @@ else
 
     private void RefreshLogs()
     {
-        allLogs = Logger.GetLogs(200);
+        // Fetch one extra entry so the cap note shows only when older entries were dropped.
+        var (entries, truncated) = LogListFilter.TakeLatest(Logger.GetLogs(LogListFilter.MaxEntries + 1));
+        allLogs = entries;
+        isTruncated = truncated;
         ApplyFilter();
     }
 
-    private void ResetFilters() => FilterLogsBy("all");
+    private void ResetFilters()
+    {
+        searchText = string.Empty;
+        FilterLogsBy("all");
+    }
+
+    private void ClearSearch()
+    {
+        searchText = string.Empty;
+        ApplyFilter();
+    }
 
     private void FilterLogsBy(string filter)
     {
@@ -148,13 +196,30 @@ else
 
     private void ApplyFilter()
     {
-        var logs = currentFilter switch
+        copiedLog = null;
+        copyFailedLog = null;
+        filteredLogs = LogListFilter.Apply(allLogs, currentFilter, searchText);
+    }
+
+    private async Task CopyErrorMessage(LogEntry log)
+    {
+        copiedLog = null;
+        copyFailedLog = null;
+        try
         {
-            "download" => allLogs.Where(l => l.Type == "Download" || (l.RelatedType == "Download" && l.Type is "Error" or "Info" or "Warning")),
-            "update" => allLogs.Where(l => l.Type == "Update" || (l.Type == "Error" && l.RelatedType == "Update")),
-            "error" => allLogs.Where(l => l.Type == "Error"),
-            _ => allLogs
-        };
-        filteredLogs = logs.OrderByDescending(l => l.Timestamp).ToList();
+            var copied = await JS.InvokeAsync<bool>("ytClipboard.copy", log.Message ?? string.Empty);
+            if (copied)
+            {
+                copiedLog = log;
+            }
+            else
+            {
+                copyFailedLog = log;
+            }
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            copyFailedLog = log;
+        }
     }
 }
