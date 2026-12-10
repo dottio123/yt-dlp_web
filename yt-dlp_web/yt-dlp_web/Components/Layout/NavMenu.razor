@@ -1,9 +1,15 @@
 @rendermode InteractiveServer
+@implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject ILogger<NavMenu> Logger
 
+@if (!collapseNavMenu)
+{
+    <div class="nav-backdrop" @onclick="CollapseNavMenu" aria-hidden="true"></div>
+}
+
 <div class="sidebar-header">
-    <a class="brand-link" href="" title="YT-DLP Web">
+    <a class="brand-link" href="" aria-label="YT-DLP Web" data-tooltip="YT-DLP Web">
         <div class="brand-icon" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                 <polygon points="6 4 20 12 6 20 6 4"></polygon>
@@ -11,7 +17,7 @@
         </div>
         <span class="brand-title">YT-DLP <span class="brand-badge">WEB</span></span>
     </a>
-    <button class="mobile-toggle d-md-none" type="button" @onclick="ToggleNavMenu"
+    <button class="mobile-toggle d-md-none" type="button" @ref="mobileToggleRef" @onclick="ToggleNavMenu"
             aria-label="Toggle navigation" aria-expanded="@(!collapseNavMenu ? "true" : "false")">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="4" y1="7" x2="20" y2="7"></line>
@@ -24,7 +30,7 @@
 <div class="sidebar-collapse @(collapseNavMenu ? "is-collapsed" : "")" @onclick="CollapseNavMenu">
     <div class="sidebar-collapse-inner">
         <nav class="nav-links" aria-label="Primary">
-            <NavLink class="nav-item-link" href="" Match="NavLinkMatch.All" title="Download">
+            <NavLink class="nav-item-link" href="" Match="NavLinkMatch.All" aria-label="Download" data-tooltip="Download">
                 <div class="nav-icon" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -35,7 +41,7 @@
                 <span class="nav-label">Download</span>
             </NavLink>
 
-            <NavLink class="nav-item-link" href="history" title="History">
+            <NavLink class="nav-item-link" href="history" aria-label="History" data-tooltip="History">
                 <div class="nav-icon" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="9"></circle>
@@ -45,7 +51,7 @@
                 <span class="nav-label">History</span>
             </NavLink>
 
-            <NavLink class="nav-item-link" href="cookies" title="Cookies">
+            <NavLink class="nav-item-link" href="cookies" aria-label="Cookies" data-tooltip="Cookies">
                 <div class="nav-icon" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 12a9 9 0 1 1-9-9 3 3 0 0 0 3 3 3 3 0 0 0 3 3 3 3 0 0 0 3 3z"></path>
@@ -57,7 +63,7 @@
                 <span class="nav-label">Cookies</span>
             </NavLink>
 
-            <NavLink class="nav-item-link" href="logs" title="Logs">
+            <NavLink class="nav-item-link" href="logs" aria-label="Logs" data-tooltip="Logs">
                 <div class="nav-icon" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="4 17 10 11 4 5"></polyline>
@@ -70,7 +76,7 @@
 
         <div class="sidebar-footer">
             <button class="nav-utility-btn nav-collapse-btn d-none d-md-flex" type="button" @onclick="ToggleSidebar" @onclick:stopPropagation
-                    title=@CollapseTitle aria-label=@CollapseTitle aria-expanded=@(sidebarCollapsed ? "false" : "true")>
+                    data-tooltip=@CollapseTitle aria-label=@CollapseTitle aria-expanded=@(sidebarCollapsed ? "false" : "true")>
                 <span class="nav-icon" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="15 18 9 12 15 6"></polyline>
@@ -128,11 +134,35 @@
     private bool collapseNavMenu = true;
     private bool sidebarCollapsed;
     private string currentTheme = "dark";
+    private bool disposed;
+    private ElementReference mobileToggleRef;
+    private DotNetObjectReference<NavMenu>? _mobileNavRef;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
+            // Created before the first await so DisposeAsync can always dispose it.
+            _mobileNavRef ??= DotNetObjectReference.Create(this);
+            try
+            {
+                await JS.InvokeVoidAsync("ytNav.watchMobileDrawer", _mobileNavRef);
+                if (disposed)
+                {
+                    // Disposed while registering: tear the JS listener down here instead of leaking it.
+                    try
+                    {
+                        await JS.InvokeVoidAsync("ytNav.unwatchMobileDrawer");
+                    }
+                    catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+                    return;
+                }
+            }
+            catch (JSException ex)
+            {
+                Logger.LogWarning(ex, "Failed to watch for Escape to close the mobile navigation.");
+            }
+
             try
             {
                 currentTheme = await JS.InvokeAsync<string>("ytTheme.getTheme");
@@ -163,6 +193,36 @@
     private void CollapseNavMenu()
     {
         collapseNavMenu = true;
+    }
+
+    // Called from nav.js on Escape (mobile only, and not while a <dialog> is open).
+    [JSInvokable]
+    public async Task CloseMobileNav()
+    {
+        if (disposed || collapseNavMenu) return;
+        collapseNavMenu = true;
+        StateHasChanged();
+        try
+        {
+            await mobileToggleRef.FocusAsync(preventScroll: true);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to return focus to the navigation toggle.");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (disposed) return;
+        disposed = true;
+        try
+        {
+            await JS.InvokeVoidAsync("ytNav.unwatchMobileDrawer");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        _mobileNavRef?.Dispose();
+        _mobileNavRef = null;
     }
 
     private string CollapseTitle => sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";

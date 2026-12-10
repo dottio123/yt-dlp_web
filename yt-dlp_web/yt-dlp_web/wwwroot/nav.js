@@ -39,6 +39,34 @@
         return setCollapsed(document.documentElement.getAttribute(ATTR) !== '1');
     }
 
+    // Mobile drawer (<768px) Escape handling: NavMenu owns the open state, so
+    // the keydown listener only forwards Escape to it. An open native <dialog>
+    // keeps its own Escape handling, and desktop widths have no drawer to close.
+    let mobileDrawerRef = null;
+    let mobileDrawerKeydown = null;
+
+    function watchMobileDrawer(dotNetRef) {
+        if (!dotNetRef) return;
+        mobileDrawerRef = dotNetRef;
+        if (mobileDrawerKeydown) return;
+        mobileDrawerKeydown = function (event) {
+            if (event.key !== 'Escape' && event.key !== 'Esc') return;
+            if (!mobileDrawerRef) return;
+            if (document.querySelector('dialog[open]')) return;
+            if (!window.matchMedia('(max-width: 767.98px)').matches) return;
+            mobileDrawerRef.invokeMethodAsync('CloseMobileNav').catch(function () { });
+        };
+        document.addEventListener('keydown', mobileDrawerKeydown);
+    }
+
+    function unwatchMobileDrawer() {
+        if (mobileDrawerKeydown) {
+            document.removeEventListener('keydown', mobileDrawerKeydown);
+            mobileDrawerKeydown = null;
+        }
+        mobileDrawerRef = null;
+    }
+
     apply();
 
     // Blazor enhanced navigation can reset <html> attributes; put ours back.
@@ -64,6 +92,8 @@
     window.ytNav = {
         isCollapsed: function () { return document.documentElement.getAttribute(ATTR) === '1'; },
         setCollapsed,
-        toggle
+        toggle,
+        watchMobileDrawer,
+        unwatchMobileDrawer
     };
 })();
