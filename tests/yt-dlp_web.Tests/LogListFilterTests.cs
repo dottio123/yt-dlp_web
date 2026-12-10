@@ -27,14 +27,33 @@ public class LogListFilterTests
         Entry("Info", "general note", ts: new DateTime(2026, 1, 15, 16, 0, 0))
     ];
 
-    [Theory]
-    [InlineData("all", 8)]
-    [InlineData("download", 4)]
-    [InlineData("update", 2)]
-    [InlineData("error", 3)]
-    [InlineData("unknown", 8)]
-    public void CountFor_MatchesCategoryCounts(string filter, int expected) =>
-        Assert.Equal(expected, LogListFilter.CountFor(Sample(), filter));
+    // Categories overlap: the Download-related and Update-related errors in
+    // Sample() count under both their related tab and Errors, exactly as the
+    // per-tab CountsFor checks did before the single-pass TabCountsFor.
+    [Fact]
+    public void TabCountsFor_MatchesCategoryCountsInOnePass() =>
+        Assert.Equal(new LogListFilter.LogTabCounts(8, 4, 2, 3), LogListFilter.TabCountsFor(Sample()));
+
+    [Fact]
+    public void TabCountsFor_EmptySetIsAllZero() =>
+        Assert.Equal(new LogListFilter.LogTabCounts(0, 0, 0, 0), LogListFilter.TabCountsFor([]));
+
+    [Fact]
+    public void TabCountsFor_SearchIndependentAndCappedSet()
+    {
+        // Tab counts derive from the capped log set alone; search text is not
+        // an input, so a filtered view cannot change them.
+        var logs = Enumerable.Range(0, LogListFilter.MaxEntries)
+            .Select(i => Entry(i % 2 == 0 ? "Download" : "Error", $"m{i}"))
+            .ToList();
+
+        var counts = LogListFilter.TabCountsFor(logs);
+
+        Assert.Equal(LogListFilter.MaxEntries, counts.All);
+        Assert.Equal(LogListFilter.MaxEntries / 2, counts.Download);
+        Assert.Equal(0, counts.Update);
+        Assert.Equal(LogListFilter.MaxEntries / 2, counts.Error);
+    }
 
     [Fact]
     public void Apply_FiltersByCategoryNewestFirst()

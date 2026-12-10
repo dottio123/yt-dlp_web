@@ -321,8 +321,11 @@ else
                                      aria-hidden="@(groupExpanded[group] ? "false" : "true")">
                                     <div class="collapsible-reveal-inner">
                                         <div class="history-files-list" id="@GroupDomId(group)">
-                                            <HistoryFileTable Group="group" OnPlay="PlayMedia"
-                                                              OnDelete="file => RequestDeleteFile(group, file)" />
+                                            @if (mountedTableGroups.Contains(group))
+                                            {
+                                                <HistoryFileTable Group="group" OnPlay="PlayMedia"
+                                                                  OnDelete="file => RequestDeleteFile(group, file)" />
+                                            }
                                         </div>
                                     </div>
                                 </div>
@@ -357,6 +360,12 @@ else
     private Dictionary<DownloadGroup, string> groupDetails = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
     private HashSet<DownloadGroup> completedProbeGroups = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
     private Dictionary<DownloadGroup, bool> groupExpanded = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+
+    // Groups whose file table has been mounted (expanded at least once in the
+    // current list). Mounted tables stay mounted while collapsed (inert and
+    // aria-hidden) so the close transition animates as on master; groups that
+    // have never been expanded never build their file table.
+    private HashSet<DownloadGroup> mountedTableGroups = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
     private bool isLoading = true;
     private string? actionError;
     private string? actionStatus;
@@ -603,8 +612,11 @@ else
 
         // New group instances on refresh: drop stale details and probe the main files off the render path.
         // Only probe once the component is interactive (OnAfterRenderAsync); never during SSR prerender.
+        // Likewise forget mounted file tables for groups that no longer exist
+        // (on a successful refresh every instance is new, so this empties the set).
         groupDetails.Clear();
         completedProbeGroups.Clear();
+        mountedTableGroups.IntersectWith(groups);
         if (_rendered)
             _ = ProbeGroupsAsync(groups);
         return refreshed;
@@ -612,10 +624,10 @@ else
 
     private void ToggleGroup(DownloadGroup group)
     {
-        if (groupExpanded.ContainsKey(group))
-            groupExpanded[group] = !groupExpanded[group];
-        else
-            groupExpanded[group] = true;
+        var expanded = !groupExpanded.TryGetValue(group, out var isExpanded) || !isExpanded;
+        groupExpanded[group] = expanded;
+        if (expanded)
+            mountedTableGroups.Add(group);
     }
 
     private void ClearSearch()
