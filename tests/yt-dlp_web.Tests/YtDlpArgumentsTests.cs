@@ -29,6 +29,17 @@ public class YtDlpArgumentsTests
     }
 
     [Fact]
+    public void Build_RequestsTitleAndProgressInOneTemplate()
+    {
+        var args = YtDlpArguments.Build(new DownloadRequest(), new Uri("https://example.com/video"), "out", null);
+
+        Assert.Contains(ProgressParser.Template, args);
+        Assert.Single(args, arg => arg == "--progress-template");
+        Assert.EndsWith("|%(info.title)s", ProgressParser.Template);
+        Assert.StartsWith("download-progress:", ProgressParser.Template);
+    }
+
+    [Fact]
     public void Validate_MaliciousUrl_IsEscapedIntoASingleArgument()
     {
         var req = new DownloadRequest { Url = "https://youtu.be/x\" --exec \"before_dl:sh -c 'id'\"" };
