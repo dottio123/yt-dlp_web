@@ -1890,6 +1890,49 @@ a:focus {
     margin: 0;
 }
 
+/* History selection zip download, delete status, and confirm dialog */
+.history-download-zip-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.history-download-zip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.history-zip-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.35rem;
+    border-radius: var(--radius-full);
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background-color: var(--bg-input);
+    color: var(--text-secondary);
+}
+
+dialog.modal-dialog-custom.confirm-dialog {
+    max-width: 480px;
+}
+
+.history-confirm-message {
+    overflow-wrap: anywhere;
+}
+
+/* Focus lands here after a confirmed delete (tabindex="-1"): show it. */
+.history-status-callout:focus {
+    outline: 2px solid var(--status-success-border);
+    outline-offset: 2px;
+}
+
 /* Logs Page */
 .log-filters {
     display: flex;
@@ -2499,6 +2542,33 @@ summary:focus-visible,
         grid-template-columns: 1fr 1fr;
     }
 
+    .history-filter-selects .form-select,
+    .history-search {
+        min-height: 44px;
+    }
+
+    .history-select-all {
+        min-height: 44px;
+    }
+
+    .history-select-all .form-check-label {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    .history-select-all .form-check-input,
+    .history-col-select .form-check-input {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+    .history-search-wrap .history-search-clear {
+        width: 40px;
+        height: 40px;
+        min-height: 40px;
+    }
+
     .history-table .history-col-type,
     .history-table .history-col-size,
     .history-table .history-col-date {
@@ -2510,36 +2580,119 @@ summary:focus-visible,
         padding: 0.65rem 0.35rem;
     }
 
+    /* Fixed layout: select | main (truncates) | actions always fit the card,
+       so Play/Save/Zip/Delete can never be pushed off-screen. */
+    .history-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
     .history-table .history-col-select {
-        width: 34px;
+        width: 44px;
         padding: 0.25rem 0.1rem !important;
     }
 
     .history-checkbox-hitbox {
-        width: 34px;
+        width: 44px;
+        height: 44px;
+    }
+
+    .history-expand {
+        width: 40px;
+        height: 40px;
     }
 
     .history-table .history-group-row .history-col-main {
         min-width: 0;
-        max-width: 145px;
     }
 
     .history-table .history-col-actions {
+        /* 4 slots x 40px buttons + 3 x 2px gaps + cell padding. */
+        width: 178px;
         min-width: 0;
         white-space: nowrap;
     }
 
-    .history-table .history-col-actions .btn {
+    .history-action-group {
+        gap: 2px;
+    }
+
+    .history-table .history-col-actions .btn,
+    .history-files-list .modern-table .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         padding: 0.35rem 0.45rem !important;
-        min-width: 34px;
+        min-width: 40px;
+        min-height: 40px;
     }
 
     .history-table .history-col-actions .btn-secondary span {
         display: none;
     }
 
+    .collapsible-reveal-inner {
+        min-width: 0;
+    }
+
+    /* Expanded files: stacked cards instead of a sub-table, so the nested
+       table's min-content cannot widen the row (was ~622px at 390px). */
     .history-files-list {
-        padding-left: var(--space-3);
+        padding: var(--space-2);
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .history-files-list .modern-table,
+    .history-files-list .modern-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .history-files-list .modern-table thead {
+        display: none;
+    }
+
+    .history-files-list .modern-table tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: var(--space-2);
+        row-gap: var(--space-1);
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        padding: var(--space-2) var(--space-3);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-sm);
+        background-color: var(--bg-card);
+    }
+
+    .history-files-list .modern-table td {
+        display: block;
+        width: auto;
+        max-width: 100%;
+        min-width: 0;
+        padding: 0;
+        border-bottom: none;
+    }
+
+    .history-files-list .history-file-col {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .history-files-list .modern-table td:last-child {
+        margin-left: auto;
+    }
+
+    .history-files-list .type-badge {
+        max-width: 100%;
+        overflow-wrap: anywhere;
     }
 
     .logs-table,

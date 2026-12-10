@@ -1,0 +1,90 @@
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<dialog @ref="dialogRef" class="modal-dialog-custom confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+    @if (IsOpen)
+    {
+        <div class="modal-dialog-inner p-4">
+            <div class="modal-header-custom">
+                <h5 id="confirm-dialog-title" class="mb-0 fw-semibold">@Title</h5>
+                <button type="button" class="btn btn-sm btn-ghost p-1 flex-shrink-0" @onclick="HandleCancel" aria-label="Cancel">
+                    <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <p id="confirm-dialog-message" class="text-secondary mb-0 history-confirm-message">@Message</p>
+
+            <div class="modal-footer-custom justify-content-end">
+                <button type="button" class="btn btn-secondary btn-sm" @ref="cancelRef" @onclick="HandleCancel">@CancelText</button>
+                <button type="button" class="btn btn-youtube btn-sm" @onclick="HandleConfirm">@ConfirmText</button>
+            </div>
+        </div>
+    }
+</dialog>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public string ConfirmText { get; set; } = "Delete";
+    [Parameter] public string CancelText { get; set; } = "Cancel";
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private bool _wasOpen;
+    private ElementReference dialogRef;
+    private ElementReference cancelRef;
+    private DotNetObjectReference<ConfirmDialog>? _dotNetRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsOpen && !_wasOpen)
+        {
+            _wasOpen = true;
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            try
+            {
+                await JS.InvokeVoidAsync("ytDialog.open", dialogRef, _dotNetRef);
+                // Cancel is the safe default: focus it when the dialog opens
+                // (Escape/backdrop also route to RequestClose -> OnCancel).
+                await cancelRef.FocusAsync();
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+        else if (!IsOpen && _wasOpen)
+        {
+            _wasOpen = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytDialog.close", dialogRef);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+    }
+
+    private Task HandleConfirm() => OnConfirm.InvokeAsync();
+
+    private Task HandleCancel() => OnCancel.InvokeAsync();
+
+    [JSInvokable]
+    public Task RequestClose() => HandleCancel();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_wasOpen)
+        {
+            _wasOpen = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytDialog.close", dialogRef);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+        _dotNetRef?.Dispose();
+        _dotNetRef = null;
+    }
+}
