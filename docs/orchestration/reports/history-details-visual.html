@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ghostex-page" content="v2">
+<title>Video details in Download History</title>
+</head>
+<body>
+<gx-questions submit="Send answer">
+  <header>
+    <span class="gx-eyebrow">Download History</span>
+    <h1>Video details in Download History: visual check</h1>
+    <p class="gx-lede">Each row now shows length, resolution, container and codecs under the title; the download token moved to the tooltip. Built by OpenCode Go, passed Gemini Hydrogen's fourth review with no blockers; 405 tests pass. Try it live at <a href="http://localhost:7023/history">localhost:7023/history</a> (test server runs this branch). <a href="https://github.com/dottio123/yt-dlp_web/pull/37">PR #37</a>.</p>
+  </header>
+  <gx-question tag="Q34" title="Video details on each History row: merge PR #37?">
+    <p>Merging puts the details line on master, ready for the next release. Details fill in under a second for a handful of files, also after Refresh or with a second tab open. Changes go back to the builder, then another review.</p>
+    <gx-choice value="merge" recommended>Looks good, merge it</gx-choice>
+    <gx-choice value="changes">Change something<small>Say what in the note.</small></gx-choice>
+  </gx-question>
+  <h2>Desktop, dark</h2>
+  <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/history-details-ui/history-1280-dark.png" alt="History at 1280px, dark, rows showing length, resolution, container and codecs"><figcaption>1280px, dark: video, portrait, 4K WebM, long clip, audio and cover-art MP3 rows</figcaption></figure>
+  <h2>Phone, light</h2>
+  <figure class="gx-figure"><img src="D:/Git/yt-dlp_web/docs/orchestration/reports/history-details-ui/history-360-light.png" alt="History at 360px, light, details line cut off with an ellipsis"><figcaption>360px, light: the line stays on one line and ends in "…"; tap and hold or hover for the full text</figcaption></figure>
+  <p>Images and subtitles keep showing the token, since they have no length or codec. If ffprobe is missing (for example on a Windows dev machine without it), rows simply show the token as before.</p>
+</gx-questions>
+</body>
+</html>
