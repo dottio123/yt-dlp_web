@@ -96,7 +96,7 @@ public class DownloadOptionsStateTests
 
         options.ToggleSponsorBlockCategory("intro", true);
 
-        Assert.Equal("remove", options.SponsorBlockMode);
+        Assert.Equal("mark", options.SponsorBlockMode);
         Assert.Contains("intro", options.SponsorBlockCategories);
     }
 

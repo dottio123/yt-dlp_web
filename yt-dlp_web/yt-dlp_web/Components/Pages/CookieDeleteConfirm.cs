@@ -61,10 +61,22 @@ public sealed class CookieDeleteConfirm
 
     /// <summary>
     /// Whether Home's "Use cookies" is on for this browser. Home persists the
-    /// toggle in the same <c>ytDownloadOptions</c> storage Cookies reads, so a
-    /// saved value wins; when nothing is saved yet, fall back to Home's
-    /// startup default in <c>Home.razor</c> (<c>useCookies = cookieStatus is not null</c>).
+    /// toggle in the same <c>ytDownloadOptions</c> storage Cookies reads.
+    /// A saved value wins, and when nothing is saved yet Home's startup default
+    /// is on (<c>useCookies = cookieStatus is not null</c>); either way the
+    /// toggle is on only while this browser actually has stored cookies,
+    /// otherwise Download stays disabled with no explanation on screen.
     /// </summary>
     public static bool HomeUseCookiesOn(bool? savedUseCookies, bool hasStoredCookies) =>
-        savedUseCookies ?? hasStoredCookies;
+        hasStoredCookies && (savedUseCookies ?? true);
+
+    /// <summary>
+    /// The "Use cookies" value Home writes on the next options save. Only a
+    /// user flip (or the sign-in path turning it on) marks the toggle touched;
+    /// until then the previously loaded saved value is written back (null when
+    /// never saved), so unrelated option saves never freeze the derived
+    /// default or erase a saved choice.
+    /// </summary>
+    public static bool? UseCookiesToSave(bool touched, bool currentValue, bool? loadedSavedValue) =>
+        touched ? currentValue : loadedSavedValue;
 }

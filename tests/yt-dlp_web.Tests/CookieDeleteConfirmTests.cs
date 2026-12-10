@@ -110,12 +110,36 @@ public class CookieDeleteConfirmTests
     }
 
     [Theory]
-    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
     [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
     [InlineData(null, true, true)]
     [InlineData(null, false, false)]
-    public void HomeUseCookiesOn_SavedValueWinsElseStoredCookiesRule(bool? saved, bool hasStoredCookies, bool expected)
+    public void HomeUseCookiesOn_SavedValueWinsButRequiresStoredCookies(bool? saved, bool hasStoredCookies, bool expected)
     {
         Assert.Equal(expected, CookieDeleteConfirm.HomeUseCookiesOn(saved, hasStoredCookies));
+    }
+
+    [Fact]
+    public void UseCookiesToSave_UntouchedNeverSaved_StaysNullInsteadOfFreezingDerivedDefault()
+    {
+        Assert.Null(CookieDeleteConfirm.UseCookiesToSave(false, false, null));
+        Assert.Null(CookieDeleteConfirm.UseCookiesToSave(false, true, null));
+    }
+
+    [Fact]
+    public void UseCookiesToSave_Untouched_PreservesLoadedSavedChoice()
+    {
+        Assert.False(CookieDeleteConfirm.UseCookiesToSave(false, true, false));
+        Assert.True(CookieDeleteConfirm.UseCookiesToSave(false, false, true));
+    }
+
+    [Fact]
+    public void UseCookiesToSave_Touched_SavesCurrentValue()
+    {
+        Assert.False(CookieDeleteConfirm.UseCookiesToSave(true, false, true));
+        Assert.True(CookieDeleteConfirm.UseCookiesToSave(true, true, false));
+        Assert.True(CookieDeleteConfirm.UseCookiesToSave(true, true, null));
     }
 }
