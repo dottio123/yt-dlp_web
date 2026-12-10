@@ -1,0 +1,127 @@
+@implements IAsyncDisposable
+@using yt_dlp_web.Services
+@inject IJSRuntime JS
+@inject ILogger<DownloadStickyBar> Logger
+
+@if (Info is { } info)
+{
+    <button type="button" class="sticky-download-bar" @onclick="ScrollToDownloads"
+            aria-label="@AriaLabel(info)">
+        <span class="sticky-download-bar-row">
+            <span class="sticky-download-bar-label">@info.Label</span>
+            @if (info.PercentLabel is { } label)
+            {
+                <span class="sticky-download-bar-percent tabular-nums">@label</span>
+            }
+        </span>
+        <span class="sticky-download-bar-track @(info.IsIndeterminate ? "is-indeterminate" : "")"
+              aria-hidden="true">
+            <span class="sticky-download-bar-fill"
+                  style="@(info.IsIndeterminate ? "" : FormattableString.Invariant($"width: {Math.Clamp(info.Percent, 2, 100):F1}%;"))"></span>
+        </span>
+    </button>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DownloadJobSnapshot> Jobs { get; set; } = Array.Empty<DownloadJobSnapshot>();
+
+    private bool downloadsOutOfView;
+    private bool stickyWatching;
+    private bool disposed;
+    private DotNetObjectReference<DownloadStickyBar>? stickyRef;
+    // Instance token scoping this component's JS observer: cleanup from a disposed
+    // instance (e.g. its watch was still pending) must not disconnect a replacement
+    // component's watch in stickybar.js.
+    private readonly string stickyToken = Guid.NewGuid().ToString("N");
+
+    // Hidden until the observer first reports the card out of view, so an in-view
+    // card never flashes the bar on load; all text/visibility rules live in
+    // DownloadStickyProgress.
+    private DownloadStickyProgressInfo? Info => DownloadStickyProgress.Build(Jobs, downloadsOutOfView);
+
+    private static string AriaLabel(DownloadStickyProgressInfo info) =>
+        $"Downloads in progress: {info.Label}{(info.PercentLabel is { } percent ? $", {percent}" : "")}. Show downloads.";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || disposed) return;
+
+        // Created before the first await so DisposeAsync can always dispose it.
+        stickyRef ??= DotNetObjectReference.Create(this);
+        try
+        {
+            stickyWatching = await JS.InvokeAsync<bool>("ytStickyBar.watch", stickyRef, "download-jobs", stickyToken);
+            if (disposed && stickyWatching)
+            {
+                // Disposed while watch was pending: the observer is live in JS now,
+                // so tear down this instance's watch (token-scoped, so a replacement
+                // component's observer registered in the meantime is left alone).
+                stickyWatching = false;
+                try
+                {
+                    await JS.InvokeVoidAsync("ytStickyBar.unwatch", stickyToken);
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+                return;
+            }
+            if (disposed || !stickyWatching) return;
+
+            // Ask for the current state after (re)watching: observer invokes that
+            // fired while the circuit was disconnected may have been lost, and the
+            // live-computed answer cannot be stale the way a replayed value could.
+            var outOfView = await JS.InvokeAsync<bool>("ytStickyBar.current", "download-jobs");
+            if (disposed) return;
+            if (downloadsOutOfView != outOfView)
+            {
+                downloadsOutOfView = outOfView;
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            stickyWatching = false;
+            Logger.LogWarning(ex, "Failed to watch the Downloads card for the sticky bar.");
+        }
+    }
+
+    // stickybar.js raises this when the Downloads card crosses the viewport edge,
+    // and replays the latest state on (re)watch and circuit reconnect (crossings
+    // during a disconnect would otherwise be lost).
+    [JSInvokable]
+    public Task OnDownloadsVisibilityChanged(bool outOfView) => InvokeAsync(() =>
+    {
+        if (disposed || downloadsOutOfView == outOfView) return;
+        downloadsOutOfView = outOfView;
+        StateHasChanged();
+    });
+
+    private async Task ScrollToDownloads()
+    {
+        if (disposed) return;
+        try
+        {
+            await JS.InvokeVoidAsync("ytScroll.to", "download-jobs");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to scroll to the downloads list.");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (disposed) return;
+        disposed = true;
+        if (stickyWatching)
+        {
+            stickyWatching = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytStickyBar.unwatch", stickyToken);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+        stickyRef?.Dispose();
+        stickyRef = null;
+    }
+}

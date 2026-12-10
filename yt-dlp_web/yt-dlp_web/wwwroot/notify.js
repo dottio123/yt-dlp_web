@@ -1,7 +1,8 @@
-// YT-DLP Web: browser notifications (DRH-226 part 1).
+// YT-DLP Web: browser notifications (DRH-226 part 1, Q15 addendum).
 // Client-side only: <DownloadNotifier> drives this module via interop. The initial
 // tab title comes from Blazor's <PageTitle> (prerender); this module reports
-// focus/visibility/permission state, shows notifications (background tabs only),
+// focus/visibility/permission state, shows finish/fail notifications (background
+// tabs only) plus "started" notifications (any tab state, auto-closed after ~4 s),
 // and mirrors the live title Home pushes via setTabTitle (the static <HeadOutlet>
 // in App.razor never sees interactive rerenders).
 (function () {
@@ -65,6 +66,35 @@
         else onTabActivated();
     }
 
+    function showNotification(title, body, jobId, batchId, started) {
+        try {
+            if (!supported() || window.Notification.permission !== 'granted') return false;
+            if (!storedEnabled()) return false;
+            // DRH-226 Q2: finish/fail only when the tab is in the background.
+            // Started notifications are the Q15 exception and show regardless.
+            if (!started && !isBackground()) return false;
+            var notification = new window.Notification(title, {
+                body: body || '',
+                tag: started
+                    ? (jobId ? 'yt-dlp-started-job-' + jobId : 'yt-dlp-started-batch-' + (batchId || 'batch'))
+                    : (jobId ? 'yt-dlp-job-' + jobId : 'yt-dlp-batch-' + (batchId || 'batch'))
+            });
+            notification.onclick = function () {
+                try { window.focus(); } catch (e) { }
+                invoke(started ? 'OnStartedNotificationClicked' : 'OnNotificationClicked', jobId || null);
+                try { notification.close(); } catch (e) { }
+            };
+            if (started) {
+                setTimeout(function () {
+                    try { notification.close(); } catch (e) { }
+                }, 4000);
+            }
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
     window.ytNotify = {
         init: function (ref) {
             dotNetRef = ref || null;
@@ -117,24 +147,13 @@
             }
         },
         show: function (title, body, jobId, batchId) {
-            try {
-                if (!supported() || window.Notification.permission !== 'granted') return false;
-                if (!storedEnabled()) return false;
-                // DRH-226 Q2: only when the tab is in the background.
-                if (!isBackground()) return false;
-                var notification = new window.Notification(title, {
-                    body: body || '',
-                    tag: jobId ? 'yt-dlp-job-' + jobId : 'yt-dlp-batch-' + (batchId || 'batch')
-                });
-                notification.onclick = function () {
-                    try { window.focus(); } catch (e) { }
-                    invoke('OnNotificationClicked', jobId || null);
-                    try { notification.close(); } catch (e) { }
-                };
-                return true;
-            } catch (e) {
-                return false;
-            }
+            return showNotification(title, body, jobId, batchId, false);
+        },
+        // Q15: a download just started. Unlike finish/fail this shows even while the
+        // tab is visible (the one exception to Q2), auto-closes after about 4 s, and
+        // clicking it focuses the tab and scrolls to the Downloads list.
+        showStarted: function (title, body, jobId, batchId) {
+            return showNotification(title, body, jobId, batchId, true);
         }
     };
 })();
