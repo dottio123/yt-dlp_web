@@ -136,7 +136,7 @@
             </button>
         </div>
 
-        <button class="btn btn-ghost" @onclick="toggleOptions" disabled="@uploadingCookies" type="button" aria-expanded="@(options.ShowOptions ? "true" : "false")" aria-controls="download-options-panel">
+        <button class="btn btn-ghost" @onclick="ToggleOptions" disabled="@uploadingCookies" type="button" aria-expanded="@(options.ShowOptions ? "true" : "false")" aria-controls="download-options-panel">
             <svg class="icon options-chevron @(options.ShowOptions ? "is-open" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
@@ -302,10 +302,6 @@
 </div>
 
 @code {
-    private static readonly string[] AudioFormats = ["mp3", "m4a", "aac"];
-    private static readonly string[] SubtitleLanguages = ["en", "all"];
-    private const int MaxUrls = DownloadUrlList.MaxUrls;
-
     // Share target / bookmarklet query params (set by "Share -> YT-DLP Web" or ?url=).
     [SupplyParameterFromQuery(Name = "url")]
     private string? ShareUrl { get; set; }
@@ -315,6 +311,11 @@
     private string? ShareTitle { get; set; }
 
     private string videoUrl = string.Empty;
+    // Derived from videoUrl in RefreshUrlState (called from UrlChanged, ClearUrl and the
+    // share prefill) so render, preview and submit share one parse/validation per update.
+    private IReadOnlyList<string> parsedUrls = Array.Empty<string>();
+    private string? urlCountLabel;
+    private string? urlError;
     private MediaPreview? preview;
     private bool previewLoading, previewFailed;
     private CancellationTokenSource? previewCts;
@@ -348,8 +349,6 @@
     private string? resultWarning;
     private string? resultUrl;
     private string? resultFullUrl;
-    private string? thumbUrl;
-    private string? thumbFileName;
     private string? thumbFullUrl;
     private List<DownloadResultSubtitle> resultSubtitles = new();
     private readonly DownloadOptionsState options = new();
@@ -361,7 +360,6 @@
     private IReadOnlyList<DownloadJobSnapshot> prunedJobs = Array.Empty<DownloadJobSnapshot>();
     private readonly HashSet<string> localJobIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> batchJobIds = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, DownloadRequest> localRequests = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedResults = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedErrors = new(StringComparer.Ordinal);
     // Compact, bounded click history (expiry + cap inside TerminalClickHistory):
@@ -404,120 +402,30 @@
         ? DownloadJobOwner.ForBrowser(id)
         : DownloadJobOwner.NewTab();
 
-    private IReadOnlyList<string> NormalizedUrls => DownloadUrlList.Parse(videoUrl);
+    // Reads the derivation refreshed by RefreshUrlState; never re-parses videoUrl here.
+    private IReadOnlyList<string> NormalizedUrls => parsedUrls;
 
     private bool IsMultiUrl => NormalizedUrls.Count > 1;
 
-    private string? UrlCountLabel => DownloadUrlList.CountLabel(videoUrl);
+    private string? UrlCountLabel => urlCountLabel;
 
     private bool ShowPasteButton => clipboardPasteAvailable && string.IsNullOrEmpty(videoUrl) && !isSubmitting && !isUpdating;
 
-    private string? UrlError => DownloadUrlList.Error(videoUrl);
+    private string? UrlError => urlError;
+
+    private void RefreshUrlState()
+    {
+        var analysis = DownloadUrlList.Analyze(videoUrl);
+        parsedUrls = analysis.Urls;
+        urlCountLabel = analysis.CountLabel;
+        urlError = analysis.Error;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            // Created before the first await so DisposeAsync can always cancel and join it.
-            urlBoxRef ??= DotNetObjectReference.Create(this);
-            refresh ??= new DownloadQueueRefresh(async () =>
-            {
-                if (disposed) return;
-                await InvokeAsync(RefreshJobs);
-            }, TimeSpan.FromSeconds(1));
-
-            DownloadOptionsState? saved = null;
-            try
-            {
-                saved = await JS.InvokeAsync<DownloadOptionsState?>("ytDownloadOptions.get");
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                Logger.LogWarning(ex, "Failed to load saved download options.");
-            }
-
-            if (disposed) return;
-
-            if (saved is not null)
-            {
-                options.ExtractAudio = saved.ExtractAudio;
-                options.AudioFormat = AudioFormats.Contains(saved.AudioFormat) ? saved.AudioFormat : "mp3";
-                options.DownloadSubs = saved.DownloadSubs;
-                options.SubLangs = SubtitleLanguages.Contains(saved.SubLangs) ? saved.SubLangs : "en";
-                options.IncludeThumbnail = saved.IncludeThumbnail;
-                options.Quality = saved.Quality is "best" or "2160" or "1440" or "1080" or "720" or "480" or "smallest" ? saved.Quality : "best";
-                options.PreferMp4 = saved.PreferMp4;
-                options.EmbedMetadata = saved.EmbedMetadata;
-                options.EmbedChapters = saved.EmbedChapters;
-                options.EmbedThumbnail = saved.EmbedThumbnail;
-                options.EmbedSubs = saved.EmbedSubs;
-                options.SponsorBlockMode = saved.SponsorBlockMode is "remove" or "mark" ? saved.SponsorBlockMode : "off";
-                if (saved.SponsorBlockCategories is { } savedCategories)
-                {
-                    options.SponsorBlockCategories = savedCategories
-                        .Where(YtDlpArguments.IsSponsorBlockCategory)
-                        .ToList();
-                }
-                options.ShowOptions = saved.ShowOptions;
-                if (!keepRunningTouched)
-                    keepRunning = saved.KeepRunning;
-                loadedUseCookies = saved.UseCookies;
-                if (!useCookiesTouched && saved.UseCookies is { } savedUseCookies)
-                    useCookies = savedUseCookies && cookieStatus is not null;
-                StateHasChanged();
-            }
-
-            // Share-to-app / bookmarklet prefill: once the circuit is interactive, fill the URL box
-            // from the query params (only when empty) and queue a preview. Never auto-start the
-            // download. Then strip the query so a reload doesn't refill the box.
-            if (string.IsNullOrWhiteSpace(videoUrl))
-            {
-                var link = SharedLinkParser.Extract(ShareUrl, ShareText);
-                if (link is not null)
-                {
-                    videoUrl = link;
-                    QueuePreview();
-                    _urlGrowPending = true;
-                    StateHasChanged();
-                }
-            }
-
-            if (ShareUrl is not null || ShareText is not null || ShareTitle is not null)
-                Nav.NavigateTo("/", replace: true);
-
-            JobRunner.OpenPage(Owner);
-            RefreshJobs();
-            refresh?.Start();
-
-            try
-            {
-                clipboardPasteAvailable = await JS.InvokeAsync<bool>("ytTextarea.canReadClipboard");
-                if (disposed) return;
-                urlShortcutBound = await JS.InvokeAsync<bool>("ytTextarea.bindDownloadShortcut", "mediaUrl", "downloadButton");
-                if (disposed && urlShortcutBound)
-                {
-                    // Disposed while binding: the listener is live in JS, so tear it down now.
-                    urlShortcutBound = false;
-                    try
-                    {
-                        await JS.InvokeVoidAsync("ytTextarea.unbindDownloadShortcut", "mediaUrl");
-                    }
-                    catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
-                    return;
-                }
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                clipboardPasteAvailable = false;
-                urlShortcutBound = false;
-                Logger.LogWarning(ex, "Failed to bind the URL box shortcuts.");
-            }
-
-            if (disposed) return;
-            StateHasChanged();
-            await AutoGrowUrlBox();
-            await SyncUnloadWarningAsync();
-            await SyncTabTitleAsync();
+            await InitializeFirstRenderAsync();
             return;
         }
 
@@ -529,8 +437,130 @@
         // not be rejected for rows the tracker has in fact already counted.
         MarkObservedTerminalJobs();
 
-        // The Paste button is conditional, so (re)bind its JS click handler whenever
-        // it (re)appears; textarea.js reads the clipboard there, in the click itself.
+        if (!await SyncPasteButtonBindingAsync())
+            return;
+
+        if (_urlGrowPending)
+        {
+            _urlGrowPending = false;
+            await AutoGrowUrlBox();
+        }
+
+        await HandlePendingScrollsAsync();
+
+        await SyncUnloadWarningAsync();
+        await SyncTabTitleAsync();
+    }
+
+    // First-render initialization: queue refresh, saved options, share prefill, job
+    // runner open, URL-box interop bindings, then the same syncs as later renders.
+    private async Task InitializeFirstRenderAsync()
+    {
+        // Created before the first await so DisposeAsync can always cancel and join it.
+        urlBoxRef ??= DotNetObjectReference.Create(this);
+        refresh ??= new DownloadQueueRefresh(async () =>
+        {
+            if (disposed) return;
+            await InvokeAsync(RefreshJobs);
+        }, TimeSpan.FromSeconds(1));
+
+        await LoadSavedOptionsAsync();
+
+        if (disposed) return;
+
+        // Share-to-app / bookmarklet prefill: once the circuit is interactive, fill the URL box
+        // from the query params (only when empty) and queue a preview. Never auto-start the
+        // download. Then strip the query so a reload doesn't refill the box.
+        if (string.IsNullOrWhiteSpace(videoUrl))
+        {
+            var link = SharedLinkParser.Extract(ShareUrl, ShareText);
+            if (link is not null)
+            {
+                videoUrl = link;
+                RefreshUrlState();
+                QueuePreview();
+                _urlGrowPending = true;
+                StateHasChanged();
+            }
+        }
+
+        if (ShareUrl is not null || ShareText is not null || ShareTitle is not null)
+            Nav.NavigateTo("/", replace: true);
+
+        JobRunner.OpenPage(Owner);
+        RefreshJobs();
+        refresh?.Start();
+
+        if (!await BindUrlBoxShortcutsAsync())
+            return;
+
+        StateHasChanged();
+        await AutoGrowUrlBox();
+        await SyncUnloadWarningAsync();
+        await SyncTabTitleAsync();
+    }
+
+    // Loads persisted options and applies them: value normalization lives in
+    // DownloadOptionsState; the touched-field precedence for KeepRunning/UseCookies
+    // stays here because it depends on interaction during the load.
+    private async Task LoadSavedOptionsAsync()
+    {
+        DownloadOptionsState? saved = null;
+        try
+        {
+            saved = await JS.InvokeAsync<DownloadOptionsState?>("ytDownloadOptions.get");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to load saved download options.");
+        }
+
+        if (disposed || saved is null) return;
+
+        options.CopyPersistedValuesFrom(saved);
+        if (!keepRunningTouched)
+            keepRunning = saved.KeepRunning;
+        loadedUseCookies = saved.UseCookies;
+        if (!useCookiesTouched && saved.UseCookies is { } savedUseCookies)
+            useCookies = savedUseCookies && cookieStatus is not null;
+        StateHasChanged();
+    }
+
+    // Binds clipboard-read availability and the download shortcut on the URL box.
+    // Returns false when the component was disposed mid-bind and the caller must stop.
+    private async Task<bool> BindUrlBoxShortcutsAsync()
+    {
+        try
+        {
+            clipboardPasteAvailable = await JS.InvokeAsync<bool>("ytTextarea.canReadClipboard");
+            if (disposed) return false;
+            urlShortcutBound = await JS.InvokeAsync<bool>("ytTextarea.bindDownloadShortcut", "mediaUrl", "downloadButton");
+            if (disposed && urlShortcutBound)
+            {
+                // Disposed while binding: the listener is live in JS, so tear it down now.
+                urlShortcutBound = false;
+                try
+                {
+                    await JS.InvokeVoidAsync("ytTextarea.unbindDownloadShortcut", "mediaUrl");
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+                return false;
+            }
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            clipboardPasteAvailable = false;
+            urlShortcutBound = false;
+            Logger.LogWarning(ex, "Failed to bind the URL box shortcuts.");
+        }
+        return !disposed;
+    }
+
+    // The Paste button is conditional, so (re)bind its JS click handler whenever
+    // it (re)appears; textarea.js reads the clipboard there, in the click itself.
+    // Returns false when the component was disposed mid-bind and the caller must stop.
+    private async Task<bool> SyncPasteButtonBindingAsync()
+    {
         if (ShowPasteButton && !pasteButtonBound)
         {
             try
@@ -544,15 +574,16 @@
                         await JS.InvokeVoidAsync("ytTextarea.unbindPasteButton", "pasteUrlButton");
                     }
                     catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
-                    return;
+                    return false;
                 }
-                if (disposed) return;
+                return !disposed;
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException)
             {
                 pasteButtonBound = false;
                 clipboardPasteAvailable = false;
                 Logger.LogWarning(ex, "Failed to bind the Paste button.");
+                return true;
             }
         }
         else if (!ShowPasteButton && pasteButtonBound)
@@ -564,56 +595,35 @@
                 await JS.InvokeVoidAsync("ytTextarea.unbindPasteButton", "pasteUrlButton");
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
-            if (disposed) return;
+            if (disposed) return false;
         }
+        return true;
+    }
 
-        if (_urlGrowPending)
-        {
-            _urlGrowPending = false;
-            await AutoGrowUrlBox();
-        }
-
+    // One-shot post-render navigation: scroll to the result card, error alert or
+    // downloads list, or back to the URL box; each flag is set where it is triggered.
+    private async Task HandlePendingScrollsAsync()
+    {
         // Scroll to the result card once after it renders (not on first render, option
         // changes, or progress updates). One-shot flag is set where resultUrl is assigned.
         if (_scrollResultPending)
         {
             _scrollResultPending = false;
-            try
-            {
-                await JS.InvokeVoidAsync("ytScroll.to", "download-result");
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                Logger.LogWarning(ex, "Failed to scroll to the download result.");
-            }
+            await ScrollToElementAsync("download-result", "Failed to scroll to the download result.");
         }
 
         // Scroll to the error alert once after it renders when a download fails.
         if (_scrollErrorPending)
         {
             _scrollErrorPending = false;
-            try
-            {
-                await JS.InvokeVoidAsync("ytScroll.to", "download-error");
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                Logger.LogWarning(ex, "Failed to scroll to the download error.");
-            }
+            await ScrollToElementAsync("download-error", "Failed to scroll to the download error.");
         }
 
         // Scroll to the Downloads list when a pruned job's notification is clicked.
         if (_scrollJobsPending)
         {
             _scrollJobsPending = false;
-            try
-            {
-                await JS.InvokeVoidAsync("ytScroll.to", "download-jobs");
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                Logger.LogWarning(ex, "Failed to scroll to the downloads list.");
-            }
+            await ScrollToElementAsync("download-jobs", "Failed to scroll to the downloads list.");
         }
 
         // "Download Another" (DRH-256): after the result card closes, return to the
@@ -621,20 +631,34 @@
         if (_focusUrlBoxPending)
         {
             _focusUrlBoxPending = false;
-            try
-            {
-                await JS.InvokeVoidAsync("ytScroll.to", "mediaUrl");
-                if (disposed) return;
-                await JS.InvokeVoidAsync("ytTextarea.focus", "mediaUrl");
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                Logger.LogWarning(ex, "Failed to focus the URL box.");
-            }
+            await FocusUrlBoxAsync();
         }
+    }
 
-        await SyncUnloadWarningAsync();
-        await SyncTabTitleAsync();
+    private async Task ScrollToElementAsync(string elementId, string failureMessage)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("ytScroll.to", elementId);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, failureMessage);
+        }
+    }
+
+    private async Task FocusUrlBoxAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("ytScroll.to", "mediaUrl");
+            if (disposed) return;
+            await JS.InvokeVoidAsync("ytTextarea.focus", "mediaUrl");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to focus the URL box.");
+        }
     }
 
     // OnAfterRender runs after <DownloadNotifier> has fed this render's jobs to the
@@ -724,8 +748,6 @@
         batchJobIds.IntersectWith(liveIds);
         presentedResults.IntersectWith(liveIds);
         presentedErrors.IntersectWith(liveIds);
-        foreach (var stale in localRequests.Keys.Where(id => !liveIds.Contains(id)).ToArray())
-            localRequests.Remove(stale);
 
         if (focusedJobId is not null && !liveIds.Contains(focusedJobId))
             CloseResult();
@@ -789,8 +811,7 @@
 
         if (!string.IsNullOrEmpty(result.ThumbnailUrl))
         {
-            thumbUrl = result.ThumbnailUrl;
-            thumbFileName = result.ThumbnailFile ?? Path.GetFileName(result.ThumbnailUrl);
+            var thumbFileName = result.ThumbnailFile ?? Path.GetFileName(result.ThumbnailUrl);
             thumbFullUrl = Nav.ToAbsoluteUri($"download/{Uri.EscapeDataString(thumbFileName ?? "thumbnail")}").ToString();
         }
 
@@ -863,27 +884,10 @@
     {
         try
         {
-            await JS.InvokeVoidAsync("ytDownloadOptions.set", new DownloadOptionsState
-            {
-                ExtractAudio = options.ExtractAudio,
-                AudioFormat = options.AudioFormat,
-                DownloadSubs = options.DownloadSubs,
-                SubLangs = options.SubLangs,
-                IncludeThumbnail = options.IncludeThumbnail,
-                Quality = rememberedQuality ?? options.Quality,
-                PreferMp4 = options.PreferMp4,
-                EmbedMetadata = options.EmbedMetadata,
-                EmbedChapters = options.EmbedChapters,
-                EmbedThumbnail = options.EmbedThumbnail,
-                EmbedSubs = options.EmbedSubs,
-                SponsorBlockMode = options.SponsorBlockMode,
-                SponsorBlockCategories = YtDlpArguments.SponsorBlockCategoryOptions
-                    .Where(options.SponsorBlockCategories.Contains)
-                    .ToList(),
-                ShowOptions = options.ShowOptions,
-                KeepRunning = keepRunning,
-                UseCookies = yt_dlp_web.Components.Pages.CookieDeleteConfirm.UseCookiesToSave(useCookiesTouched, useCookies, loadedUseCookies)
-            });
+            await JS.InvokeVoidAsync("ytDownloadOptions.set", options.ToPersistedState(
+                rememberedQuality ?? options.Quality,
+                keepRunning,
+                yt_dlp_web.Components.Pages.CookieDeleteConfirm.UseCookiesToSave(useCookiesTouched, useCookies, loadedUseCookies)));
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
         {
@@ -898,7 +902,7 @@
     }
 
     private bool CanStartDownload => !isSubmitting && !isUpdating && !uploadingCookies &&
-        NormalizedUrls.Count is >= 1 and <= MaxUrls && UrlError is null &&
+        NormalizedUrls.Count is >= 1 and <= DownloadUrlList.MaxUrls && UrlError is null &&
         (!useCookies || cookieStatus is not null) &&
         ClipError is null && SponsorBlockError is null;
 
@@ -1102,6 +1106,7 @@
     private async Task UrlChanged()
     {
         pasteHint = null;
+        RefreshUrlState();
         QueuePreview();
         await AutoGrowUrlBox();
     }
@@ -1109,6 +1114,7 @@
     private Task ClearUrl()
     {
         videoUrl = string.Empty;
+        RefreshUrlState();
         pasteHint = null;
         QueuePreview();
         _urlGrowPending = true;
@@ -1269,16 +1275,7 @@
             return Task.CompletedTask;
         }
 
-        localJobIds.Add(replacementId);
-        if (batchJobIds.Remove(id))
-            batchJobIds.Add(replacementId);
-        notificationTracker.ReplaceJob(id, replacementId);
-        if (localRequests.TryGetValue(id, out var request))
-        {
-            localRequests[replacementId] = request;
-            localRequests.Remove(id);
-        }
-        runProgressTracker.ReplaceJob(id, replacementId);
+        TrackRetryReplacement(id, replacementId);
         RefreshJobs();
         return Task.CompletedTask;
     }
@@ -1286,7 +1283,7 @@
     private bool IsCurrentResultAudio =>
         string.IsNullOrEmpty(fileName) ? options.ExtractAudio : MediaFileTypes.IsAudio(fileName);
 
-    private async Task toggleOptions()
+    private async Task ToggleOptions()
     {
         options.ShowOptions = !options.ShowOptions;
         await SaveOptions();
@@ -1312,8 +1309,6 @@
         resultWarning = null;
         resultUrl = null;
         resultFullUrl = null;
-        thumbUrl = null;
-        thumbFileName = null;
         thumbFullUrl = null;
         resultSubtitles.Clear();
     }
@@ -1475,7 +1470,6 @@
             var job = admission.Jobs[i];
             localJobIds.Add(job.Id);
             if (isBatch) batchJobIds.Add(job.Id);
-            localRequests[job.Id] = CloneRequest(submissions[i].Request);
             presentedResults.Remove(job.Id);
             presentedErrors.Remove(job.Id);
         }
@@ -1505,28 +1499,6 @@
         SponsorBlockCategories = options.SponsorBlockCategories.ToList()
     };
 
-    private static DownloadRequest CloneRequest(DownloadRequest value) => new()
-    {
-        Url = value.Url,
-        Format = value.Format,
-        Quality = value.Quality,
-        PreferMp4 = value.PreferMp4,
-        ClientIp = value.ClientIp,
-        ExtractAudio = value.ExtractAudio,
-        AudioFormat = value.AudioFormat,
-        DownloadSubs = value.DownloadSubs,
-        SubLangs = value.SubLangs,
-        IncludeThumbnail = value.IncludeThumbnail,
-        EmbedMetadata = value.EmbedMetadata,
-        EmbedChapters = value.EmbedChapters,
-        EmbedThumbnail = value.EmbedThumbnail,
-        EmbedSubs = value.EmbedSubs,
-        ClipStart = value.ClipStart,
-        ClipEnd = value.ClipEnd,
-        SponsorBlockMode = value.SponsorBlockMode,
-        SponsorBlockCategories = value.SponsorBlockCategories.ToList()
-    };
-
     private Task RetryFailedJob()
     {
         if (errorJobId is not { } id)
@@ -1541,22 +1513,26 @@
         return Task.CompletedTask;
     }
 
+    // Bookkeeping shared by ordinary and cookie retries once the runner accepts the
+    // replacement: track the new row locally (including batch membership) and swap
+    // both trackers from the failed id before refreshing. The runner keeps the
+    // authoritative request copy, so no local request copy is carried over.
+    private void TrackRetryReplacement(string failedId, string replacementId)
+    {
+        localJobIds.Add(replacementId);
+        if (batchJobIds.Remove(failedId))
+            batchJobIds.Add(replacementId);
+        notificationTracker.ReplaceJob(failedId, replacementId);
+        runProgressTracker.ReplaceJob(failedId, replacementId);
+    }
+
     private bool TryRetryJob(string id, bool? useSavedCookies = null)
     {
         var replacementId = JobRunner.Retry(Owner, id, ConnectionTracker.DisconnectedToken, useSavedCookies);
         if (replacementId is null)
             return false;
 
-        localJobIds.Add(replacementId);
-        if (batchJobIds.Remove(id))
-            batchJobIds.Add(replacementId);
-        notificationTracker.ReplaceJob(id, replacementId);
-        runProgressTracker.ReplaceJob(id, replacementId);
-        if (localRequests.TryGetValue(id, out var request))
-        {
-            localRequests[replacementId] = request;
-            localRequests.Remove(id);
-        }
+        TrackRetryReplacement(id, replacementId);
 
         error = null;
         errorDetails = null;
