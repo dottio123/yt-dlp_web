@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.6.0 — 2026-12-10
+
+Know when downloads finish, follow progress anywhere on the page, find things faster in History and Logs, and clips that end where they should.
+
+- **Download feedback:** optional browser notifications with a "Notify me" toggle (a "started" ping, then one summary when a batch finishes or fails — click to open the result), progress in the browser tab title, a spinner-to-check mark on the Download button, and a sticky mini progress bar while the downloads list is off screen, including batch-wide progress.
+- **Queue, History &amp; options:** the queue shows video titles instead of URLs, History has live search and readable placeholders, batches get a single result summary, "Download Another" takes you back to the link box at the top, file labels stay clean, deletes ask in-app first with clear feedback, selected History rows can be downloaded as one ZIP, failed downloads show the real error detail, and the pages are tidier on phones.
+- **Clips:** clips no longer download the whole video; embedded subtitles are saved as a separate trimmed `.vtt` file beside the clip (clips can't embed subtitles), with a hint in the options.
+- **Logs:** counts on every tab, live search, a Copy button on error rows, timestamps in your local time zone, and a note when the 200-entry cap is reached.
+- **Reliability:** titles with non-English characters download correctly on Windows, fewer YouTube rate-limit (429) errors with subtitles on because translated subtitle tracks are skipped, reconnecting restores the progress bar, auto-reload keeps retrying, and queue fixes for using two tabs at once.
+- **Clean-up:** an internal clean-up pass (shared ZIP handling, tidier page code, dead code removed) with no change to how the app works or looks.
+
 ## v1.5.0 — 2026-12-10
 
 Clip a time range with SponsorBlock, batch downloads with a job list, quality up to 4K, sleep-resistant pages, and History video details.

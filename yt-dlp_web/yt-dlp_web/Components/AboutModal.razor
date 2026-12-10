@@ -43,7 +43,7 @@
                 </button>
                 <button type="button" class="btn btn-sm log-filter-tab @(activeTab == "changelog" ? "active" : "")" @onclick="@(() => activeTab = "changelog")">
                     <span>Changelog</span>
-                    <span class="badge rounded-pill tabular-nums ms-1 about-version-badge">v1.5.0</span>
+                    <span class="badge rounded-pill tabular-nums ms-1 about-version-badge">v1.6.0</span>
                 </button>
             </div>
 
@@ -72,11 +72,27 @@
                 {
                     <!-- Changelog Timeline -->
                     <div class="d-flex flex-column gap-3">
+                        <!-- v1.6.0 -->
+                        <div class="modern-card-inner p-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="status-pill status-pill-error tabular-nums">v1.6.0</span>
+                                <small class="text-muted">Latest Release</small>
+                            </div>
+                            <h3 class="h6 fw-semibold mb-2">Download Feedback, Queue &amp; History Polish, Clip Fixes &amp; Logs Search</h3>
+                            <ul class="small text-secondary mb-0 ps-3">
+                                <li><strong>Download feedback:</strong> optional browser notifications with a "Notify me" toggle (a "started" ping, then one summary when a batch finishes or fails — click to open the result), progress in the browser tab title, a spinner-to-check mark on the Download button, and a sticky mini progress bar while the downloads list is off screen, including batch-wide progress.</li>
+                                <li><strong>Queue, History &amp; options:</strong> the queue shows video titles instead of URLs, History has live search and readable placeholders, batches get a single result summary, "Download Another" takes you back to the link box at the top, file labels stay clean, deletes ask in-app first with clear feedback, selected History rows can be downloaded as one ZIP, failed downloads show the real error detail, and the pages are tidier on phones.</li>
+                                <li><strong>Clips:</strong> clips no longer download the whole video; embedded subtitles are saved as a separate trimmed .vtt file beside the clip (clips can't embed subtitles), with a hint in the options.</li>
+                                <li><strong>Logs:</strong> counts on every tab, live search, a Copy button on error rows, timestamps in your local time zone, and a note when the 200-entry cap is reached.</li>
+                                <li><strong>Reliability:</strong> titles with non-English characters download correctly on Windows, fewer YouTube rate-limit (429) errors with subtitles on because translated subtitle tracks are skipped, reconnecting restores the progress bar, auto-reload keeps retrying, and queue fixes for using two tabs at once.</li>
+                                <li><strong>Clean-up:</strong> an internal clean-up pass (shared ZIP handling, tidier page code, dead code removed) with no change to how the app works or looks.</li>
+                            </ul>
+                        </div>
+
                         <!-- v1.5.0 -->
                         <div class="modern-card-inner p-3">
                             <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="status-pill status-pill-error tabular-nums">v1.5.0</span>
-                                <small class="text-muted">Latest Release</small>
+                                <span class="status-pill status-pill-neutral tabular-nums">v1.5.0</span>
                             </div>
                             <h3 class="h6 fw-semibold mb-2">Clip &amp; SponsorBlock, Download Queue, 4K Quality, Sleep-Resistant Pages &amp; Video Details</h3>
                             <ul class="small text-secondary mb-0 ps-3">
