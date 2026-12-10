@@ -19,7 +19,7 @@
                 </button>
             </div>
 
-            <h2 class="h5 fw-semibold mb-3 text-truncate" title="@FileName">@FileName</h2>
+            <h2 class="h5 fw-semibold mb-3 text-truncate" title="@DisplayTitle">@DisplayTitle</h2>
             @if (!string.IsNullOrEmpty(ResultWarning))
             {
                 <p class="small text-secondary mb-3" role="status">@ResultWarning</p>
@@ -89,12 +89,12 @@
                             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                             </svg>
-                            <span>Subtitle (@sub.File)</span>
+                            <span>@HistoryPresentation.FileLabel(sub.File, ResultFileNames)</span>
                         </a>
                     }
                 }
 
-                <button type="button" class="btn btn-ghost ms-auto" @onclick="OnReset">
+                <button type="button" class="btn btn-ghost ms-auto" @onclick="OnDownloadAnother">
                     <span>Download Another</span>
                 </button>
             </div>
@@ -111,4 +111,15 @@
     [Parameter] public string? ThumbFullUrl { get; set; }
     [Parameter] public IReadOnlyList<DownloadResultSubtitle> Subtitles { get; set; } = Array.Empty<DownloadResultSubtitle>();
     [Parameter] public EventCallback OnReset { get; set; }
+    [Parameter] public EventCallback OnDownloadAnother { get; set; }
+
+    // Clean heading without the raw job token (DRH-256), like History group titles.
+    private string DisplayTitle => HistoryPresentation.CleanTitle(FileName);
+
+    // Files of this result group, for collision-aware clean subtitle labels.
+    private IReadOnlyList<string> ResultFileNames =>
+        new[] { FileName }.Concat(Subtitles.Select(sub => sub.File))
+            .Where(name => !string.IsNullOrEmpty(name))
+            .Select(name => name!)
+            .ToArray();
 }

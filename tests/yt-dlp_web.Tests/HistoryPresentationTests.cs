@@ -33,6 +33,24 @@ public class HistoryPresentationTests
         Assert.DoesNotContain("20261205_201616_5a3ebf16", HistoryPresentation.FileLabel(fileName));
     }
 
+    [Theory]
+    [InlineData("My Video_20261210_194321_586c034a.mp4", "My Video")]
+    [InlineData("Show_20261205_201616_5a3ebf16.en.vtt", "Show")]
+    [InlineData("sample-5s.mp4", "sample-5s.mp4")]
+    [InlineData("downloads/clip_20261210_194321_586c034a.mp4", "clip")]
+    public void CleanTitle_StripsTheJobToken(string fileName, string expected)
+    {
+        Assert.Equal(expected, HistoryPresentation.CleanTitle(fileName));
+        Assert.DoesNotContain("20261210_194321_586c034a", HistoryPresentation.CleanTitle(fileName));
+    }
+
+    [Fact]
+    public void CleanTitle_NeverEmptyOrTokened()
+    {
+        Assert.Equal("", HistoryPresentation.CleanTitle(null));
+        Assert.Equal("Video \u00b7 MP4", HistoryPresentation.CleanTitle("20261210_194321_586c034a.mp4"));
+    }
+
     [Fact]
     public void DetailLine_PlayableNotYetProbed_ShowsCheckingDetails()
     {

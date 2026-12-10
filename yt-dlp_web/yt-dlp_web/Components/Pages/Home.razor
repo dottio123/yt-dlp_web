@@ -14,7 +14,7 @@
 @inject IJSRuntime JS
 @inject ILogger<Home> Logger
 
-<PageTitle>@DownloadTabTitle.Title(jobs, tabEndFailed)</PageTitle>
+<PageTitle>@DownloadTabTitle.Title(jobs, tabEndFailed, runProgress)</PageTitle>
 
 <div class="page-header">
     <div>
@@ -204,8 +204,8 @@
 </DownloadJobList>
 
 <!-- Sticky mini progress bar (Q15): appears only while downloads are active and
-     the Downloads card above is scrolled out of view; click scrolls back to it. -->
-<DownloadStickyBar Jobs="jobs" />
+     the Downloads card above is not fully in view; click scrolls back to it. -->
+<DownloadStickyBar Jobs="jobs" RunProgress="@runProgress" />
 
 <!-- Inline Error Card -->
 @if (!string.IsNullOrEmpty(error))
@@ -227,7 +227,8 @@
                         IsAudio="IsCurrentResultAudio"
                         ThumbFullUrl="@thumbFullUrl"
                         Subtitles="resultSubtitles"
-                        OnReset="CloseResult" />
+                        OnReset="CloseResult"
+                        OnDownloadAnother="DownloadAnother" />
 }
 
 <!-- Info Callout Card -->
@@ -364,6 +365,8 @@
     private readonly Dictionary<string, DownloadJobState> terminalOutcomes = new(StringComparer.Ordinal);
     private string? focusedJobId;
     private readonly DownloadNotificationTracker notificationTracker = new();
+    private readonly DownloadRunProgressTracker runProgressTracker = new();
+    private DownloadRunProgressInfo? runProgress;
     private bool? tabEndFailed;
     private string? sentTabTitle;
     private DownloadQueueRefresh? refresh;
@@ -376,6 +379,7 @@
     private bool _scrollResultPending;
     private bool _scrollErrorPending;
     private bool _scrollJobsPending;
+    private bool _focusUrlBoxPending;
     private bool _urlGrowPending;
     private bool unloadWarningActive;
     private bool unloadWarningSyncing;
@@ -603,6 +607,23 @@
             }
         }
 
+        // "Download Another" (DRH-256): after the result card closes, return to the
+        // link box at the top and put the cursor in it.
+        if (_focusUrlBoxPending)
+        {
+            _focusUrlBoxPending = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytScroll.to", "mediaUrl");
+                if (disposed) return;
+                await JS.InvokeVoidAsync("ytTextarea.focus", "mediaUrl");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                Logger.LogWarning(ex, "Failed to focus the URL box.");
+            }
+        }
+
         await SyncUnloadWarningAsync();
         await SyncTabTitleAsync();
     }
@@ -673,6 +694,10 @@
 
     private void ApplySnapshot(IReadOnlyList<DownloadJobSnapshot> snapshot)
     {
+        // Run-based overall progress (DRH-256) for the tab title and sticky bar; fed
+        // with every snapshot here so both read the run this render's jobs belong to.
+        runProgress = runProgressTracker.Observe(snapshot);
+
         // Remember terminal outcomes even after their row leaves the list (pruned
         // or cleared); unlike the sets below this one is not intersected with live ids.
         foreach (var job in snapshot)
@@ -1113,7 +1138,7 @@
     private async Task SyncTabTitleAsync()
     {
         if (disposed) return;
-        var title = DownloadTabTitle.Title(jobs, tabEndFailed);
+        var title = DownloadTabTitle.Title(jobs, tabEndFailed, runProgress);
         if (!DownloadTabTitle.HasChanged(sentTabTitle, title)) return;
         try
         {
@@ -1205,6 +1230,7 @@
             localRequests[replacementId] = request;
             localRequests.Remove(id);
         }
+        runProgressTracker.ReplaceJob(id, replacementId);
         RefreshJobs();
         return Task.CompletedTask;
     }
@@ -1222,6 +1248,14 @@
     {
         focusedJobId = null;
         ClearResultCard();
+    }
+
+    // "Download Another" (DRH-256): close the player, then the pending flag scrolls
+    // to the link box and focuses it after the render (see OnAfterRenderAsync).
+    private void DownloadAnother()
+    {
+        CloseResult();
+        _focusUrlBoxPending = true;
     }
 
     private void ClearResultCard()
@@ -1469,6 +1503,7 @@
         if (batchJobIds.Remove(id))
             batchJobIds.Add(replacementId);
         notificationTracker.ReplaceJob(id, replacementId);
+        runProgressTracker.ReplaceJob(id, replacementId);
         if (localRequests.TryGetValue(id, out var request))
         {
             localRequests[replacementId] = request;
