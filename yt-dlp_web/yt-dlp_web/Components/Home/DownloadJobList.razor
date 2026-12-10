@@ -7,7 +7,7 @@
     var active = Jobs.Count(job => job.State is DownloadJobState.Queued or DownloadJobState.Downloading);
 }
 
-<div class="modern-card job-list-card p-4 mb-4" aria-labelledby="download-jobs-heading">
+<div class="modern-card job-list-card p-4 mb-4" id="download-jobs" aria-labelledby="download-jobs-heading">
     <div class="job-list-header">
         <div>
             <h2 id="download-jobs-heading" class="job-list-title">Downloads</h2>
@@ -22,17 +22,31 @@
                 }
             </p>
         </div>
-        @if (finished > 0)
-        {
-            <button type="button" class="btn btn-sm btn-secondary" @onclick="OnClearFinished">
-                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
-                    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                </svg>
-                <span>Clear finished</span>
-            </button>
-        }
+        <div class="job-list-controls">
+            <span class="notify-control">
+                <span class="form-check form-switch notify-toggle mb-0">
+                    <input class="form-check-input" type="checkbox" id="notifyMe" checked="@NotifyEnabled" disabled="@NotifyDisabled"
+                           @onchange="(change) => OnNotifyToggled.InvokeAsync(change.Value is true)"
+                           aria-describedby="@(NotifyHint is null ? null : "notifyHint")" />
+                    <label class="form-check-label" for="notifyMe">Notify me</label>
+                </span>
+                @if (NotifyDisabled && NotifyHint is { } hint)
+                {
+                    <span class="notify-hint" id="notifyHint" role="note">@hint</span>
+                }
+            </span>
+            @if (finished > 0)
+            {
+                <button type="button" class="btn btn-sm btn-secondary" @onclick="OnClearFinished">
+                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
+                        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    <span>Clear finished</span>
+                </button>
+            }
+        </div>
     </div>
 
     @if (Jobs.Count == 0)
@@ -153,6 +167,10 @@
     [Parameter] public EventCallback<string> OnRetry { get; set; }
     [Parameter] public EventCallback<string> OnOpenResult { get; set; }
     [Parameter] public EventCallback OnClearFinished { get; set; }
+    [Parameter] public bool NotifyEnabled { get; set; }
+    [Parameter] public bool NotifyDisabled { get; set; }
+    [Parameter] public string? NotifyHint { get; set; }
+    [Parameter] public EventCallback<bool> OnNotifyToggled { get; set; }
 
     private static bool IsTerminal(DownloadJobState state) =>
         state is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled;
