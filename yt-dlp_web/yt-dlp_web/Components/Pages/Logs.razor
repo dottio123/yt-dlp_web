@@ -67,7 +67,7 @@
                 <line x1="12" y1="19" x2="20" y2="19"></line>
             </svg>
         </div>
-        <h5 class="fw-semibold mb-1">@(allLogs.Count == 0 ? "No Logs Yet" : "No Matches")</h5>
+        <h2 class="h5 fw-semibold mb-1">@(allLogs.Count == 0 ? "No Logs Yet" : "No Matches")</h2>
         <p class="text-secondary small mb-3">@(allLogs.Count == 0 ? "Download and update activity will appear here." : !string.IsNullOrWhiteSpace(searchText) ? "No log entries match the selected filter and search." : "No log entries match the selected filter.")</p>
         @if (allLogs.Count > 0 && (currentFilter != "all" || !string.IsNullOrWhiteSpace(searchText)))
         {

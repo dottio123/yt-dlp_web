@@ -85,9 +85,26 @@
                 <span class="nav-label">Collapse</span>
             </button>
 
-            <button class="nav-utility-btn" type="button" @onclick="ToggleTheme" @onclick:stopPropagation title=@ThemeTitle aria-label=@ThemeTitle>
-                @if (currentTheme == "dark")
-                {
+            <div class="theme-segmented" role="radiogroup" aria-label="Theme" @onkeydown="HandleThemeKeyDown">
+                <button @ref="darkThemeRef" type="button" role="radio"
+                        class="theme-segment @(currentTheme == ThemeChoice.Dark ? "is-selected" : "")"
+                        aria-checked="@(currentTheme == ThemeChoice.Dark ? "true" : "false")"
+                        aria-label="Dark theme" title="Dark theme" data-tooltip="Dark theme"
+                        tabindex="@(currentTheme == ThemeChoice.Dark ? 0 : -1)"
+                        @onclick="() => SetThemeAsync(ThemeChoice.Dark)" @onclick:stopPropagation>
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                        </svg>
+                    </span>
+                    <span class="theme-segment-label">Dark</span>
+                </button>
+                <button @ref="lightThemeRef" type="button" role="radio"
+                        class="theme-segment @(currentTheme == ThemeChoice.Light ? "is-selected" : "")"
+                        aria-checked="@(currentTheme == ThemeChoice.Light ? "true" : "false")"
+                        aria-label="Light theme" title="Light theme" data-tooltip="Light theme"
+                        tabindex="@(currentTheme == ThemeChoice.Light ? 0 : -1)"
+                        @onclick="() => SetThemeAsync(ThemeChoice.Light)" @onclick:stopPropagation>
                     <span class="nav-icon" aria-hidden="true">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="4"></circle>
@@ -101,19 +118,14 @@
                             <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line>
                         </svg>
                     </span>
-                    <span class="nav-label">Dark</span>
-                }
-                else if (currentTheme == "light")
-                {
-                    <span class="nav-icon" aria-hidden="true">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                        </svg>
-                    </span>
-                    <span class="nav-label">Light</span>
-                }
-                else
-                {
+                    <span class="theme-segment-label">Light</span>
+                </button>
+                <button @ref="systemThemeRef" type="button" role="radio"
+                        class="theme-segment @(currentTheme == ThemeChoice.System ? "is-selected" : "")"
+                        aria-checked="@(currentTheme == ThemeChoice.System ? "true" : "false")"
+                        aria-label="Auto theme (follow system)" title="Auto (follow system)" data-tooltip="Auto (follow system)"
+                        tabindex="@(currentTheme == ThemeChoice.System ? 0 : -1)"
+                        @onclick="() => SetThemeAsync(ThemeChoice.System)" @onclick:stopPropagation>
                     <span class="nav-icon" aria-hidden="true">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="2" y="3" width="20" height="14" rx="2"></rect>
@@ -121,9 +133,9 @@
                             <line x1="12" y1="17" x2="12" y2="21"></line>
                         </svg>
                     </span>
-                    <span class="nav-label">System</span>
-                }
-            </button>
+                    <span class="theme-segment-label">Auto</span>
+                </button>
+            </div>
 
             <AboutModal />
         </div>
@@ -133,18 +145,35 @@
 @code {
     private bool collapseNavMenu = true;
     private bool sidebarCollapsed;
-    private string currentTheme = "dark";
+    private string currentTheme = ThemeChoice.Dark;
+    private string? pendingThemeFocus;
     private bool disposed;
     private ElementReference mobileToggleRef;
+    private ElementReference darkThemeRef;
+    private ElementReference lightThemeRef;
+    private ElementReference systemThemeRef;
     private DotNetObjectReference<NavMenu>? _mobileNavRef;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // Arrow-key selection moves focus to the newly selected segment once
+        // the re-render has applied its roving tabindex.
+        if (pendingThemeFocus is not null)
+        {
+            var target = pendingThemeFocus;
+            pendingThemeFocus = null;
+            try
+            {
+                await ThemeRefFor(target).FocusAsync(preventScroll: true);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+
         if (firstRender)
         {
             try
             {
-                currentTheme = await JS.InvokeAsync<string>("ytTheme.getTheme");
+                currentTheme = ThemeChoice.Normalize(await JS.InvokeAsync<string>("ytTheme.getTheme"));
                 StateHasChanged();
             }
             catch (JSException ex)
@@ -243,23 +272,36 @@
         }
     }
 
-    private string ThemeTitle => currentTheme switch
+    private ElementReference ThemeRefFor(string theme) => theme switch
     {
-        "dark" => "Theme: Dark",
-        "light" => "Theme: Light",
-        _ => "Theme: System"
+        ThemeChoice.Light => lightThemeRef,
+        ThemeChoice.System => systemThemeRef,
+        _ => darkThemeRef
     };
 
-    private async Task ToggleTheme()
+    private async Task SetThemeAsync(string theme, bool moveFocus = false)
     {
+        var choice = ThemeChoice.Normalize(theme);
         try
         {
-            currentTheme = await JS.InvokeAsync<string>("ytTheme.toggleTheme");
+            await JS.InvokeVoidAsync("ytTheme.setTheme", choice);
+            currentTheme = choice;
+            if (moveFocus)
+            {
+                pendingThemeFocus = choice;
+            }
             StateHasChanged();
         }
         catch (JSException ex)
         {
-            Logger.LogWarning(ex, "Failed to toggle the selected theme.");
+            Logger.LogWarning(ex, "Failed to set the selected theme.");
         }
+    }
+
+    // Radiogroup keys: arrows/Home/End select (and focus) the target segment.
+    private async Task HandleThemeKeyDown(KeyboardEventArgs e)
+    {
+        if (ThemeChoice.MoveFrom(currentTheme, e.Key) is not { } target) return;
+        await SetThemeAsync(target, moveFocus: true);
     }
 }

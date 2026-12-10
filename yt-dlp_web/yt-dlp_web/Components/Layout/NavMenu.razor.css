@@ -182,6 +182,62 @@
     transform: scale(0.97);
 }
 
+/* Theme segmented control (Dark / Light / Auto radiogroup) */
+.theme-segmented {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    background-color: var(--bg-card-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+}
+
+.theme-segment {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.25rem;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: calc(var(--radius-sm) - 3px);
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+}
+
+.theme-segment-label {
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: opacity var(--dur-fast) var(--ease-standard) 40ms, transform var(--dur-base) var(--ease-standard) 20ms;
+}
+
+.theme-segment:hover {
+    color: var(--text-main);
+    background-color: var(--bg-card-hover);
+}
+
+.theme-segment:active {
+    transform: scale(0.97);
+}
+
+.theme-segment.is-selected {
+    background-color: var(--accent-red-light);
+    border-color: var(--accent-red-border);
+    color: var(--accent-red);
+    font-weight: 600;
+}
+
+.theme-segment.is-selected .nav-icon svg {
+    stroke: var(--accent-red);
+}
+
 @media (min-width: 768px) {
     .sidebar-collapse {
         display: block !important;
