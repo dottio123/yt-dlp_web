@@ -1,0 +1,7 @@
+# Task quality-1440-2160-review: review + UI pass (read-only)
+
+PR: https://github.com/dottio123/yt-dlp_web/pull/34 (branch checked out here). Diff: `origin/master...HEAD`. Builder report: docs/orchestration/reports/quality-1440-2160.md. Read-only: do NOT edit, commit or push anything except your report and screenshots.
+1. Code: `QualityFormats` 2160/1440 entries; Prefer MP4 sort `res,ext:mp4:m4a` only for 1440/2160 (1080 and below unchanged); allow-list/validation, options persistence, preview `IsEnabled` gating, summary pill labels; tests meaningful.
+2. UI pass: `docker build -f yt-dlp_web/yt-dlp_web/Dockerfile -t ytdlp-review .`, `docker run --rm -d -p 7031:8080 --name ytdlp-review ytdlp-review`, http://localhost:7031. Open the quality picker at 1280 and 390 (dark and light): option order/labels, disabled state when the preview's max height is lower (paste https://www.youtube.com/watch?v=jNQXAC9IVRw, a 240p video: 1440/2160 must be disabled), summary pill shows "2160p"/"1440p" when picked. Stop/remove the container.
+Screenshots to docs/orchestration/reports/quality-ui/: picker-1280-dark.png, picker-390-light.png, pill-1280-dark.png. List full paths.
+Report: docs/orchestration/reports/quality-1440-2160-review.md, BLOCKER / SHOULD-FIX / NIT + UI pass/fail, 12 lines max; end your turn with it. Do not publish pages. Report tersely. Logs over about 200 lines are never read whole: read only the failing lines.
