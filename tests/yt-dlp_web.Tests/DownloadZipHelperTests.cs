@@ -147,6 +147,59 @@ public class DownloadZipHelperTests
     }
 
     [Fact]
+    public void TryFindGroups_FirstGroupWinsForDuplicateToken()
+    {
+        var groups = new List<DownloadGroup>
+        {
+            Group("Untokened", null, "u.mp4"),
+            Group("First", "20261205_201616_5a3ebf16", "a.mp4"),
+            Group("Second", "20261205_201616_5a3ebf16", "b.mp4"),
+        };
+
+        Assert.True(DownloadZipHelper.TryFindGroups(groups,
+            new[] { "20261205_201616_5a3ebf16" }, out var found));
+        Assert.Equal(new[] { "First" }, found.Select(g => g.Title));
+    }
+
+    [Fact]
+    public void TryFindGroups_IgnoresUntokenedGroups()
+    {
+        var groups = new List<DownloadGroup>
+        {
+            Group("Untokened", null, "u.mp4"),
+            Group("Show", "20261205_201616_5a3ebf16", "a.mp4"),
+        };
+
+        // A missing token stays missing (all-or-nothing) even though an
+        // untokened group exists, and a null token never matches one.
+        Assert.False(DownloadZipHelper.TryFindGroups(groups,
+            new[] { "00000000_000000_00000000" }, out var missing));
+        Assert.Empty(missing);
+        Assert.False(DownloadZipHelper.TryFindGroups(groups,
+            new string[] { null! }, out var nullToken));
+        Assert.Empty(nullToken);
+    }
+
+    [Fact]
+    public void TryFindGroups_RepeatedTokenResolvesInRequestOrder()
+    {
+        var groups = new List<DownloadGroup>
+        {
+            Group("Show", "20261205_201616_5a3ebf16", "a.mp4"),
+            Group("Other", "20261206_201616_5a3ebf17", "b.mp4"),
+        };
+
+        Assert.True(DownloadZipHelper.TryFindGroups(groups,
+            new[]
+            {
+                "20261206_201616_5a3ebf17",
+                "20261205_201616_5a3ebf16",
+                "20261206_201616_5a3ebf17",
+            }, out var found));
+        Assert.Equal(new[] { "Other", "Show", "Other" }, found.Select(g => g.Title));
+    }
+
+    [Fact]
     public void ZipFileNames_TitleAndFallbacks()
     {
         Assert.Equal(("My Show.zip", "My Show.zip"),

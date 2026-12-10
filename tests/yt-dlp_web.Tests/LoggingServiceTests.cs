@@ -109,6 +109,32 @@ public class LoggingServiceTests : IDisposable
     }
 
     [Fact]
+    public void GetDownloadLogs_ExcludesUpdateAndUnrelatedEntries()
+    {
+        var service = new LoggingService(_tempDir);
+
+        service.LogDownload("a.mp4", "1.1.1.1");
+        service.LogUpdate("Update checked", success: true);
+        service.LogError("update failed", "1.1.1.1", relatedType: "Update");
+        service.LogError("download failed", "1.1.1.1", relatedType: "Download");
+        service.LogWarning("download warning", "1.1.1.1", relatedType: "Download");
+        service.LogInfo("download info", relatedType: "Download");
+        service.LogInfo("general info", relatedType: null);
+        service.LogWarning("general warning");
+
+        var logs = service.GetDownloadLogs();
+        Assert.Equal(
+            new[]
+            {
+                "Downloaded: a.mp4",
+                "download failed",
+                "download warning",
+                "download info",
+            },
+            logs.Select(l => l.Message));
+    }
+
+    [Fact]
     public void NewEntries_StoreUtcTimestamps()
     {
         var service = new LoggingService(_tempDir);

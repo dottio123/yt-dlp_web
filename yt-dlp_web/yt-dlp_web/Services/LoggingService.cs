@@ -23,7 +23,6 @@ public interface ILoggingService
     void LogError(string message, string? clientIp = null, string? relatedType = null);
     List<LogEntry> GetLogs(int limit = 100);
     List<LogEntry> GetDownloadLogs(int limit = 50);
-    List<LogEntry> GetUpdateLogs(int limit = 50);
 }
 
 public class LoggingService : ILoggingService
@@ -113,18 +112,7 @@ public class LoggingService : ILoggingService
         lock (_lockObj)
         {
             return ReadLogs()
-                .Where(l => l.Type == "Download" || (l.RelatedType == "Download" && l.Type is "Error" or "Info" or "Warning"))
-                .TakeLast(limit)
-                .ToList();
-        }
-    }
-
-    public List<LogEntry> GetUpdateLogs(int limit = 50)
-    {
-        lock (_lockObj)
-        {
-            return ReadLogs()
-                .Where(l => l.Type == "Update" || (l.Type == "Error" && l.RelatedType == "Update"))
+                .Where(l => LogListFilter.MatchesCategory(l, "download"))
                 .TakeLast(limit)
                 .ToList();
         }

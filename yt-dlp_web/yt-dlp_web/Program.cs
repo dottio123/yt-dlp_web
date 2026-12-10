@@ -196,55 +196,7 @@ app.MapGet("/download-zip/{token}", async (string token, IDownloadStore store, H
     if (group is null)
         return Results.NotFound();
 
-    // ZipArchive writes synchronously; Kestrel forbids sync IO by default.
-    // Allow it for this request only.
-    var bodyControl = ctx.Features.Get<IHttpBodyControlFeature>();
-    if (bodyControl is not null)
-        bodyControl.AllowSynchronousIO = true;
-
-    ctx.Response.ContentType = "application/zip";
-
-    // Content-Disposition: FileName (ASCII-only fallback, non-ASCII -> '_') for old clients,
-    // FileNameStar (UTF-8) preserves non-ASCII titles (é, 東京, emoji) that Kestrel rejects in headers.
-    var (fallback, utf8Name) = DownloadZipHelper.ZipFileNames(group.Title, token);
-    var disposition = new ContentDispositionHeaderValue("attachment")
-    {
-        FileName = fallback,
-        FileNameStar = utf8Name
-    };
-    ctx.Response.Headers.ContentDisposition = disposition.ToString();
-
-    try
-    {
-        using var zip = new ZipArchive(ctx.Response.Body, ZipArchiveMode.Create, leaveOpen: true);
-        foreach (var file in group.Files)
-        {
-            if (ctx.RequestAborted.IsCancellationRequested)
-                return new EmptyResult();
-            if (!store.TryResolve(file.Name, out var fullPath) || !File.Exists(fullPath))
-                continue;
-            var entry = zip.CreateEntry(file.Name, CompressionLevel.NoCompression);
-            await using var entryStream = entry.Open();
-            await using var fileStream = File.OpenRead(fullPath);
-            await fileStream.CopyToAsync(entryStream, ctx.RequestAborted);
-        }
-    }
-    catch (OperationCanceledException)
-    {
-        // Client aborted mid-zip: return quietly, no unhandled error log.
-        return new EmptyResult();
-    }
-    catch (Exception ex) when (ex is IOException or ObjectDisposedException)
-    {
-        // Client abort: return quietly. A file-read failure while the client
-        // is still connected must abort the response, not end it normally --
-        // otherwise the browser saves a zip that is quietly missing data.
-        if (!ctx.RequestAborted.IsCancellationRequested)
-            ctx.Abort();
-        return new EmptyResult();
-    }
-
-    return new EmptyResult();
+    return await DownloadZipResponseWriter.WriteAsync(ctx, store, [group], group.Title, token);
 });
 
 // Download endpoint that streams one zip of every file in several tokened
@@ -339,56 +291,9 @@ app.MapPost("/download-zip", async (HttpContext ctx, IDownloadStore store) =>
     if (!DownloadZipHelper.TryFindGroups(allGroups, distinctTokens, out var groups))
         return Results.NotFound();
 
-    // ZipArchive writes synchronously; Kestrel forbids sync IO by default.
-    var bodyControl = ctx.Features.Get<IHttpBodyControlFeature>();
-    if (bodyControl is not null)
-        bodyControl.AllowSynchronousIO = true;
-
-    ctx.Response.ContentType = "application/zip";
-
     var zipTitle = distinctTokens.Count == 1 ? groups[0].Title : "downloads";
-    var (fallback, utf8Name) = DownloadZipHelper.ZipFileNames(
-        zipTitle, distinctTokens.Count == 1 ? distinctTokens[0] : null);
-    var disposition = new ContentDispositionHeaderValue("attachment")
-    {
-        FileName = fallback,
-        FileNameStar = utf8Name
-    };
-    ctx.Response.Headers.ContentDisposition = disposition.ToString();
-
-    try
-    {
-        using var zip = new ZipArchive(ctx.Response.Body, ZipArchiveMode.Create, leaveOpen: true);
-        foreach (var group in groups)
-        {
-            foreach (var file in group.Files)
-            {
-                if (ctx.RequestAborted.IsCancellationRequested)
-                    return new EmptyResult();
-                // Every file resolves only through the store (no traversal, no symlinks).
-                if (!store.TryResolve(file.Name, out var fullPath) || !File.Exists(fullPath))
-                    continue;
-                var entry = zip.CreateEntry(file.Name, CompressionLevel.NoCompression);
-                await using var entryStream = entry.Open();
-                await using var fileStream = File.OpenRead(fullPath);
-                await fileStream.CopyToAsync(entryStream, ctx.RequestAborted);
-            }
-        }
-    }
-    catch (OperationCanceledException)
-    {
-        return new EmptyResult();
-    }
-    catch (Exception ex) when (ex is IOException or ObjectDisposedException)
-    {
-        // As on the GET handler: abort unless the client aborted, so a
-        // failed file read never yields a quietly truncated zip.
-        if (!ctx.RequestAborted.IsCancellationRequested)
-            ctx.Abort();
-        return new EmptyResult();
-    }
-
-    return new EmptyResult();
+    return await DownloadZipResponseWriter.WriteAsync(
+        ctx, store, groups, zipTitle, distinctTokens.Count == 1 ? distinctTokens[0] : null);
 });
 
 // API endpoint to list all downloads
@@ -456,6 +361,69 @@ app.MapPost("/api/update", async (IUpdateService updateService) =>
 });
 
 app.Run();
+
+// Shared ZIP streaming for GET /download-zip/{token} and POST /download-zip.
+// Route handlers resolve and validate their groups first; this writer owns
+// the headers, streaming, cancellation and connection-abort handling.
+static class DownloadZipResponseWriter
+{
+    public static async Task<IResult> WriteAsync(
+        HttpContext ctx, IDownloadStore store, IReadOnlyList<DownloadGroup> groups, string? title, string? token)
+    {
+        // ZipArchive writes synchronously; Kestrel forbids sync IO by default.
+        var bodyControl = ctx.Features.Get<IHttpBodyControlFeature>();
+        if (bodyControl is not null)
+            bodyControl.AllowSynchronousIO = true;
+
+        ctx.Response.ContentType = "application/zip";
+
+        // Content-Disposition: FileName (ASCII-only fallback, non-ASCII -> '_') for old clients,
+        // FileNameStar (UTF-8) preserves non-ASCII titles (é, 東京, emoji) that Kestrel rejects in headers.
+        var (fallback, utf8Name) = DownloadZipHelper.ZipFileNames(title, token);
+        var disposition = new ContentDispositionHeaderValue("attachment")
+        {
+            FileName = fallback,
+            FileNameStar = utf8Name
+        };
+        ctx.Response.Headers.ContentDisposition = disposition.ToString();
+
+        try
+        {
+            using var zip = new ZipArchive(ctx.Response.Body, ZipArchiveMode.Create, leaveOpen: true);
+            foreach (var group in groups)
+            {
+                foreach (var file in group.Files)
+                {
+                    if (ctx.RequestAborted.IsCancellationRequested)
+                        return new EmptyResult();
+                    // Every file resolves only through the store (no traversal, no symlinks).
+                    if (!store.TryResolve(file.Name, out var fullPath) || !File.Exists(fullPath))
+                        continue;
+                    var entry = zip.CreateEntry(file.Name, CompressionLevel.NoCompression);
+                    await using var entryStream = entry.Open();
+                    await using var fileStream = File.OpenRead(fullPath);
+                    await fileStream.CopyToAsync(entryStream, ctx.RequestAborted);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Client aborted mid-zip: return quietly, no unhandled error log.
+            return new EmptyResult();
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            // Client abort: return quietly. A file-read failure while the client
+            // is still connected must abort the response, not end it normally --
+            // otherwise the browser saves a zip that is quietly missing data.
+            if (!ctx.RequestAborted.IsCancellationRequested)
+                ctx.Abort();
+            return new EmptyResult();
+        }
+
+        return new EmptyResult();
+    }
+}
 
 // A no-op result: we write the zip directly to ctx.Response.Body, so nothing
 // more should touch the response (setting status code after it started throws).
