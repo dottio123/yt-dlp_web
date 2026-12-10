@@ -15,7 +15,7 @@ Updated: 2026-12-06 (Lead #4: v1.4.1 released — PRs #26-#31 merged, GHCR 1.4.1
 
 ## Threads
 - G8j0e "1440p and 2160p quality": OpenCode Go DeepSeek V4.1 Flash high, branch feat/quality-1440-2160 (task tasks/quality-1440-2160.md). Then Hydrogen UI pass.
-- Gotcha: `start-thread --agent opencode --model opencode-go/...` ignored --model (ran Nemotron). Use select-session-chat-model --scope session and verify the status line.
+- OpenCode default model set to opencode-go/deepseek-v4.1-flash high (user, 2026-12-10); start-thread --model is still ignored for opencode, so new threads use this default. Use select-session-chat-model --scope session and verify the status line.
 - None running. Note: G4w9q (OpenCode, --body-file start) committed straight onto local master in the main checkout, not a worktree; Lead moved it to a branch for the PR. Check `git worktree list` after free-pool threads.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
   rebuild test server, ask user to check in browser.
