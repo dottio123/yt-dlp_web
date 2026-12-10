@@ -1,0 +1,153 @@
+namespace yt_dlp_web.Services;
+
+public static class HistoryPresentation
+{
+    public const string CheckingDetails = "Checking details\u2026";
+
+    public const string NoMatchesMessage = "No downloads match your filters";
+
+    // Text for the always-mounted live region: announces only the zero-match
+    // result, so per-keystroke filtering does not chatter when matches exist.
+    public static string FilterStatusMessage(int matchCount) =>
+        matchCount == 0 ? NoMatchesMessage : string.Empty;
+
+    // Clean badges for one server file: type/container (and subtitle language),
+    // never the tokened server file name.
+    public static IReadOnlyList<string> FileBadges(string fileName)
+    {
+        var ext = Path.GetExtension(fileName).TrimStart('.').ToUpperInvariant();
+        var badges = new List<string>();
+
+        if (MediaFileTypes.IsVideo(fileName)) badges.Add("Video");
+        else if (MediaFileTypes.IsAudio(fileName)) badges.Add("Audio");
+        else if (MediaFileTypes.IsImage(fileName)) badges.Add("Image");
+        else if (MediaFileTypes.IsSubtitle(fileName)) badges.Add("Subtitles");
+        else badges.Add("File");
+
+        if (ext.Length > 0) badges.Add(ext);
+
+        if (MediaFileTypes.IsSubtitle(fileName) && MediaFileTypes.SubtitleLanguage(fileName) is { } lang)
+            badges.Add(lang);
+
+        return badges;
+    }
+
+    public static string FileLabel(string fileName) => string.Join(" \u00b7 ", FileBadges(fileName));
+
+    // Group-aware badges: when another file in the same group would get the
+    // identical base label (e.g. "<token>.mp4" next to "<token>.f137.mp4"),
+    // keep a token-free format discriminator (f137) on the file that has one
+    // so the badges/labels stay distinguishable.
+    public static IReadOnlyList<string> FileBadges(string fileName, IReadOnlyList<string> groupFileNames)
+    {
+        var badges = FileBadges(fileName);
+        var label = string.Join(" \u00b7 ", badges);
+
+        var collides = groupFileNames.Any(other =>
+            !string.Equals(other, fileName, StringComparison.Ordinal)
+            && string.Equals(FileLabel(other), label, StringComparison.OrdinalIgnoreCase));
+        if (!collides)
+            return badges;
+
+        var discriminator = FormatDiscriminator(fileName);
+        if (discriminator is null)
+            return badges;
+
+        var result = badges.ToList();
+        result.Add(discriminator);
+        return result;
+    }
+
+    public static string FileLabel(string fileName, IReadOnlyList<string> groupFileNames) =>
+        string.Join(" \u00b7 ", FileBadges(fileName, groupFileNames));
+
+    // Token-free segment before the extension, when it is a yt-dlp format id
+    // (f137, bv137, ba140, ...) or a bare numeric itag; otherwise null.
+    public static string? FormatDiscriminator(string fileName)
+    {
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        var lastDot = stem.LastIndexOf('.');
+        if (lastDot < 0 || lastDot == stem.Length - 1)
+            return null;
+
+        var candidate = stem[(lastDot + 1)..];
+        return IsFormatId(candidate) ? candidate : null;
+    }
+
+    private static bool IsFormatId(string candidate)
+    {
+        if (candidate.Length == 0)
+            return false;
+        if (candidate.All(char.IsDigit))
+            return true;
+
+        var i = 0;
+        if (candidate[0] is 'f' or 'F')
+        {
+            i = 1;
+        }
+        else if (candidate[0] is 'b' or 'B')
+        {
+            i = 1;
+            if (i < candidate.Length && candidate[i] is 'v' or 'V' or 'a' or 'A')
+                i++;
+            if (i == 2 && candidate.Length > 2 && candidate[1] is 'v' or 'V' && candidate[2] is 'a' or 'A')
+                i = 3;
+        }
+        else
+        {
+            return false;
+        }
+
+        return i < candidate.Length && candidate[i..].All(char.IsDigit);
+    }
+
+    // Muted detail line under a group title. While a playable main file has not
+    // been probed yet, show a readable placeholder instead of the raw job token.
+    // Once probing finishes without details (or the main file is never probed),
+    // fall back to the clean type/container label.
+    public static string DetailLine(DownloadGroup group, string? detailsLine, bool probeCompleted)
+    {
+        if (!string.IsNullOrEmpty(detailsLine))
+            return detailsLine;
+
+        if (!probeCompleted && MediaFileTypes.IsPlayable(group.MainFile.Name))
+            return CheckingDetails;
+
+        return FileLabel(group.MainFile.Name);
+    }
+
+    public static IReadOnlyList<DownloadGroup> Filter(
+        IReadOnlyList<DownloadGroup> groups, string? searchTerm, string? typeFilter, string? sortBy)
+    {
+        var result = groups.Where(g =>
+        {
+            var matchesSearch = string.IsNullOrWhiteSpace(searchTerm)
+                || g.Title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+                || g.Files.Any(f => f.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+
+            var matchesType = typeFilter is null or "All"
+                || g.Files.Any(f => TypeMatches(f.Name, typeFilter));
+
+            return matchesSearch && matchesType;
+        });
+
+        return sortBy switch
+        {
+            "Oldest" => result.OrderBy(g => g.Date).ToList(),
+            "Largest" => result.OrderByDescending(g => g.TotalSize).ToList(),
+            "Name" => result.OrderBy(g => g.Title, StringComparer.OrdinalIgnoreCase).ToList(),
+            _ => result.OrderByDescending(g => g.Date).ToList(),
+        };
+    }
+
+    private static bool TypeMatches(string fileName, string type) =>
+        type switch
+        {
+            "Video" => MediaFileTypes.IsVideo(fileName),
+            "Audio" => MediaFileTypes.IsAudio(fileName),
+            "Image" => MediaFileTypes.IsImage(fileName),
+            "Subtitles" => MediaFileTypes.IsSubtitle(fileName),
+            _ => true,
+        };
+}
