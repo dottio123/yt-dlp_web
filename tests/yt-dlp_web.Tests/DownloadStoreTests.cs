@@ -72,14 +72,13 @@ public class DownloadStoreTests : IDisposable
         Assert.Equal(name, Path.GetFileName(fullPath));
     }
 
-    [Fact]
+    [SymlinkFact]
     public void TryResolve_RejectsSymlinkWhereSupported()
     {
         var target = Path.Combine(_tempDir, "target.mp4");
         var link = Path.Combine(_tempDir, "link.mp4");
         File.WriteAllText(target, "content");
-        try { File.CreateSymbolicLink(link, target); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { return; }
+        File.CreateSymbolicLink(link, target);
         Assert.False(_store.TryResolve("link.mp4", out _));
     }
 
@@ -113,34 +112,26 @@ public class DownloadStoreTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(_tempDir, "folder")));
     }
 
-    [Fact]
+    [SymlinkFact]
     public void DeleteRegularFile_RejectsSymlinkWhereSupported()
     {
         var target = Path.Combine(_tempDir, "target.mp4");
         var link = Path.Combine(_tempDir, "link.mp4");
         File.WriteAllText(target, "content");
-        try
-        {
-            File.CreateSymbolicLink(link, target);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            return;
-        }
+        File.CreateSymbolicLink(link, target);
 
         Assert.False(_store.DeleteRegularFile("link.mp4"));
         Assert.True(File.Exists(target));
         Assert.True(File.Exists(link));
     }
 
-    [Fact]
+    [SymlinkFact]
     public void DeleteAndDeleteAll_RejectReparsePoints()
     {
         var target = Path.Combine(Path.GetTempPath(), "yt-dlp_link_target_" + Guid.NewGuid().ToString("N"));
         var link = Path.Combine(_tempDir, "link.mp4");
         File.WriteAllText(target, "content");
-        try { File.CreateSymbolicLink(link, target); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { return; }
+        File.CreateSymbolicLink(link, target);
 
         Assert.False(_store.Delete("link.mp4"));
         Assert.Equal(0, _store.DeleteAll());
@@ -167,5 +158,21 @@ public class DownloadStoreTests : IDisposable
         Assert.Equal("download/a%20b.mp4", list[0].DownloadUrl);
         Assert.Equal("older.mp4", list[1].Name);
         Assert.Equal("download/older.mp4", list[1].DownloadUrl);
+    }
+}
+
+/// <summary>
+/// A test whose fixture is a symbolic link. Windows may deny link creation
+/// without privilege or Developer Mode, so report the test as skipped there
+/// instead of passing with no assertions; the Docker (Linux) test job is
+/// link-capable and exercises the assertions. On link-capable platforms any
+/// fixture creation error fails the test rather than being swallowed.
+/// </summary>
+public sealed class SymlinkFactAttribute : FactAttribute
+{
+    public SymlinkFactAttribute()
+    {
+        if (OperatingSystem.IsWindows())
+            Skip = "Requires creating a symbolic link, which Windows may deny without privilege or Developer Mode. Run with the repository's Docker test command.";
     }
 }

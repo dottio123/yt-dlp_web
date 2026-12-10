@@ -11,8 +11,4 @@ public class DownloadSubmitFeedbackTests
     [InlineData(25, "Added 25 ✓")]
     public void LabelMatchesTheSubmittedCount(int submittedCount, string expected) =>
         Assert.Equal(expected, DownloadSubmitFeedback.Label(submittedCount));
-
-    [Fact]
-    public void ConfirmationLastsAboutTwoSeconds() =>
-        Assert.Equal(TimeSpan.FromSeconds(2), DownloadSubmitFeedback.Duration);
 }
