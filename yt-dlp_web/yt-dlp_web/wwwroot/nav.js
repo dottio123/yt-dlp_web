@@ -43,11 +43,13 @@
     // the keydown listener only forwards Escape to it. An open native <dialog>
     // keeps its own Escape handling, and desktop widths have no drawer to close.
     let mobileDrawerRef = null;
+    let mobileDrawerToken = null;
     let mobileDrawerKeydown = null;
 
-    function watchMobileDrawer(dotNetRef) {
+    function watchMobileDrawer(dotNetRef, token) {
         if (!dotNetRef) return;
         mobileDrawerRef = dotNetRef;
+        mobileDrawerToken = token || null;
         if (mobileDrawerKeydown) return;
         mobileDrawerKeydown = function (event) {
             if (event.key !== 'Escape' && event.key !== 'Esc') return;
@@ -59,15 +61,19 @@
         document.addEventListener('keydown', mobileDrawerKeydown);
     }
 
-    function unwatchMobileDrawer(dotNetRef) {
+    function unwatchMobileDrawer(dotNetRef, token) {
         // Only the registered instance may remove the listener: an old NavMenu
         // disposed after a new one registered must not unwatch the new one.
-        if (dotNetRef && dotNetRef !== mobileDrawerRef) return;
+        // The explicit token (when supplied) is the owner identity; the ref
+        // identity check remains as the no-token fallback.
+        if (token && mobileDrawerToken && token !== mobileDrawerToken) return;
+        if (!token && dotNetRef && mobileDrawerRef && dotNetRef !== mobileDrawerRef) return;
         if (mobileDrawerKeydown) {
             document.removeEventListener('keydown', mobileDrawerKeydown);
             mobileDrawerKeydown = null;
         }
         mobileDrawerRef = null;
+        mobileDrawerToken = null;
     }
 
     apply();

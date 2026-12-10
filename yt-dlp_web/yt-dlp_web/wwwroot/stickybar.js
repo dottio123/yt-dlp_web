@@ -11,7 +11,10 @@
 //   even when the SignalR circuit is down and the invoke to .NET is lost. It is
 //   replayed on every (re)watch, the component asks current() after each (re)watch,
 //   and a circuit reconnect replays it too — so a crossing during a disconnect cannot
-//   leave the bar wrong after reconnect.
+//   leave the bar wrong after reconnect. The reconnect modal itself is observed only
+//   by reconnect.js, which publishes the recovered transition as the
+//   'yt-circuit-recovered' window event this module subscribes to (plus Blazor's
+//   own 'circuitreconnected'); this module no longer reads the modal.
 // - Each watch carries an instance token (the nav.js owner pattern): the cleanup of a
 //   disposed component whose watch was still pending can only tear down its own
 //   observer, never a replacement component's.
@@ -21,9 +24,8 @@
     var ownerToken = null;
     var watchedTargetId = 'download-jobs';
     var latestNotFullyVisible = null;
-    var modalObserver = null;
-    var reconnectShowing = false;
     var circuitEventBound = false;
+    var recoveredEventBound = false;
 
     function invoke(method, arg) {
         if (!dotNetRef) return;
@@ -55,29 +57,29 @@
 
     function onEntries(entries) {
         try {
+            if (!entries || entries.length === 0) return;
             // Entries are just triggers (thresholds [0, 1] fire on enter/leave and on
             // becoming fully visible or leaving full visibility); the state itself is
             // always recomputed live, so partial states of a taller-than-viewport
-            // card need no further entries.
-            for (var i = 0; i < entries.length; i++) {
-                latestNotFullyVisible = computeNotFullyVisible();
-                invoke('OnDownloadsVisibilityChanged', latestNotFullyVisible);
-            }
+            // card need no further entries. Read the geometry and send once per
+            // callback, however many entries it carries — and keep the result as
+            // the latest state first, so a failed invoke still leaves a correct
+            // value for the next replay.
+            latestNotFullyVisible = computeNotFullyVisible();
+            invoke('OnDownloadsVisibilityChanged', latestNotFullyVisible);
         } catch (e) { }
-    }
-
-    function stopReconnectWatch() {
-        try {
-            if (modalObserver) modalObserver.disconnect();
-        } catch (e) { }
-        modalObserver = null;
-        reconnectShowing = false;
     }
 
     // Same-circuit reconnects do not re-run the component's first render, so replay
-    // the kept state when the circuit comes back: via Blazor's circuitreconnected
-    // event when available, and via the reconnect modal's show class (the signal
-    // reconnect.js already watches) as the fallback.
+    // the kept state when the circuit comes back. Both subscriptions are bound once
+    // and left in place across unwatch (replay() no-ops while no owner is
+    // registered; the next watch replays immediately and the component asks
+    // current(), so no transition can be stranded):
+    // - Blazor's circuitreconnected event, when available;
+    // - the 'yt-circuit-recovered' window event reconnect.js publishes when its
+    //   (single) reconnect-modal observer sees the modal hide (default modal:
+    //   inline display cleared; custom modal: show class cleared) without a
+    //   terminal failure. Terminal failure publishes nothing.
     function ensureReconnectWatch() {
         try {
             if (!circuitEventBound && window.Blazor && window.Blazor.addEventListener) {
@@ -85,20 +87,11 @@
                 circuitEventBound = true;
             }
         } catch (e) { }
-        if (modalObserver) return;
         try {
-            var modal = document.getElementById('components-reconnect-modal');
-            if (!modal) return; // (Re)watch replay + current() still cover re-registrations.
-            reconnectShowing = modal.classList.contains('components-reconnect-show');
-            modalObserver = new MutationObserver(function () {
-                var showing = false;
-                try {
-                    showing = modal.classList.contains('components-reconnect-show');
-                } catch (e) { }
-                if (reconnectShowing && !showing) replay();
-                reconnectShowing = showing;
-            });
-            modalObserver.observe(modal, { attributes: true, attributeFilter: ['class'] });
+            if (!recoveredEventBound && window.addEventListener) {
+                window.addEventListener('yt-circuit-recovered', function () { replay(); });
+                recoveredEventBound = true;
+            }
         } catch (e) { }
     }
 
@@ -113,7 +106,6 @@
         dotNetRef = null;
         ownerToken = null;
         latestNotFullyVisible = null;
-        stopReconnectWatch();
         return false;
     }
 
