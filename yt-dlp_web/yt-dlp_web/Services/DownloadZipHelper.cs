@@ -51,15 +51,24 @@ public static class DownloadZipHelper
 
     // Resolves every token to its group; all-or-nothing so the caller can
     // answer 404 before any zip bytes are written (no partial zip).
+    // Non-null group tokens are indexed once (first group wins for a token),
+    // then tokens are resolved in request order.
     public static bool TryFindGroups(
         IReadOnlyList<DownloadGroup> groups, IReadOnlyList<string> tokens, out IReadOnlyList<DownloadGroup> found)
     {
         found = Array.Empty<DownloadGroup>();
+
+        var byToken = new Dictionary<string, DownloadGroup>(StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            if (group.Token is not null)
+                byToken.TryAdd(group.Token, group);
+        }
+
         var resolved = new List<DownloadGroup>(tokens.Count);
         foreach (var token in tokens)
         {
-            var group = FindGroup(groups, token);
-            if (group is null)
+            if (token is null || !byToken.TryGetValue(token, out var group))
                 return false;
             resolved.Add(group);
         }

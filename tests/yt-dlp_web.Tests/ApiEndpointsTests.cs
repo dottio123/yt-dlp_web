@@ -108,14 +108,31 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
         var response = await _client.GetAsync($"/download-zip/{token}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/zip", response.Content.Headers.ContentType?.MediaType);
-        var bytes = await response.Content.ReadAsByteArrayAsync();
-        Assert.True(bytes.Length > 0);
+        Assert.Contains("Show.zip", response.Content.Headers.ContentDisposition!.FileName);
+
+        var entries = ZipEntryContents(await response.Content.ReadAsByteArrayAsync());
+        Assert.Equal(2, entries.Count);
+        Assert.Equal("video", entries[$"Show_{token}.mp4"]);
+        Assert.Equal("sub", entries[$"Show_{token}.en.vtt"]);
     }
 
     private static List<string> ZipEntryNames(byte[] bytes)
     {
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
         return zip.Entries.Select(e => e.FullName).ToList();
+    }
+
+    private static Dictionary<string, string> ZipEntryContents(byte[] bytes)
+    {
+        using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+        var contents = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in zip.Entries)
+        {
+            using var reader = new StreamReader(entry.Open());
+            contents[entry.FullName] = reader.ReadToEnd();
+        }
+
+        return contents;
     }
 
     [Fact]
