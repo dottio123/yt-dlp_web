@@ -2,15 +2,15 @@ Lead: yt-dlp_web Project Lead #5 · S3w:P1gws:G2z73 (Claude Opus 5.5)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-06 (Lead #4: v1.4.1 released — PRs #26-#31 merged, GHCR 1.4.1 + latest published, GitHub release live)
+Updated: 2026-12-10 (Lead #5: v1.5.0 released — PRs #32-#38 merged; tag v1.5.0 @ dda9e40; image.yml run 48466891649; Flowplan YT-DLP Web hub + Info + yaml Example + Changelogs rewritten from docs/orchestration/flowplan/; Linear DRH-240..242 Done + project update)
 
 ## Snapshot
 - `master` @ 386fe74 (PR #31 release 1.4.1 version bump @ 1dbbce0 + state commit @ 386fe74; tag v1.4.1 @ 386fe74; GHCR 1.4.1 + latest published via image.yml run 47685344980). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 1dbbce0, stopped (2026-12-06).
   Rebuild: in that worktree `git fetch && git checkout --detach origin/master`, then
   `docker compose -p yt-dlp-web-test -f docs/orchestration/test-server/docker-compose.test.yml up --build -d`; verify with `docker ps` + `curl localhost:7023/healthz`.
-- Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 277 tests in tests/yt-dlp_web.Tests.
+- Stack: ASP.NET Core 8 Blazor Server; Docker on :7022; 407 tests in tests/yt-dlp_web.Tests.
 - Releases: v1.3.0 (2026-12-06) https://github.com/dottio123/yt-dlp_web/releases/tag/v1.3.0; image ghcr.io/dottio123/yt-dlp_web:1.3.0 + latest (image.yml run 47662737735 success, first run). Next release: bump csproj <Version> + About badge/changelog card first.
-- Tracker: Linear P-DRH-4 (team DRH). No Todoist project for yt-dlp_web.
+- Tracker: Linear P-DRH-4 (team DRH). Open backlog: DRH-226 notify, DRH-225 sign-in, DRH-220 playlists. Flowplan: Projects space page "YT-DLP Web" (3b03f7ec-0828-465a-8641-419f64101619) with sub-pages Info, yaml Example, Changelogs; source drafts in docs/orchestration/flowplan/. No Todoist project for yt-dlp_web.
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q30 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
