@@ -1,6 +1,8 @@
 @inject NavigationManager navManager
 @inject BrowserCookieSession BrowserSession
 @inject IFileVersionService FileVersion
+@inject IOptions<YtDlpOptions> Options
+@using Microsoft.Extensions.Options
 <!DOCTYPE html>
 <html lang="en">
 
@@ -57,7 +59,38 @@
 <body>
     <BrowserCookieBridge @rendermode="new InteractiveServerRenderMode(prerender: false)" BrowserId="@BrowserSession.BrowserId" />
     <Routes />
-    <script src="_framework/blazor.web.js"></script>
+    <script>
+        window.ytDlp = window.ytDlp || {};
+        window.ytDlp.circuitRetentionMinutes = @Options.Value.CircuitRetentionMinutes;
+        window.ytDlp.circuitRetentionMs = @(Math.Max(3, Options.Value.CircuitRetentionMinutes) * 60_000);
+    </script>
+    <script src="_framework/blazor.web.js" data-autostart="false"></script>
+    <script>
+        (function () {
+            var retentionMs = window.ytDlp?.circuitRetentionMs ?? 1800000;
+            var retryIntervalMs = 3000;
+            var maxRetries = Math.max(1, Math.floor(retentionMs / retryIntervalMs));
+            Blazor.start({
+                reconnectionOptions: {
+                    retryInterval: retryIntervalMs,
+                    maxRetries: maxRetries,
+                    maxRetryDelay: Math.min(20000, retentionMs),
+                    reconnectionHandler: {
+                        onConnectionDown: function (connection, error) {
+                            document.documentElement.setAttribute('data-ytdlp-reconnecting', '1');
+                        },
+                        onConnectionUp: function (connection) {
+                            document.documentElement.removeAttribute('data-ytdlp-reconnecting');
+                        },
+                        onConnectionRetried: function (connection, retry) { },
+                        onConnectionFailed: function (connection, error) {
+                            window.location.reload();
+                        }
+                    }
+                }
+            });
+        })();
+    </script>
 </body>
 
 </html>

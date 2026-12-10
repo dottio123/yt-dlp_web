@@ -14,7 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents(o => o.DisconnectedCircuitRetentionPeriod = TimeSpan.FromMinutes(Math.Max(3, builder.Configuration.GetSection(YtDlpOptions.SectionName).GetValue<int>(nameof(YtDlpOptions.CircuitRetentionMinutes), 30))));
 
 builder.Services.AddHttpContextAccessor();
 
