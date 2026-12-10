@@ -77,8 +77,9 @@
     // current(), so no transition can be stranded):
     // - Blazor's circuitreconnected event, when available;
     // - the 'yt-circuit-recovered' window event reconnect.js publishes when its
-    //   (single) reconnect-modal observer sees the modal's show class cleared
-    //   without a terminal failure. Terminal failure publishes nothing.
+    //   (single) reconnect-modal observer sees the modal hide (default modal:
+    //   inline display cleared; custom modal: show class cleared) without a
+    //   terminal failure. Terminal failure publishes nothing.
     function ensureReconnectWatch() {
         try {
             if (!circuitEventBound && window.Blazor && window.Blazor.addEventListener) {

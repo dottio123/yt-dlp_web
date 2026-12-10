@@ -148,22 +148,29 @@
             try
             {
                 currentTheme = await JS.InvokeAsync<string>("ytTheme.getTheme");
+                if (disposed) return;
                 StateHasChanged();
             }
             catch (JSException ex)
             {
                 Logger.LogWarning(ex, "Failed to read the selected theme.");
             }
+            if (disposed) return;
 
             try
             {
                 sidebarCollapsed = await JS.InvokeAsync<bool>("ytNav.isCollapsed");
+                if (disposed) return;
                 StateHasChanged();
             }
             catch (JSException ex)
             {
                 Logger.LogWarning(ex, "Failed to read the sidebar collapse state.");
             }
+            // A disposal during either read above must not let this stale
+            // continuation allocate a reference and register over a
+            // replacement instance (which its late unwatch would then remove).
+            if (disposed) return;
 
             // Registered after the state reads above so the theme/collapse icons
             // update first. Created before this await so DisposeAsync can dispose it.
@@ -179,6 +186,10 @@
                         await JS.InvokeVoidAsync("ytNav.unwatchMobileDrawer", _mobileNavRef, _mobileNavToken);
                     }
                     catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+                    // DisposeAsync may already have run without seeing this
+                    // reference used: dispose it here instead of leaking it.
+                    _mobileNavRef?.Dispose();
+                    _mobileNavRef = null;
                     return;
                 }
             }

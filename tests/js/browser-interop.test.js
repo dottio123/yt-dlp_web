@@ -37,7 +37,7 @@ function makeEnv(makeDocumentElement) {
             this.disconnected = false;
             mutationObservers.push(this);
         }
-        observe(target) { this.target = target; }
+        observe(target, options) { this.target = target; this.options = options; }
         disconnect() { this.disconnected = true; }
         trigger() { if (!this.disconnected) this.callback(); }
     }
@@ -66,6 +66,7 @@ function makeEnv(makeDocumentElement) {
             };
             this.innerText = '';
             this.textContent = '';
+            this.style = { display: '' };
             this.attributes = new Map();
             this.rect = { top: 10, bottom: 700 };
             this.rectCalls = 0;
@@ -336,6 +337,100 @@ test('reconnect: terminal failure publishes nothing, disconnects, and polls /hea
     // Failure class arrives together with the show class clearing.
     env.modal.classes.add('components-reconnect-failed');
     env.modal.classes.delete('components-reconnect-show');
+    modalObserver.trigger();
+
+    assert.equal(ref.calls.length, baseCalls); // no recovered replay
+    assert.equal(modalObserver.disconnected, true);
+    assert.equal(env.sandbox.fetchCalls, 1);
+    await flushMicrotasks();
+    assert.equal(env.sandbox.location.reloads, 1);
+});
+
+// The app ships no #components-reconnect-modal element, so Blazor 8.0.34 uses
+// its default modal: inline display block/none, no show class, failure only
+// via message text. These simulate DefaultReconnectDisplay show/update/hide
+// and failed()/rejected() exactly (display stays 'block' on failure).
+test('reconnect (default modal): inline-display recovery publishes once and sticky replays', () => {
+    const env = makeEnv();
+    env.modal.style.display = 'none';
+    env.load('js/reconnect.js');
+    env.load('stickybar.js');
+    const ref = makeRef('bar');
+
+    assert.equal(env.sandbox.ytStickyBar.watch(ref, 'download-jobs', 'tok'), true);
+    const modalObservers = env.mutationObservers.filter((o) => o.target === env.modal);
+    assert.equal(modalObservers.length, 1);
+    assert.equal(modalObservers[0].options.attributeFilter.join(','), 'class,style');
+
+    const baseCalls = ref.calls.length;
+    env.target.rect = { top: -5, bottom: 900 };
+
+    // show(): display 'block', attempting text. Rising edge: no publish.
+    env.modal.style.display = 'block';
+    env.modal.textContent = 'Attempting to reconnect to the server...';
+    modalObservers[0].trigger();
+    assert.equal(ref.calls.length, baseCalls);
+
+    // update(): attempt counter text changes while still showing.
+    env.modal.textContent = 'Attempting to reconnect to the server: 2 of 5';
+    modalObservers[0].trigger();
+    assert.equal(ref.calls.length, baseCalls);
+
+    // hide() on recovery: display 'none' -> exactly one publish + replay.
+    env.modal.style.display = 'none';
+    modalObservers[0].trigger();
+    assert.equal(ref.calls.length, baseCalls + 1);
+    assert.deepEqual(ref.calls[ref.calls.length - 1], ['OnDownloadsVisibilityChanged', true]);
+
+    modalObservers[0].trigger();
+    assert.equal(ref.calls.length, baseCalls + 1);
+});
+
+test('reconnect (default modal): rejected() text stays silent, disconnects, polls /healthz', async () => {
+    const env = makeEnv();
+    env.modal.style.display = 'none';
+    env.load('js/reconnect.js');
+    env.load('stickybar.js');
+    const ref = makeRef('bar');
+    env.sandbox.ytStickyBar.watch(ref, 'download-jobs', 'tok');
+    const baseCalls = ref.calls.length;
+    const modalObserver = env.mutationObservers.find((o) => o.target === env.modal);
+
+    env.modal.style.display = 'block';
+    env.modal.textContent = 'Attempting to reconnect to the server...';
+    modalObserver.trigger();
+    assert.equal(ref.calls.length, baseCalls);
+
+    // rejected(): text changes, display stays 'block' (never hides).
+    env.modal.textContent = 'Could not reconnect to the server. Reload the page to restore functionality.';
+    modalObserver.trigger();
+
+    assert.equal(ref.calls.length, baseCalls); // no recovered replay
+    assert.equal(modalObserver.disconnected, true);
+    assert.equal(env.sandbox.fetchCalls, 1);
+    await flushMicrotasks();
+    assert.equal(env.sandbox.location.reloads, 1);
+});
+
+test('reconnect (default modal): failed() after exhausted retries stays silent and polls /healthz', async () => {
+    const env = makeEnv();
+    env.modal.style.display = 'none';
+    env.load('js/reconnect.js');
+    env.load('stickybar.js');
+    const ref = makeRef('bar');
+    env.sandbox.ytStickyBar.watch(ref, 'download-jobs', 'tok');
+    const baseCalls = ref.calls.length;
+    const modalObserver = env.mutationObservers.find((o) => o.target === env.modal);
+
+    env.modal.style.display = 'block';
+    env.modal.textContent = 'Attempting to reconnect to the server: 5 of 5';
+    modalObserver.trigger();
+    assert.equal(ref.calls.length, baseCalls);
+    assert.equal(env.sandbox.fetchCalls, 0);
+
+    // failed(): "Reconnection failed. Try reloading the page ..." (the old
+    // regex missed 'reloading'); display stays 'block'.
+    env.modal.textContent = "Reconnection failed. Try reloading the page if you're unable to reconnect.";
     modalObserver.trigger();
 
     assert.equal(ref.calls.length, baseCalls); // no recovered replay

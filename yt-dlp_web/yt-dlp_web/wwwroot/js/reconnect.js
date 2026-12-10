@@ -2,10 +2,15 @@
 // Keeps the default reconnect modal; watches it and, once reconnection has
 // failed, polls /healthz and reloads the page as soon as the server answers.
 // Guards ensure only one /healthz polling chain ever runs and stop after reload.
-// This is the only observer of the reconnect modal: when the modal's show class
-// clears without a terminal failure (a successful reconnect), it publishes the
+// This is the only observer of the reconnect modal: when the modal hides
+// without a terminal failure (a successful reconnect), it publishes the
 // 'yt-circuit-recovered' window event that stickybar.js subscribes its replay
 // to. Terminal failure publishes nothing (the page reloads instead).
+// The app provides no #components-reconnect-modal element, so Blazor uses its
+// default modal, which shows/hides by toggling inline display (block/none)
+// and signals failure only through its message text. A user-specified modal
+// would instead toggle the components-reconnect-show/-hide classes. Recovery
+// is detected on either signal; the modal's own markup/styling is unchanged.
 (function () {
     const HEALTH_URL = '/healthz';
     const POLL_INTERVAL_MS = 3000;
@@ -26,8 +31,25 @@
             cl.contains('components-reconnect-rejected')) {
             return true;
         }
+        // Default-modal terminal texts: rejected() says "Could not reconnect
+        // to the server. Reload the page ...", failed() (retries exhausted)
+        // says "Reconnection failed. Try reloading the page ...".
         var text = (modal.innerText || modal.textContent || '').toLowerCase();
-        return /could not reconnect|reload the page/i.test(text);
+        return /could not reconnect|reconnection failed|reload(?:ing)? the page/i.test(text);
+    }
+
+    // Visible on either modal flavour: the default modal toggles inline
+    // display ('block' shown / 'none' hidden); a user-specified modal toggles
+    // the show class (and adds the hide class on recovery).
+    function isShowing(modal) {
+        try {
+            var cl = modal.classList;
+            if (cl && cl.contains('components-reconnect-show')) return true;
+            if (cl && cl.contains('components-reconnect-hide')) return false;
+            return !!(modal.style && modal.style.display === 'block');
+        } catch (e) {
+            return false;
+        }
     }
 
     function pollHealthAndReload() {
@@ -53,27 +75,20 @@
             setTimeout(startWatching, 500);
             return;
         }
-        try {
-            reconnectShowing = modal.classList.contains('components-reconnect-show');
-        } catch (e) {
-            reconnectShowing = false;
-        }
+        reconnectShowing = isShowing(modal);
         if (isReconnectFailed(modal)) {
             pollHealthAndReload();
         }
         var observer = new MutationObserver(function () {
-            // Terminal failure wins over a simultaneous show-class clear: no
-            // recovered event, the /healthz poll + reload path owns the page.
+            // Terminal failure wins over a simultaneous hide: no recovered
+            // event, the /healthz poll + reload path owns the page.
             if (!polling && isReconnectFailed(modal)) {
                 observer.disconnect();
                 pollHealthAndReload();
                 return;
             }
             if (polling) return;
-            var showing = false;
-            try {
-                showing = modal.classList.contains('components-reconnect-show');
-            } catch (e) { }
+            var showing = isShowing(modal);
             if (reconnectShowing && !showing) publishRecovered();
             reconnectShowing = showing;
         });
@@ -81,7 +96,9 @@
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ['class'],
+            // 'class' for a user-specified modal, 'style' for the default
+            // modal's inline display toggle; text for failure detection.
+            attributeFilter: ['class', 'style'],
             characterData: true
         });
     }

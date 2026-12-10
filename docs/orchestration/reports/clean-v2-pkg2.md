@@ -96,3 +96,33 @@ Production files (6): 83 insertions, 44 deletions —
 Plus `tests/js/browser-interop.test.js` (new, 346 lines) and this report.
 `DownloadStickyBar.razor` unchanged (finding 1 sticky part already fixed).
 No UI layout changes; behaviour changes only where the plan marks them.
+
+## Review fix (Codex review of `ac95099`, `review-clean-v2-pkg2.md`)
+
+1. **BLOCKER — real reconnect UI**: verified no `#components-reconnect-modal`
+   element exists in `App.razor`/layout, so Blazor 8.0.34 creates its
+   **default** modal dynamically and shows/hides it via inline `display`
+   (`block`/`none`), never the show class; the class path is only for a
+   user-specified modal element. `reconnect.js` now detects recovery on
+   either signal (`components-reconnect-show` cleared / hide class, or
+   inline `display` leaving `block`), observes `style` as well as `class`
+   mutations, and keeps the reconnect UI markup/styling unchanged. Failure
+   text detection also covers the default modal's retry-exhaustion message
+   (“Reconnection failed… reloading the page”), which the old regex missed;
+   terminal failure (rejected or exhausted) publishes nothing, disconnects,
+   and polls `/healthz` as before. Three Node tests simulate
+   `DefaultReconnectDisplay` show/update/hide, `rejected()`, and `failed()`.
+2. **SHOULD — NavMenu disposal ordering**: `NavMenu.razor` now checks
+   `disposed` after each awaited JS read (before `StateHasChanged`, between
+   reads, and before allocating `_mobileNavRef`/watching), so a disposed
+   instance can no longer register over its replacement; the
+   disposed-while-watching branch now also disposes and nulls the reference
+   it allocated.
+3. **SHOULD — test wiring**: `.github/workflows` untouched (needs user
+   approval); the Node command (`node --test tests/js/browser-interop.test.js`)
+   was added to the **Build and run** section of `AGENTS.md`.
+
+Re-verified after the fix: Node tests **11/11 passed**, Docker SDK 8
+`dotnet test` **714 passed / 0 failed**. Still no live-browser test
+(per brief); the default-modal path is covered by the fake-DOM harness
+simulating the framework's exact display/text transitions.

@@ -77,6 +77,9 @@ dotnet build yt-dlp_web.slnx
 # test
 dotnet test tests/yt-dlp_web.Tests/yt-dlp_web.Tests.csproj
 
+# JS interop tests (Node built-in runner, no dependencies)
+node --test tests/js/browser-interop.test.js
+
 # test fallback (when Windows App Control blocks the test host from loading local unsigned DLLs)
 docker run --rm -v "${PWD}:/host:ro" mcr.microsoft.com/dotnet/sdk:8.0-alpine sh -c \
   "mkdir -p /work && cp -r /host/yt-dlp_web /host/tests /host/yt-dlp_web.slnx /work/ && \
