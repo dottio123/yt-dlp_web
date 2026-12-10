@@ -9,3 +9,10 @@ App paths below are relative to `yt-dlp_web/yt-dlp_web/`.
 The supplied tests confirm notify/nav replacement ownership and owner teardown in the requested order. Sticky caches before invoking and sends once per nonempty callback. Reconnect markup and styling are unchanged. The sole modal observer suppresses recovery on terminal failure.
 
 Verification · 8/8 Node tests and 714/714 Docker .NET tests passed. A separate default-modal simulation reproduced zero recovery events and zero sticky replays on success and confirmed silence for rejection and retry exhaustion. Live-browser navigation and reconnect were untested.
+
+## Round 2 · FIX FIRST · ac95099..21dedb1
+
+- **BLOCKER** · `wwwroot/js/reconnect.js:55` · The retry timer re-enters the function with `polling` still true. A 503 or network error yields one request and zero reloads even when the next request would succeed. The defect predates this patch and now affects newly detected retry exhaustion. Keep one sequential retry chain and stop it on reload.
+- **SHOULD** · `wwwroot/js/reconnect.js:79` · Discovery of an already-terminal modal starts polling and still attaches an observer that stays active and inert. Return after starting polling, as the mutation path already disconnects before polling.
+- **Verified** · The default-modal probe produced zero startup events and one event and replay per recovery across three cycles, with one observer and no accumulating timers. Rejection and exhaustion emitted nothing. NavMenu guards stale continuations and AGENTS.md documents the manual Node command.
+- **Tests** · 11/11 branch Node tests and 714/714 Docker .NET tests passed. Independent probes reproduced both retry failures and the observer retention. Live-browser behavior was untested.
