@@ -42,6 +42,28 @@ public sealed class DownloadUrlListTests
     }
 
     [Theory]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("https://example.com/one", null)]
+    [InlineData("  \nhttps://example.com/one\n\n", null)]
+    [InlineData("https://example.com/one\nhttps://example.com/two", "2 of 25 links")]
+    public void CountLabelShowsOnlyFromTwoLinks(string? value, string? expected)
+    {
+        Assert.Equal(expected, DownloadUrlList.CountLabel(value));
+    }
+
+    [Theory]
+    [InlineData("", "https://example.com/one", "https://example.com/one")]
+    [InlineData(null, "  https://example.com/one\nhttps://example.com/two  ", "https://example.com/one\nhttps://example.com/two")]
+    [InlineData("https://example.com/one\n", "https://example.com/two", "https://example.com/one\nhttps://example.com/two")]
+    [InlineData("https://example.com/one", null, "https://example.com/one")]
+    [InlineData("https://example.com/one", "", "https://example.com/one")]
+    public void MergePastedTextPutsClipboardOnItsOwnLine(string? current, string? pasted, string expected)
+    {
+        Assert.Equal(expected, DownloadUrlList.MergePastedText(current, pasted));
+    }
+
+    [Theory]
     [InlineData("ftp://example.com/v", false)]
     [InlineData("/relative", false)]
     [InlineData("https://example.com/v", true)]
