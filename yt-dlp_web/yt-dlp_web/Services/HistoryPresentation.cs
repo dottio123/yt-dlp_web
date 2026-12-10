@@ -77,6 +77,43 @@ public static class HistoryPresentation
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
+    // Selection identity for a group: its job token, or the main file name
+    // for untokened (single loose file) groups.
+    public static string GroupKey(DownloadGroup group) => group.Token ?? group.MainFile.Name;
+
+    // The selected groups among the currently visible (filtered) groups, in
+    // visible order. Selected keys for groups hidden by the current filter
+    // stay in the caller's selection set; they are simply not counted here.
+    public static IReadOnlyList<DownloadGroup> SelectedVisibleGroups(
+        IReadOnlyList<DownloadGroup> visibleGroups, IReadOnlyCollection<string> selectedKeys) =>
+        visibleGroups
+            .Where(g => selectedKeys.Contains(GroupKey(g)))
+            .ToList();
+
+    // Outcome of a confirmed delete. A success status is reported only when
+    // every targeted file was removed, with a refresh failure reported
+    // alongside it (both messages). When a named delete failed, only the
+    // delete failure is shown (the failed file names) and any refresh error
+    // is dropped, exactly as before this change.
+    public static (string? Status, string? Error) DeleteOutcome(
+        string successMessage, string? failureError, string? refreshError) =>
+        failureError is not null
+            ? (null, failureError)
+            : (successMessage, refreshError);
+
+    public static string FormatFileSize(long bytes)
+    {
+        string[] sizes = { "B", "KB", "MB", "GB" };
+        double len = bytes;
+        int order = 0;
+        while (len >= 1024 && order < sizes.Length - 1)
+        {
+            order++;
+            len = len / 1024;
+        }
+        return $"{len:0.##} {sizes[order]}";
+    }
+
     // Clean badges for one server file: type/container (and subtitle language),
     // never the tokened server file name.
     public static IReadOnlyList<string> FileBadges(string fileName)
@@ -139,6 +176,45 @@ public static class HistoryPresentation
 
     public static string FileLabel(string fileName, IReadOnlyList<string> groupFileNames) =>
         string.Join(" \u00b7 ", FileBadges(fileName, groupFileNames));
+
+    // One expanded-file row: the file, its group-aware badges computed once,
+    // and the label derived from those same badges (used for the tooltip and
+    // the play/download/delete accessible names).
+    public sealed record HistoryFileRow(DownloadFileInfo File, IReadOnlyList<string> Badges, string Label);
+
+    // Rows for every file in a group, in group order. Base badges and labels
+    // for the whole sibling set are computed once here, instead of rebuilding
+    // the sibling name list (and re-deriving badges) for every row; the
+    // collision/discriminator rule matches FileBadges(fileName, groupFileNames).
+    public static IReadOnlyList<HistoryFileRow> FileRows(DownloadGroup group)
+    {
+        var files = group.Files;
+        var baseBadges = files.Select(f => FileBadges(f.Name)).ToList();
+        var baseLabels = baseBadges.Select(b => string.Join(" \u00b7 ", b)).ToList();
+
+        var rows = new List<HistoryFileRow>(files.Count);
+        for (var i = 0; i < files.Count; i++)
+        {
+            var badges = baseBadges[i];
+            var label = baseLabels[i];
+
+            var collides = false;
+            for (var j = 0; j < files.Count && !collides; j++)
+            {
+                collides = !string.Equals(files[j].Name, files[i].Name, StringComparison.Ordinal)
+                    && string.Equals(baseLabels[j], label, StringComparison.OrdinalIgnoreCase);
+            }
+            if (collides && FormatDiscriminator(files[i].Name) is { } discriminator)
+            {
+                badges = badges.Append(discriminator).ToList();
+                label = string.Join(" \u00b7 ", badges);
+            }
+
+            rows.Add(new HistoryFileRow(files[i], badges, label));
+        }
+
+        return rows;
+    }
 
     // Token-free segment before the extension, when it is a yt-dlp format id
     // (f137, bv137, ba140, ...) or a bare numeric itag; otherwise null.
