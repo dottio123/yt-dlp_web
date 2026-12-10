@@ -1,7 +1,8 @@
 # Clean code Package 2 — History rendering and delete feedback
 
-Branch `chore/clean-history` (from `master`), code commit `e40bfdb`
-("chore: clean History rendering and delete feedback"). Only the files the
+Branch `chore/clean-history` (from `master`), code commits `e40bfdb`
+("chore: clean History rendering and delete feedback") and review fix
+`ddfd5ea`. Only the files the
 package lists were touched, plus this report. No new features, no UI layout
 changes; the only behaviour change is the one the plan marks (finding 3).
 
@@ -46,16 +47,18 @@ changes; the only behaviour change is the one the plan marks (finding 3).
    the outcome `RefreshList()` now returns (`bool`; on failure it still sets
    `actionError`). `HistoryPresentation.DeleteOutcome` reports a success status
    when every targeted file was removed, reports the refresh error alongside
-   that success, and combines refresh + delete-failure errors when both occur
-   (previously the refresh error was overwritten by the delete result). Delete
+   that success, and — when a named delete failed — shows only the failed file
+   names with any refresh error dropped, exactly as on master (see the review
+   fix below). Delete
    All goes through the same outcome path. Confirm-time snapshots (titles,
    counts, file names), the per-delete error wording, selection clearing for
    selected deletes, and `DeleteAll`'s bulk call are unchanged.
    `HistoryPresentation.DeleteFocusTarget` focuses the error callout
-   (new `@ref`/`tabindex="-1"` + `_focusErrorPending` handling in
-   `OnAfterRenderAsync`) only in the marked case — error and success both
-   present — while success-only still focuses the status callout and
-   error-only/neither still fall back to the search box.
+   (new `@ref`/`tabindex="-1"` on it) only in the marked case — error and
+   success both present — while success-only still focuses the status callout
+   and error-only/neither still fall back to the search box. That focus is
+   staged through `HistoryErrorFocusStage`/`AdvanceErrorFocus` so it lands
+   only after the confirm dialog has closed (see the review fix below).
 
 4. **Custom reference-equality comparer** (`History.razor:455,966`) — done.
    All four sites now use
@@ -65,7 +68,36 @@ changes; the only behaviour change is the one the plan marks (finding 3).
    `System.Runtime.CompilerServices` using is gone. Probe/expansion state stays
    scoped to the current group instances.
 
-## Diff stat
+## Review fix (Codex review-clean-pkg2, commit `ddfd5ea`)
+
+- **BLOCKER — error focus raced the dialog close.** Focusing the error in the
+  `OnAfterRenderAsync` pass that closes the native confirm dialog could fail
+  (focus outside an open modal) and was then overridden when the close
+  restored focus to its still-present opener (the row survives a failed
+  refresh). Error focus is now staged: `ConfirmDeleteAsync` sets
+  `HistoryErrorFocusStage.Pending`; the closing render only promotes it to
+  `AfterClose` via `HistoryPresentation.AdvanceErrorFocus` and re-renders; the
+  following pass — dialog closed, opener handling finished — focuses the
+  error callout, so the error keeps final focus. Covered by
+  `AdvanceErrorFocus_*` tests, including a pass-sequence test asserting focus
+  happens exactly once, on the pass after the close. (No browser focus run was
+  made; per task rules, no screenshots/Live pages.)
+- **SHOULD — double-failure wording.** `DeleteOutcome` no longer combines a
+  named-delete failure with a refresh failure: that case shows only the failed
+  file names, as on master. Only "removals succeeded, refresh failed" reports
+  both messages (the marked behaviour change). Covered by
+  `DeleteOutcome_DeleteAndRefreshFailuresShowOnlyDeleteFailure`.
+
+Fix diff stat (on top of `e40bfdb`):
+
+```
+ tests/yt-dlp_web.Tests/HistoryPresentationTests.cs | 54 +++++++++++++++++++++-
+ .../yt-dlp_web/Components/Pages/History.razor      | 27 ++++++++---
+ .../yt-dlp_web/Services/HistoryPresentation.cs     | 41 ++++++++++++----
+ 3 files changed, 104 insertions(+), 18 deletions(-)
+```
+
+## Diff stat (`e40bfdb`)
 
 ```
  tests/yt-dlp_web.Tests/HistoryPresentationTests.cs | 137 +++++++++
@@ -77,19 +109,21 @@ changes; the only behaviour change is the one the plan marks (finding 3).
 
 ## Tests
 
-16 new test cases in `HistoryPresentationTests` (10 facts + a 6-case theory):
+20 new test cases in `HistoryPresentationTests` (14 facts + a 6-case theory):
 `GroupKey`, `SelectedVisibleGroups` (visible order, hidden excluded, ZIP tokens
 from the visible selection), `FileRows` (collision discriminator, label joined
 from the same badges, no-collision unchanged), `DeleteOutcome` (success,
-delete failure, success+refresh failure, combined failures),
-`DeleteFocusTarget` (error+success → Error, success-only → Status,
-error-only/neither → Search), and `FormatFileSize` units.
+delete failure, success+refresh failure, delete+refresh failures showing only
+the delete failure), `DeleteFocusTarget` (error+success → Error, success-only
+→ Status, error-only/neither → Search), `AdvanceErrorFocus` (closing pass does
+not focus, next pass focuses once then clears, idle stays idle), and
+`FormatFileSize` units.
 
 Full suite via the Docker SDK 8 alpine fallback in `AGENTS.md`
 (`dotnet test tests/yt-dlp_web.Tests/yt-dlp_web.Tests.csproj`):
 
 ```
-Passed!  - Failed: 0, Passed: 698, Skipped: 0, Total: 698
+Passed!  - Failed: 0, Passed: 702, Skipped: 0, Total: 702
 ```
 
 No local `dotnet` is installed on this host, so the Docker run is the test
