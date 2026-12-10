@@ -53,6 +53,7 @@ public sealed class DownloadJobRunner : BackgroundService
     public bool Cancel(DownloadJobOwner owner, string id) => _registry.TryCancel(owner, id);
     public bool ClearFinished(DownloadJobOwner owner) => _registry.ClearFinished(owner);
     public IReadOnlyList<DownloadJobSnapshot> List(DownloadJobOwner owner) => _registry.List(owner);
+    public void MarkTerminalObserved(DownloadJobOwner owner, IReadOnlyList<string> jobIds) => _registry.MarkTerminalObserved(owner, jobIds);
     public void OpenPage(DownloadJobOwner owner) => _registry.RecordPageOpened(owner);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

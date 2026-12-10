@@ -34,19 +34,153 @@ public sealed class DownloadJobRegistryTests
     }
 
     [Fact]
-    public void EnforcesBatchAndBrowserCapsIncludingTerminalRows()
+    public void EnforcesBatchCapAndPrunesFinishedRowsInsteadOfBlockingAtRowCap()
     {
         var registry = new DownloadJobRegistry();
         var owner = DownloadJobOwner.ForBrowser("browser");
         Assert.False(registry.Submit(owner, Enumerable.Range(0, 26).Select(_ => Submission()).ToArray()).Accepted);
-        Assert.Equal(25, registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs.Count);
+        var first = registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs;
+        Assert.Equal(25, first.Count);
         Assert.False(registry.Submit(owner, Enumerable.Range(0, 26).Select(_ => Submission()).ToArray()).Accepted);
         foreach (var job in registry.List(owner)) Assert.True(registry.Finish(owner, job.Id, new() { Success = false, ErrorMessage = "failed" }));
-        Assert.Equal(25, registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs.Count);
-        Assert.False(registry.Submit(owner, [Submission()]).Accepted);
-        Assert.Contains("Clear finished", registry.Submit(owner, [Submission()]).Error);
+        var second = registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs;
+        Assert.Equal(25, second.Count);
+        Assert.Equal(50, registry.List(owner).Count);
+
+        // Row 51 fits by dropping exactly one oldest finished row; queued rows stay.
+        // (Finished rows are prunable only once the tracker observation is acked.)
+        registry.MarkTerminalObserved(owner, first.Select(job => job.Id).ToArray());
+        var extra = registry.Submit(owner, [Submission()]);
+        Assert.True(extra.Accepted);
+        var visible = registry.List(owner);
+        Assert.Equal(50, visible.Count);
+        Assert.Contains(extra.Jobs[0].Id, visible.Select(job => job.Id));
+        Assert.All(second, job => Assert.Contains(visible, row => row.Id == job.Id));
+        Assert.Equal(24, first.Count(job => visible.Any(row => row.Id == job.Id)));
+
         Assert.True(registry.ClearFinished(owner));
-        Assert.Equal(25, registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs.Count);
+        Assert.Equal(26, registry.List(owner).Count);
+        Assert.Equal(24, registry.Submit(owner, Enumerable.Range(0, 24).Select(_ => Submission()).ToArray()).Jobs.Count);
+        Assert.Equal(50, registry.List(owner).Count);
+    }
+
+    [Fact]
+    public void SubmitPrunesOnlyOldestFinishedRowsAndRejectsAtomicallyWhenActiveRowsFillQueue()
+    {
+        var clock = new TestClock(DateTimeOffset.Parse("2026-01-01T00:00:00Z"));
+        var registry = new DownloadJobRegistry(clock);
+        var owner = DownloadJobOwner.ForBrowser("browser");
+
+        var first = registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs;
+        foreach (var job in first)
+            Assert.True(registry.Finish(owner, job.Id, new() { Success = true }));
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var second = registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs;
+        Assert.Equal(50, registry.List(owner).Count);
+
+        // 25 more: exactly the 25 finished first-batch rows are dropped, none of the queued second batch.
+        registry.MarkTerminalObserved(owner, first.Select(job => job.Id).ToArray());
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var third = registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs;
+        Assert.Equal(25, third.Count);
+        var visible = registry.List(owner);
+        Assert.Equal(50, visible.Count);
+        Assert.All(first, job => Assert.DoesNotContain(visible, row => row.Id == job.Id));
+        Assert.All(second.Concat(third), job => Assert.Contains(visible, row => row.Id == job.Id && row.State == DownloadJobState.Queued));
+
+        // Finish one queued row, then ask for 25: one droppable row cannot make room, so the
+        // submit rejects and the finished row is left in place (no partial prune).
+        var finished = second[0];
+        Assert.True(registry.Finish(owner, finished.Id, new() { Success = false, ErrorMessage = "failed" }));
+        var rejected = registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray());
+        Assert.False(rejected.Accepted);
+        Assert.Contains("Queue is full", rejected.Error);
+        Assert.Equal(50, registry.List(owner).Count);
+        Assert.Contains(registry.List(owner), row => row.Id == finished.Id);
+
+        // A single submit prunes that one finished row instead of blocking, once acked.
+        registry.MarkTerminalObserved(owner, [finished.Id]);
+        var single = registry.Submit(owner, [Submission()]);
+        Assert.True(single.Accepted);
+        visible = registry.List(owner);
+        Assert.Equal(50, visible.Count);
+        Assert.DoesNotContain(visible, row => row.Id == finished.Id);
+        Assert.Contains(visible, row => row.Id == single.Jobs[0].Id);
+        Assert.All(second.Skip(1), job => Assert.Contains(visible, row => row.Id == job.Id));
+    }
+
+    [Fact]
+    public void SubmitPrunesFinishedRowsOldestFirst()
+    {
+        var clock = new TestClock(DateTimeOffset.Parse("2026-01-01T00:00:00Z"));
+        var registry = new DownloadJobRegistry(clock);
+        var owner = DownloadJobOwner.ForBrowser("browser");
+
+        var first = registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs;
+        // Finish the first five, one second apart, so UpdatedAt order matches submission order.
+        foreach (var job in first.Take(5))
+        {
+            Assert.True(registry.Finish(owner, job.Id, new() { Success = true }));
+            clock.Advance(TimeSpan.FromSeconds(1));
+        }
+        var second = registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs;
+        Assert.Equal(50, registry.List(owner).Count);
+
+        // Three past the cap drop the three oldest finished rows only.
+        registry.MarkTerminalObserved(owner, first.Take(5).Select(job => job.Id).ToArray());
+        var extra = registry.Submit(owner, Enumerable.Range(0, 3).Select(_ => Submission()).ToArray());
+        Assert.True(extra.Accepted);
+        var visible = registry.List(owner);
+        Assert.Equal(50, visible.Count);
+        Assert.All(first.Take(3), job => Assert.DoesNotContain(visible, row => row.Id == job.Id));
+        Assert.All(first.Skip(3), job => Assert.Contains(visible, row => row.Id == job.Id));
+        Assert.All(second, job => Assert.Contains(visible, row => row.Id == job.Id));
+        Assert.All(extra.Jobs, job => Assert.Contains(visible, row => row.Id == job.Id));
+    }
+
+    [Fact]
+    public void PruningWaitsUntilTrackerObservesTerminalBatchOutcomes()
+    {
+        // DRH-246 review probe: a 2-job batch (1 success + 1 failure) finishing
+        // between tracker snapshots must not lose the failure from the batch
+        // summary or the tab end mark when a submit prunes rows past the cap.
+        var registry = new DownloadJobRegistry();
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        var tracker = new DownloadNotificationTracker();
+
+        var batch = registry.Submit(owner, [Submission(), Submission()]).Jobs;
+        tracker.Register(batch.Select(job => job.Id).ToArray());
+        // Fill the queue to the 50-row cap with untracked queued rows.
+        _ = registry.Submit(owner, Enumerable.Range(0, 25).Select(_ => Submission()).ToArray()).Jobs;
+        _ = registry.Submit(owner, Enumerable.Range(0, 23).Select(_ => Submission()).ToArray()).Jobs;
+        Assert.Equal(50, registry.List(owner).Count);
+        Assert.Empty(tracker.Observe(registry.List(owner), isBackground: true).Notifications);
+
+        var succeeded = batch[0];
+        var failed = batch[1];
+        Assert.True(registry.Finish(owner, succeeded.Id, new() { Success = true }));
+        Assert.True(registry.Finish(owner, failed.Id, new() { Success = false, ErrorMessage = "failed" }));
+
+        // Before the tracker observes those outcomes, pruning must not drop them:
+        // the submit that would prune rejects and both rows stay.
+        Assert.False(registry.Submit(owner, [Submission()]).Accepted);
+        Assert.Contains(registry.List(owner), row => row.Id == succeeded.Id);
+        Assert.Contains(registry.List(owner), row => row.Id == failed.Id);
+
+        // Tracker consumes the terminal snapshot: summary counts both, mark is failure.
+        var observed = tracker.Observe(registry.List(owner), isBackground: true);
+        Assert.Equal("1 finished, 1 failed", Assert.Single(observed.Notifications).Body);
+        Assert.True(observed.LastRunFailed);
+
+        // Home acks after that render; now submits prune the success (finished
+        // first), then the failure, and neither is ever re-notified.
+        registry.MarkTerminalObserved(owner, [succeeded.Id, failed.Id]);
+        Assert.True(registry.Submit(owner, [Submission()]).Accepted);
+        Assert.DoesNotContain(registry.List(owner), row => row.Id == succeeded.Id);
+        Assert.Contains(registry.List(owner), row => row.Id == failed.Id);
+        Assert.True(registry.Submit(owner, [Submission()]).Accepted);
+        Assert.DoesNotContain(registry.List(owner), row => row.Id == failed.Id);
+        Assert.Empty(tracker.Observe(registry.List(owner), isBackground: true).Notifications);
     }
 
     [Fact]
