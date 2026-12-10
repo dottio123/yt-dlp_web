@@ -50,18 +50,6 @@
     }
     systemMedia.addEventListener('change', onSystemChange);
 
-    // The sidebar radiogroup (NavMenu) handles Arrow/Home/End selection in
-    // Blazor; stop those keys from scrolling the page while focus is on a
-    // segment. Blazor cannot preventDefault conditionally, hence this guard.
-    document.addEventListener('keydown', function (e) {
-        if (e.key !== 'ArrowRight' && e.key !== 'ArrowDown' && e.key !== 'ArrowLeft' &&
-            e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
-        const t = e.target;
-        if (t && t.classList && t.classList.contains('theme-segment')) {
-            e.preventDefault();
-        }
-    });
-
     // Apply immediately to prevent flash
     const initialTheme = getPreferredTheme();
     applyTheme(initialTheme);

@@ -2316,14 +2316,14 @@ dialog.modal-dialog-custom::backdrop {
     html[data-nav-collapsed="1"] .brand-link[data-tooltip],
     html[data-nav-collapsed="1"] .nav-item-link[data-tooltip],
     html[data-nav-collapsed="1"] .nav-collapse-btn[data-tooltip],
-    html[data-nav-collapsed="1"] .theme-segment[data-tooltip] {
+    html[data-nav-collapsed="1"] .nav-theme-btn[data-tooltip] {
         position: relative;
     }
 
     html[data-nav-collapsed="1"] .brand-link[data-tooltip]::after,
     html[data-nav-collapsed="1"] .nav-item-link[data-tooltip]::after,
     html[data-nav-collapsed="1"] .nav-collapse-btn[data-tooltip]::after,
-    html[data-nav-collapsed="1"] .theme-segment[data-tooltip]::after {
+    html[data-nav-collapsed="1"] .nav-theme-btn[data-tooltip]::after {
         content: attr(data-tooltip);
         position: absolute;
         left: calc(100% + 12px);
@@ -2357,8 +2357,8 @@ dialog.modal-dialog-custom::backdrop {
     html[data-nav-collapsed="1"] .nav-item-link[data-tooltip]:focus-visible::after,
     html[data-nav-collapsed="1"] .nav-collapse-btn[data-tooltip]:hover::after,
     html[data-nav-collapsed="1"] .nav-collapse-btn[data-tooltip]:focus-visible::after,
-    html[data-nav-collapsed="1"] .theme-segment[data-tooltip]:hover::after,
-    html[data-nav-collapsed="1"] .theme-segment[data-tooltip]:focus-visible::after {
+    html[data-nav-collapsed="1"] .nav-theme-btn[data-tooltip]:hover::after,
+    html[data-nav-collapsed="1"] .nav-theme-btn[data-tooltip]:focus-visible::after {
         opacity: 1;
         visibility: visible;
         transform: translate(0, -50%);
@@ -2367,8 +2367,7 @@ dialog.modal-dialog-custom::backdrop {
 
     html[data-nav-collapsed="1"] .brand-title,
     html[data-nav-collapsed="1"] .nav-item-link > .nav-label,
-    html[data-nav-collapsed="1"] .nav-utility-btn > .nav-label,
-    html[data-nav-collapsed="1"] .theme-segment-label {
+    html[data-nav-collapsed="1"] .nav-utility-btn > .nav-label {
         opacity: 0;
         transform: translateX(-4px);
         visibility: hidden;
@@ -2383,18 +2382,6 @@ dialog.modal-dialog-custom::backdrop {
 
     html[data-nav-collapsed="1"] .nav-collapse-btn svg {
         transform: rotate(180deg);
-    }
-
-    /* Theme radiogroup stacks vertically as icon-only segments in the 72px rail. */
-    html[data-nav-collapsed="1"] .theme-segmented {
-        flex-direction: column;
-    }
-
-    html[data-nav-collapsed="1"] .theme-segment {
-        flex: none;
-        width: 100%;
-        padding-left: 0;
-        padding-right: 0;
     }
 }
 
@@ -2443,8 +2430,7 @@ dialog.modal-dialog-custom::backdrop {
     .history-expand[aria-expanded="true"] svg,
     html[data-nav-collapsed="1"] .brand-title,
     html[data-nav-collapsed="1"] .nav-item-link > .nav-label,
-    html[data-nav-collapsed="1"] .nav-utility-btn > .nav-label,
-    html[data-nav-collapsed="1"] .theme-segment-label {
+    html[data-nav-collapsed="1"] .nav-utility-btn > .nav-label {
         transform: none !important;
     }
 
