@@ -115,7 +115,6 @@ public class ProgressParserTests
         var update = Assert.IsType<DownloadProgressUpdate>(parser.Parse(
             "download-progress: 25.0%|  20.00MiB|  19.00MiB|  1.00MiB/s|00:05|My Great Video", _t0));
         Assert.Equal("My Great Video", update.Title);
-        Assert.False(update.TitleOnly);
         Assert.Equal(25.0, update.Percent);
         Assert.Equal("5.0 MiB", update.DownloadedSize);
         Assert.Equal("1.00MiB/s", update.Speed);

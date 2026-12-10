@@ -10,8 +10,6 @@ public class DownloadProgressUpdate
 {
     public double Percent { get; set; }
     public string? Title { get; set; }
-    // The title line repeats on every progress tick; only the job title should change.
-    public bool TitleOnly { get; set; }
     public string? Speed { get; set; }
     public string? Eta { get; set; }
     public string? DownloadedSize { get; set; }
@@ -81,6 +79,41 @@ public class DownloadService : IDownloadService
     internal static bool IsUnsupportedThumbnailEmbeddingError(string output) =>
         output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
             .Contains(UnsupportedThumbnailEmbeddingError, StringComparer.Ordinal);
+
+    // Windows consoles default to a legacy code page, so decoded yt-dlp output
+    // (titles above all) arrived as mojibake; force UTF-8 on the .NET readers
+    // and on the Python child (which also gets --encoding utf-8 in Build).
+    internal static ProcessStartInfo CreateProcessStartInfo(string ytDlpPath, IReadOnlyList<string> args, string? denoPath)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = ytDlpPath,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+        psi.Environment["PYTHONIOENCODING"] = "utf-8";
+        foreach (var arg in args)
+        {
+            psi.ArgumentList.Add(arg);
+        }
+
+        if (!string.IsNullOrWhiteSpace(denoPath))
+        {
+            var denoDir = Path.GetDirectoryName(denoPath);
+            if (!string.IsNullOrEmpty(denoDir))
+            {
+                var existingPath = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+                if (!existingPath.Contains(denoDir, StringComparison.OrdinalIgnoreCase))
+                    psi.Environment["PATH"] = $"{denoDir}{Path.PathSeparator}{existingPath}";
+            }
+        }
+
+        return psi;
+    }
 
     internal Action<Process>? TerminateProcessOverride { get; init; }
     private readonly ILoggingService _logger;
@@ -242,31 +275,7 @@ public class DownloadService : IDownloadService
             var denoPath = !string.IsNullOrWhiteSpace(_denoPath) && File.Exists(_denoPath) ? _denoPath : null;
             var args = YtDlpArguments.Build(req, uri, outTemplate, denoPath, cookiesPath);
 
-            var ytDlpPath = _options.ResolveExecutablePath();
-            var psi = new ProcessStartInfo
-            {
-                FileName = ytDlpPath,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true
-            };
-
-            foreach (var arg in args)
-            {
-                psi.ArgumentList.Add(arg);
-            }
-
-            if (!string.IsNullOrWhiteSpace(_denoPath))
-            {
-                var denoDir = Path.GetDirectoryName(_denoPath);
-                if (!string.IsNullOrEmpty(denoDir))
-                {
-                    var existingPath = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-                    if (!existingPath.Contains(denoDir, StringComparison.OrdinalIgnoreCase))
-                        psi.Environment["PATH"] = $"{denoDir}{Path.PathSeparator}{existingPath}";
-                }
-            }
+            var psi = CreateProcessStartInfo(_options.ResolveExecutablePath(), args, _denoPath);
 
             Process proc;
             try
@@ -282,7 +291,7 @@ public class DownloadService : IDownloadService
             }
             catch (Win32Exception ex)
             {
-                var msg = $"yt-dlp could not be started at {ytDlpPath}: {ex.Message}";
+                var msg = $"yt-dlp could not be started at {psi.FileName}: {ex.Message}";
                 _logger.LogError(msg, clientIp, "Download");
                 return new DownloadResult { Success = false, ErrorMessage = "yt-dlp could not be started" };
             }

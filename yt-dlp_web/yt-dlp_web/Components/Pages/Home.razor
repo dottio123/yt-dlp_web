@@ -176,7 +176,7 @@
                           IsUpdating="isUpdating"
                           UploadingCookies="uploadingCookies"
                           CookieStatus="cookieStatus"
-                          HasCookieRetry="@(cookieRetryJobId is not null)"
+                          HasCookieRetry="@ShowCookieRetryPrompt"
                           SavedCookiesRejected="savedCookiesRejected"
                           CookieUploadSummary="@cookieUploadSummary"
                           ClipError="@ClipError"
@@ -197,6 +197,7 @@
                  OnClearFinished="ClearFinished">
     <HeaderControls>
         <DownloadNotifier Jobs="jobs"
+                          PrunedJobs="prunedJobs"
                           Tracker="notificationTracker"
                           OnEndStateChanged="TabEndStateChanged"
                           OnJobClicked="NotificationJobClicked" />
@@ -213,7 +214,7 @@
     <DownloadErrorCard Error="@error"
                        ErrorHint="@errorHint"
                        ErrorDetails="@errorDetails"
-                       CanRetry="errorJobId is not null"
+                       CanRetry="@CanRetryErrorJob"
                        OnRetry="RetryFailedJob" />
 }
 
@@ -355,15 +356,23 @@
 
     private DownloadJobOwner? owner;
     private IReadOnlyList<DownloadJobSnapshot> jobs = Array.Empty<DownloadJobSnapshot>();
+    // Recently pruned/cleared terminal rows (registry keeps them 2 minutes) so
+    // this tab's tracker can count a batch another tab pruned before we saw it.
+    private IReadOnlyList<DownloadJobSnapshot> prunedJobs = Array.Empty<DownloadJobSnapshot>();
     private readonly HashSet<string> localJobIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> batchJobIds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DownloadRequest> localRequests = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedResults = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedErrors = new(StringComparer.Ordinal);
-    // Last terminal state seen per job, kept after the row is pruned/cleared so a
-    // late notification click can still tell a success (History) from a failure.
-    private readonly Dictionary<string, DownloadJobState> terminalOutcomes = new(StringComparer.Ordinal);
+    // Compact, bounded click history (expiry + cap inside TerminalClickHistory):
+    // only locally submitted singles — the only jobs whose notifications can be
+    // clicked in this tab — and only Done/Failed outcomes.
+    private readonly TerminalClickHistory terminalClickHistory = new();
     private string? focusedJobId;
+    // Job whose error card was shown by a notification click after its row was
+    // pruned; ApplySnapshot must not clear that card on the next refresh just
+    // because the id is no longer live (auto-presented failures still clear).
+    private string? notificationErrorJobId;
     private readonly DownloadNotificationTracker notificationTracker = new();
     private readonly DownloadRunProgressTracker runProgressTracker = new();
     private DownloadRunProgressInfo? runProgress;
@@ -687,6 +696,7 @@
     {
         if (disposed) return;
         var snapshot = JobRunner.List(Owner);
+        prunedJobs = JobRunner.ListPrunedTerminal(Owner);
         ApplySnapshot(snapshot);
         jobs = snapshot;
         StateHasChanged();
@@ -698,11 +708,16 @@
         // with every snapshot here so both read the run this render's jobs belong to.
         runProgress = runProgressTracker.Observe(snapshot);
 
-        // Remember terminal outcomes even after their row leaves the list (pruned
-        // or cleared); unlike the sets below this one is not intersected with live ids.
+        // Remember click outcomes even after their row leaves the list (pruned
+        // or cleared), before the intersects below drop the ids from the local
+        // sets. Only locally submitted singles qualify (batch summaries click
+        // through with no job id, and other tabs' jobs never notify here);
+        // locally submitted rows pruned by another tab arrive via prunedJobs,
+        // fetched in RefreshJobs before this runs.
         foreach (var job in snapshot)
-            if (job.State is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled)
-                terminalOutcomes[job.Id] = job.State;
+            RememberTerminalClick(job);
+        foreach (var job in prunedJobs)
+            RememberTerminalClick(job);
 
         var liveIds = snapshot.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
         localJobIds.IntersectWith(liveIds);
@@ -714,7 +729,7 @@
 
         if (focusedJobId is not null && !liveIds.Contains(focusedJobId))
             CloseResult();
-        if (errorJobId is not null && !liveIds.Contains(errorJobId))
+        if (errorJobId is not null && !liveIds.Contains(errorJobId) && errorJobId != notificationErrorJobId)
         {
             error = null;
             errorDetails = null;
@@ -741,8 +756,24 @@
                 (failed is null || job.UpdatedAt > failed.UpdatedAt))
                 failed = job;
         if (failed is not null)
-            ShowFailure(failed);
+            ShowFailure(failed, mayArmCookieRetry: true);
     }
+
+    private void RememberTerminalClick(DownloadJobSnapshot job) =>
+        terminalClickHistory.Remember(job,
+            localJobIds.Contains(job.Id) && !batchJobIds.Contains(job.Id));
+
+    // Only a still-listed failed row can be retried; a pruned row has nothing
+    // to retry, so its restored error card shows with Retry disabled.
+    private bool CanRetryErrorJob => errorJobId is not null &&
+        jobs.Any(job => job.Id == errorJobId && job.State == DownloadJobState.Failed);
+
+    // The cookie retry prompt belongs to the failure currently displayed: if a
+    // restored pruned error replaced another job's armed sign-in failure, the
+    // prompt (and its "Try again") must not show beside it and retry that
+    // other download.
+    private bool ShowCookieRetryPrompt =>
+        CookieRetryBinding.AppliesToDisplayedFailure(cookieRetryJobId, errorJobId);
 
     private void ShowResult(DownloadJobSnapshot job)
     {
@@ -773,7 +804,10 @@
         }
     }
 
-    private void ShowFailure(DownloadJobSnapshot job)
+    // mayArmCookieRetry is true only for a live failed row: a pruned row has
+    // nothing left to retry with cookies, so its error stays visible without
+    // arming the cookie-retry prompt (which would end in "Nothing to retry").
+    private void ShowFailure(DownloadJobSnapshot job, bool mayArmCookieRetry)
     {
         errorJobId = job.Id;
         var result = job.Result;
@@ -786,7 +820,7 @@
         errorHint = result?.ErrorHint;
         _scrollErrorPending = true;
 
-        if (result?.IsSignInError == true && HasSecureBrowserId)
+        if (mayArmCookieRetry && result?.IsSignInError == true && HasSecureBrowserId)
         {
             options.ShowOptions = true;
             RefreshCookieStatus();
@@ -1161,32 +1195,39 @@
 
     // Notification click (DRH-226 Q8), forwarded by <DownloadNotifier> for a single job:
     // open its result (or failure). Batch clicks scroll from the notifier itself.
-    // If the row was already pruned/cleared, fall back by its remembered outcome:
-    // a finished file is in History; a failure has no file, so show the Downloads list.
+    // If the row was already pruned/cleared, act on its remembered outcome:
+    // a finished file is in History, a failure re-shows its error card (without
+    // arming cookie retry — only a live failed row can be retried). A
+    // still-listed cancelled job scrolls to the Downloads list that shows it.
     private void NotificationJobClicked(string? jobId)
     {
-        if (disposed) return;
-        if (jobs.FirstOrDefault(job => job.Id == jobId) is { } job)
+        if (disposed || jobId is null) return;
+        var liveJob = jobs.FirstOrDefault(job => job.Id == jobId);
+        DownloadJobState? rememberedState = null;
+        DownloadJobSnapshot? rememberedFailure = null;
+        if (terminalClickHistory.TryGet(jobId, out var state, out var failure))
         {
-            if (job.State == DownloadJobState.Done)
-                OpenJobResult(job.Id);
-            else if (job.State == DownloadJobState.Failed)
-            {
-                ShowFailure(job);
-                StateHasChanged();
-            }
+            rememberedState = state;
+            rememberedFailure = failure;
         }
-        else if (jobId is not null && terminalOutcomes.TryGetValue(jobId, out var outcome))
+        var (action, job) = NotificationJobClick.Resolve(liveJob, rememberedState, rememberedFailure);
+        switch (action)
         {
-            if (outcome == DownloadJobState.Done)
-            {
-                Nav.NavigateTo("history");
-            }
-            else
-            {
+            case NotificationJobClickAction.OpenResult when job is not null:
+                OpenJobResult(job.Id);
+                break;
+            case NotificationJobClickAction.ShowFailure when job is not null:
+                notificationErrorJobId = liveJob is null ? job.Id : null;
+                ShowFailure(job, mayArmCookieRetry: liveJob is not null);
+                StateHasChanged();
+                break;
+            case NotificationJobClickAction.ScrollToJobs:
                 _scrollJobsPending = true;
                 StateHasChanged();
-            }
+                break;
+            case NotificationJobClickAction.GoToHistory:
+                Nav.NavigateTo("history");
+                break;
         }
     }
 
@@ -1194,7 +1235,14 @@
     {
         uploadingCookies = uploading;
         if (uploading)
-            signInRetryJobId = cookieRetryJobId;
+        {
+            // Bind the retry id only when the prompt applies to the displayed
+            // failure. The generic upload (no saved cookies yet) stays visible
+            // beside a restored pruned error, but must not capture another
+            // job's armed id — then the upload just saves cookies, retrying
+            // nothing (CookiesSubmitted returns early on a null id).
+            signInRetryJobId = CookieRetryBinding.JobIdToBindAtUploadStart(cookieRetryJobId, errorJobId);
+        }
     }
 
     private Task CookiesSubmitted(string? summary)

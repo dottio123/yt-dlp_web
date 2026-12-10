@@ -29,6 +29,11 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
 {
     private const int MaxBatch = 25;
     private const int MaxRows = 50;
+    // Pruned/cleared terminal outcomes stay consumable by other tabs' trackers
+    // (an ack from one tab must not drop a batch another tab has not counted
+    // yet); bounded in count and time so the record cannot grow without limit.
+    private const int MaxPrunedTerminal = 200;
+    private static readonly TimeSpan PrunedTerminalLifetime = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan IdleLimit = TimeSpan.FromHours(24);
     private readonly object _gate = new();
     private readonly Dictionary<string, Partition> _partitions = new(StringComparer.Ordinal);
@@ -50,7 +55,14 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
         {
             var partition = GetOrCreate(owner);
             if (!TryPruneOldestFinished(partition, partition.Jobs.Count + submissions.Count - MaxRows))
-                return new(false, "Queue is full. Cancel a queued or running download before adding more.", Array.Empty<DownloadJobSnapshot>());
+            {
+                // When nothing is queued or running the only blockers are finished
+                // rows no tracker has acknowledged yet, so the cancel advice is wrong.
+                var nothingActive = partition.Jobs.Values.All(job => IsTerminal(job.State));
+                return new(false, nothingActive
+                    ? "Finished downloads are still updating; try again."
+                    : "Queue is full. Cancel a queued or running download before adding more.", Array.Empty<DownloadJobSnapshot>());
+            }
             var now = _clock.GetUtcNow();
             partition.LastActivity = now;
             var rows = submissions.Select(item => NewJob(owner, item, now, clientIp, createAttempts)).ToArray();
@@ -69,10 +81,30 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
                 : Array.Empty<DownloadJobSnapshot>();
     }
 
+    // Terminal rows removed by pruning or ClearFinished, kept briefly so a tab
+    // whose tracker had not counted them yet (frozen/disconnected, or simply a
+    // slower render) can still consume their outcomes. Expired entries and
+    // entries past MaxPrunedTerminal are dropped; see RecordPruned.
+    public IReadOnlyList<DownloadJobSnapshot> ListPrunedTerminal(DownloadJobOwner owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        lock (_gate)
+        {
+            if (!_partitions.TryGetValue(owner.Id, out var partition))
+                return Array.Empty<DownloadJobSnapshot>();
+            PurgeExpiredPruned(partition, _clock.GetUtcNow());
+            return partition.PrunedTerminal.Values
+                .OrderBy(entry => entry.PrunedAt)
+                .Select(entry => CloneSnapshot(entry.Snapshot))
+                .ToArray();
+        }
+    }
+
     // Home calls this after a render in which <DownloadNotifier> fed the current
     // snapshot to the notification tracker. A finished row is only prunable once
-    // observed this way, so pruning can never drop a terminal outcome (batch
-    // summary, tab end mark) before the tracker has counted it.
+    // observed this way by some tab; the ack is per partition, so it cannot prove
+    // another tab's tracker counted it — pruned/cleared rows therefore also leave
+    // a short-lived record (ListPrunedTerminal) that trackers still consume.
     public void MarkTerminalObserved(DownloadJobOwner owner, IReadOnlyList<string> jobIds)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -99,7 +131,7 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
         {
             if (!TryFind(owner, id, out var partition, out var job) || IsTerminal(job.State)) return false;
             if (!string.IsNullOrWhiteSpace(update.Title)) job.Title = Limit(update.Title);
-            if (!update.TitleOnly) job.Progress = Clone(update);
+            job.Progress = Clone(update);
             if (update.IsAcquired) job.State = DownloadJobState.Downloading;
             job.UpdatedAt = _clock.GetUtcNow();
             return true;
@@ -156,8 +188,12 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
         lock (_gate)
         {
             if (!_partitions.TryGetValue(owner.Id, out var partition)) return false;
-            var removed = partition.Jobs.Values.Where(job => IsTerminal(job.State)).Select(job => job.Id).ToArray();
-            foreach (var id in removed) partition.Jobs.Remove(id);
+            var removed = partition.Jobs.Values.Where(job => IsTerminal(job.State)).ToArray();
+            foreach (var job in removed)
+            {
+                RecordPruned(partition, job);
+                partition.Jobs.Remove(job.Id);
+            }
             if (removed.Length > 0) partition.LastActivity = _clock.GetUtcNow();
             return removed.Length > 0;
         }
@@ -165,23 +201,54 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
 
     // Drops the oldest finished rows (earliest CreatedAt, then earliest UpdatedAt) until
     // `excess` rows are gone. Queued/Downloading rows are never dropped, and neither are
-    // finished rows the tracker has not observed yet (MarkTerminalObserved), so a queue
+    // finished rows no tracker has observed yet (MarkTerminalObserved), so a queue
     // full of active or just-finished work still rejects instead of growing past MaxRows.
     // Pruning is atomic: when droppable rows cannot make room, nothing is dropped and
-    // the caller rejects.
-    private static bool TryPruneOldestFinished(Partition partition, int excess)
+    // the caller rejects. Dropped rows leave a pruned record (RecordPruned) because
+    // the observing ack may have come from another tab than the pending tracker.
+    private bool TryPruneOldestFinished(Partition partition, int excess)
     {
+        PurgeExpiredPruned(partition, _clock.GetUtcNow());
         if (excess <= 0) return true;
         var droppable = partition.Jobs.Values
             .Where(job => IsTerminal(job.State) && job.ObservedTerminal)
             .OrderBy(job => job.CreatedAt)
             .ThenBy(job => job.UpdatedAt)
-            .Select(job => job.Id)
             .ToArray();
         if (droppable.Length < excess) return false;
-        foreach (var id in droppable.Take(excess))
-            partition.Jobs.Remove(id);
+        foreach (var job in droppable.Take(excess))
+        {
+            RecordPruned(partition, job);
+            partition.Jobs.Remove(job.Id);
+        }
         return true;
+    }
+
+    // Remembers a terminal row about to leave the partition so trackers that have
+    // not counted it yet can still do so from ListPrunedTerminal. Lock held by caller.
+    private void RecordPruned(Partition partition, Job job)
+    {
+        var now = _clock.GetUtcNow();
+        PurgeExpiredPruned(partition, now);
+        partition.PrunedTerminal[job.Id] = new PrunedTerminal(Snapshot(job), now);
+        while (partition.PrunedTerminal.Count > MaxPrunedTerminal)
+        {
+            var oldest = partition.PrunedTerminal
+                .OrderBy(entry => entry.Value.PrunedAt)
+                .First().Key;
+            partition.PrunedTerminal.Remove(oldest);
+        }
+    }
+
+    private static void PurgeExpiredPruned(Partition partition, DateTimeOffset now)
+    {
+        if (partition.PrunedTerminal.Count == 0) return;
+        var cutoff = now - PrunedTerminalLifetime;
+        foreach (var id in partition.PrunedTerminal
+            .Where(entry => entry.Value.PrunedAt <= cutoff)
+            .Select(entry => entry.Key)
+            .ToArray())
+            partition.PrunedTerminal.Remove(id);
     }
 
     public bool TryRetry(DownloadJobOwner owner, string id, out DownloadJobSnapshot? replacement)
@@ -256,6 +323,12 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
         job.Progress is null ? null : Clone(job.Progress), job.Result is null ? null : Clone(job.Result),
         job.Diagnostic, job.CreatedAt, job.UpdatedAt);
 
+    private static DownloadJobSnapshot CloneSnapshot(DownloadJobSnapshot snapshot) => snapshot with
+    {
+        Progress = snapshot.Progress is null ? null : Clone(snapshot.Progress),
+        Result = snapshot.Result is null ? null : Clone(snapshot.Result)
+    };
+
     private static bool IsTerminal(DownloadJobState state) => state is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled;
     private static string? Limit(string? value) => value is { Length: > 500 } ? value[..500] : value;
     private static DownloadProgressUpdate Clone(DownloadProgressUpdate value) => new()
@@ -283,7 +356,9 @@ public sealed class DownloadJobRegistry(TimeProvider? timeProvider = null)
     {
         public DateTimeOffset LastActivity = now;
         public Dictionary<string, Job> Jobs { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, PrunedTerminal> PrunedTerminal { get; } = new(StringComparer.Ordinal);
     }
+    private sealed record PrunedTerminal(DownloadJobSnapshot Snapshot, DateTimeOffset PrunedAt);
     private sealed class Job
     {
         public string Id = ""; public DownloadRequest Request = new(); public string? Title; public bool UseSavedCookies; public bool KeepRunning;

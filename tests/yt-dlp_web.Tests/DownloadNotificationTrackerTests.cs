@@ -365,4 +365,41 @@ public class DownloadNotificationTrackerTests
 
         Assert.Empty(retried.StartedNotifications);
     }
+
+    [Fact]
+    public void PrunedBatchOutcomeCountsWhenLiveRowsAreGone()
+    {
+        // DRH-255: another tab pruned the finished rows before this tracker saw
+        // them; the registry's pruned record carries both outcomes.
+        var tracker = new DownloadNotificationTracker();
+        tracker.Register(["a1", "a2"]);
+        Assert.Empty(tracker.Observe(
+            [Job("a1", DownloadJobState.Downloading), Job("a2", DownloadJobState.Queued)], isBackground: true).Notifications);
+
+        var pruned = new[]
+        {
+            Job("a1", DownloadJobState.Done, title: "One"),
+            Job("a2", DownloadJobState.Failed, title: "Two")
+        };
+        var observed = tracker.Observe([], isBackground: true, pruned);
+        Assert.Equal("1 finished, 1 failed", Assert.Single(observed.Notifications).Body);
+        Assert.True(observed.LastRunFailed);
+
+        Assert.Empty(tracker.Observe([], isBackground: true, pruned).Notifications);
+    }
+
+    [Fact]
+    public void PrunedSingleOutcomeNotifiesWithPrunedName()
+    {
+        var tracker = new DownloadNotificationTracker();
+        tracker.Register(["s1"]);
+
+        var pruned = new[] { Job("s1", DownloadJobState.Failed, title: "Pruned Video") };
+        var notification = Assert.Single(tracker.Observe([], isBackground: true, pruned).Notifications);
+        Assert.Equal("Pruned Video", notification.Title);
+        Assert.Equal("Failed", notification.Body);
+        Assert.Equal("s1", notification.JobId);
+
+        Assert.Empty(tracker.Observe([], isBackground: true, pruned).Notifications);
+    }
 }

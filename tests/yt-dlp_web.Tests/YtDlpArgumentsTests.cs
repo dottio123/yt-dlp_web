@@ -35,6 +35,8 @@ public class YtDlpArgumentsTests
 
         Assert.Contains(ProgressParser.Template, args);
         Assert.Single(args, arg => arg == "--progress-template");
+        Assert.Single(args, arg => arg == "--encoding");
+        Assert.Equal("utf-8", args[args.IndexOf("--encoding") + 1]);
         Assert.EndsWith("|%(info.title)s", ProgressParser.Template);
         Assert.StartsWith("download-progress:", ProgressParser.Template);
     }
@@ -318,10 +320,11 @@ public class YtDlpArgumentsTests
     }
 
     [Theory]
-    [InlineData("en", "en.*")]
-    [InlineData("all", "all")]
-    public void Build_MapsSubtitleLanguages(string subLangs, string expected)
+    [InlineData("en")]
+    [InlineData("all")]
+    public void Build_MapsSubtitleLanguages(string subLangs)
     {
+        var expected = subLangs == "all" ? "all" : "en.*";
         var req = new DownloadRequest
         {
             Url = "https://example.com/video",
@@ -334,6 +337,56 @@ public class YtDlpArgumentsTests
         var subsIndex = args.IndexOf("--sub-langs");
         Assert.True(subsIndex >= 0);
         Assert.Equal(expected, args[subsIndex + 1]);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("en")]
+    public void Build_EnglishSubsSkipsYouTubeTranslatedSubs(string? subLangs)
+    {
+        // en.* keeps every genuine English track; YouTube translated tracks
+        // are stopped at extraction instead of being filtered by regex.
+        var req = new DownloadRequest { Url = "https://example.com", DownloadSubs = true, SubLangs = subLangs };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+
+        Assert.Equal("en.*", args[args.IndexOf("--sub-langs") + 1]);
+        Assert.Single(args, arg => arg == "--extractor-args");
+        Assert.Equal("youtube:skip=translated_subs", args[args.IndexOf("--extractor-args") + 1]);
+    }
+
+    [Fact]
+    public void Build_EmbedSubsEnglishAlsoSkipsYouTubeTranslatedSubs()
+    {
+        var req = new DownloadRequest { Url = "https://example.com", EmbedSubs = true, SubLangs = "en" };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+
+        Assert.Contains("--extractor-args", args);
+        Assert.Contains("youtube:skip=translated_subs", args);
+        Assert.Contains("--write-auto-subs", args);
+    }
+
+    [Fact]
+    public void Build_AllSubLangsDoesNotSkipYouTubeTranslatedSubs()
+    {
+        var req = new DownloadRequest { Url = "https://example.com", DownloadSubs = true, SubLangs = "all" };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+
+        Assert.Equal("all", args[args.IndexOf("--sub-langs") + 1]);
+        Assert.DoesNotContain("--extractor-args", args);
+    }
+
+    [Fact]
+    public void Build_WithoutSubtitlesPassesNoExtractorArgs()
+    {
+        var req = new DownloadRequest { Url = "https://example.com" };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+
+        Assert.DoesNotContain("--extractor-args", args);
+        Assert.DoesNotContain("--sub-langs", args);
     }
 
     [Fact]

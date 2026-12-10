@@ -143,6 +143,8 @@ public static partial class YtDlpArguments
             "--progress",
             "--newline",
             "--no-colors",
+            "--encoding",
+            "utf-8",
             "--progress-template",
             ProgressParser.Template,
             "-o",
@@ -157,13 +159,27 @@ public static partial class YtDlpArguments
         }
 
         var clip = ClipRange.Parse(req.ClipStart, req.ClipEnd);
+        // "English only" keeps every genuine en* track (en, en-orig, regional
+        // tags like en-KE/en-NO, extractor tags like Vimeo's en-x-autogen).
+        // A --sub-langs regex cannot separate those from YouTube
+        // auto-translations (en-ar, en-ca, ... — the same code can be a region
+        // or a language), so translations are stopped at the source instead:
+        // the YouTube extractor skip below prevents translated tracks from
+        // being produced at all. "all" opts back in to every track.
         var subLangs = req.SubLangs == "all" ? "all" : "en.*";
         if (req.DownloadSubs || req.EmbedSubs)
         {
             args.Add("--write-subs");
             args.Add("--sub-langs");
-            // "en" is a regex for yt-dlp, so match regional tracks such as en-US and en-GB too
             args.Add(subLangs);
+            if (subLangs != "all")
+            {
+                // One merged value: yt-dlp replaces (not merges) a repeated
+                // --extractor-args for the same extractor, and this app passes
+                // no other youtube: extractor args.
+                args.Add("--extractor-args");
+                args.Add("youtube:skip=translated_subs");
+            }
         }
 
         if (req.EmbedMetadata) args.Add("--embed-metadata");
