@@ -13,12 +13,12 @@ public sealed class NotificationJobClickTests
     public void LiveDoneOpensResultAndLiveFailedShowsFailure()
     {
         var done = Job("done", DownloadJobState.Done);
-        var (doneAction, doneJob) = NotificationJobClick.Resolve(done, null);
+        var (doneAction, doneJob) = NotificationJobClick.Resolve(done, null, null);
         Assert.Equal(NotificationJobClickAction.OpenResult, doneAction);
         Assert.Same(done, doneJob);
 
         var failed = Job("failed", DownloadJobState.Failed);
-        var (failedAction, failedJob) = NotificationJobClick.Resolve(failed, null);
+        var (failedAction, failedJob) = NotificationJobClick.Resolve(failed, null, null);
         Assert.Equal(NotificationJobClickAction.ShowFailure, failedAction);
         Assert.Same(failed, failedJob);
     }
@@ -27,20 +27,20 @@ public sealed class NotificationJobClickTests
     public void StillListedCancelledOrRunningScrollsToTheListShowingIt()
     {
         var cancelled = Job("cancelled", DownloadJobState.Cancelled);
-        var (cancelledAction, cancelledJob) = NotificationJobClick.Resolve(cancelled, null);
+        var (cancelledAction, cancelledJob) = NotificationJobClick.Resolve(cancelled, null, null);
         Assert.Equal(NotificationJobClickAction.ScrollToJobs, cancelledAction);
         Assert.Same(cancelled, cancelledJob);
 
         var downloading = Job("downloading", DownloadJobState.Downloading);
         Assert.Equal(NotificationJobClickAction.ScrollToJobs,
-            NotificationJobClick.Resolve(downloading, null).Action);
+            NotificationJobClick.Resolve(downloading, null, null).Action);
     }
 
     [Fact]
     public void PrunedFailureReshowsFailureFromRememberedSnapshot()
     {
         var remembered = Job("gone-failed", DownloadJobState.Failed);
-        var (action, job) = NotificationJobClick.Resolve(null, remembered);
+        var (action, job) = NotificationJobClick.Resolve(null, DownloadJobState.Failed, remembered);
 
         Assert.Equal(NotificationJobClickAction.ShowFailure, action);
         Assert.Same(remembered, job);
@@ -49,20 +49,18 @@ public sealed class NotificationJobClickTests
     [Fact]
     public void PrunedSuccessGoesToHistoryAndPrunedCancelledScrollsToList()
     {
-        var done = Job("gone-done", DownloadJobState.Done);
-        var (doneAction, doneJob) = NotificationJobClick.Resolve(null, done);
+        var (doneAction, doneJob) = NotificationJobClick.Resolve(null, DownloadJobState.Done, null);
         Assert.Equal(NotificationJobClickAction.GoToHistory, doneAction);
-        Assert.Same(done, doneJob);
+        Assert.Null(doneJob);
 
-        var cancelled = Job("gone-cancelled", DownloadJobState.Cancelled);
         Assert.Equal(NotificationJobClickAction.ScrollToJobs,
-            NotificationJobClick.Resolve(null, cancelled).Action);
+            NotificationJobClick.Resolve(null, DownloadJobState.Cancelled, null).Action);
     }
 
     [Fact]
     public void UnknownJobDoesNothing()
     {
-        var (action, job) = NotificationJobClick.Resolve(null, null);
+        var (action, job) = NotificationJobClick.Resolve(null, null, null);
 
         Assert.Equal(NotificationJobClickAction.None, action);
         Assert.Null(job);

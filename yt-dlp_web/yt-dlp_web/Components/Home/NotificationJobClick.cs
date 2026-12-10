@@ -22,15 +22,18 @@ public enum NotificationJobClickAction
 }
 
 /// <summary>
-/// Decides a notification click from the live row, falling back to the final
-/// snapshot remembered before the row was pruned/cleared. A still-listed
-/// cancelled (or still-running) job scrolls to the list that shows it instead
-/// of doing nothing; a pruned failure re-shows its error from the snapshot.
+/// Decides a notification click from the live row, falling back to the compact
+/// outcome remembered before the row was pruned/cleared
+/// (<see cref="TerminalClickHistory"/>: state always, snapshot only for
+/// failures). A still-listed cancelled (or still-running) job scrolls to the
+/// list that shows it instead of doing nothing; a pruned failure re-shows its
+/// error from the remembered snapshot.
 /// </summary>
 public static class NotificationJobClick
 {
     public static (NotificationJobClickAction Action, DownloadJobSnapshot? Job) Resolve(
-        DownloadJobSnapshot? liveJob, DownloadJobSnapshot? rememberedJob) =>
+        DownloadJobSnapshot? liveJob, DownloadJobState? rememberedState,
+        DownloadJobSnapshot? rememberedFailure) =>
         liveJob is not null
             ? liveJob.State switch
             {
@@ -38,11 +41,13 @@ public static class NotificationJobClick
                 DownloadJobState.Failed => (NotificationJobClickAction.ShowFailure, liveJob),
                 _ => (NotificationJobClickAction.ScrollToJobs, liveJob)
             }
-            : rememberedJob switch
+            : rememberedState switch
             {
-                { State: DownloadJobState.Done } => (NotificationJobClickAction.GoToHistory, rememberedJob),
-                { State: DownloadJobState.Failed } => (NotificationJobClickAction.ShowFailure, rememberedJob),
-                { } => (NotificationJobClickAction.ScrollToJobs, rememberedJob),
+                DownloadJobState.Done => (NotificationJobClickAction.GoToHistory, rememberedFailure),
+                DownloadJobState.Failed when rememberedFailure is not null =>
+                    (NotificationJobClickAction.ShowFailure, rememberedFailure),
+                DownloadJobState.Failed => (NotificationJobClickAction.None, null),
+                { } => (NotificationJobClickAction.ScrollToJobs, rememberedFailure),
                 null => (NotificationJobClickAction.None, null)
             };
 }

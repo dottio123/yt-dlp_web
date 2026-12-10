@@ -276,7 +276,7 @@ public class YtDlpArgumentsTests
         Assert.Null(YtDlpArguments.Validate(req, out var uri));
         var args = YtDlpArguments.Build(req, uri!, "out", null);
 
-        Assert.Equal("en,en-orig,en-US,en-GB,en-AU,en-CA,en-NZ,en-IE,en-IN,en-SG,en-ZA,en-PH,en-001", args[args.IndexOf("--sub-langs") + 1]);
+        Assert.Equal(YtDlpArguments.EnglishSubLangs, args[args.IndexOf("--sub-langs") + 1]);
         Assert.Contains("--write-auto-subs", args);
     }
 
@@ -317,14 +317,15 @@ public class YtDlpArgumentsTests
 
         var subsIndex = args.IndexOf("--sub-langs");
         Assert.True(subsIndex >= 0);
-        Assert.Equal("en,en-orig,en-US,en-GB,en-AU,en-CA,en-NZ,en-IE,en-IN,en-SG,en-ZA,en-PH,en-001", args[subsIndex + 1]);
+        Assert.Equal(YtDlpArguments.EnglishSubLangs, args[subsIndex + 1]);
     }
 
     [Theory]
-    [InlineData("en", "en,en-orig,en-US,en-GB,en-AU,en-CA,en-NZ,en-IE,en-IN,en-SG,en-ZA,en-PH,en-001")]
-    [InlineData("all", "all")]
-    public void Build_MapsSubtitleLanguages(string subLangs, string expected)
+    [InlineData("en")]
+    [InlineData("all")]
+    public void Build_MapsSubtitleLanguages(string subLangs)
     {
+        var expected = subLangs == "all" ? "all" : YtDlpArguments.EnglishSubLangs;
         var req = new DownloadRequest
         {
             Url = "https://example.com/video",
@@ -342,16 +343,56 @@ public class YtDlpArgumentsTests
     [Fact]
     public void EnglishSubLangs_KeepsRealEnglishAndOrigButSkipsTranslations()
     {
-        // yt-dlp full-matches each comma entry as a case-insensitive regex.
-        bool Requested(string code) => YtDlpArguments.EnglishSubLangs.Split(',')
-            .Any(pattern => Regex.IsMatch(code, $"\\A(?:{pattern})\\z", RegexOptions.IgnoreCase));
+        // Offline selector fixture mirroring yt-dlp's orderedSet_from_options:
+        // entries processed in order, each a case-insensitive full-match regex,
+        // a leading "-" removes already-selected matches.
+        var available = new[]
+        {
+            "en", "en-orig", "en-US", "en-GB", "en-AU", "en-CA", "en-KE", "en-ZA", "en-IE",
+            "en-NG", "en-IN", "en-001", "en-x-autogen",
+            "en-ar", "en-de", "en-es", "en-fr", "en-it", "en-ja", "en-en", "en-de-DE",
+            "en-zh-Hans", "en-pt-BR", "en-es-ES", "fr", "ar-orig"
+        };
+        var selected = YtDlpSelect(YtDlpArguments.EnglishSubLangs, available);
 
         Assert.All(
-            new[] { "en", "en-orig", "en-US", "en-GB", "en-AU", "en-CA", "en-001" },
-            code => Assert.True(Requested(code), code));
+            new[]
+            {
+                "en", "en-orig", "en-US", "en-GB", "en-AU", "en-CA", "en-KE", "en-ZA",
+                "en-IE", "en-NG", "en-IN", "en-001", "en-x-autogen"
+            },
+            code => Assert.Contains(code, selected));
         Assert.All(
-            new[] { "en-ar", "en-de", "en-es", "en-en", "en-de-DE", "en-zh-Hans" },
-            code => Assert.False(Requested(code), code));
+            new[]
+            {
+                "en-ar", "en-de", "en-es", "en-fr", "en-it", "en-ja", "en-en", "en-de-DE",
+                "en-zh-Hans", "en-pt-BR", "en-es-ES", "fr", "ar-orig"
+            },
+            code => Assert.DoesNotContain(code, selected));
+    }
+
+    // yt-dlp orderedSet_from_options(use_regex: true) over the available codes.
+    private static IReadOnlyList<string> YtDlpSelect(string subLangs, IReadOnlyList<string> available)
+    {
+        var requested = new List<string>();
+        foreach (var raw in subLangs.Split(','))
+        {
+            var discard = raw.StartsWith('-');
+            var pattern = discard ? raw[1..] : raw;
+            var matches = available
+                .Where(code => Regex.IsMatch(code, $"\\A(?:{pattern})\\z", RegexOptions.IgnoreCase))
+                .ToArray();
+            if (discard)
+            {
+                requested.RemoveAll(code => matches.Contains(code));
+            }
+            else
+            {
+                foreach (var code in matches)
+                    if (!requested.Contains(code)) requested.Add(code);
+            }
+        }
+        return requested;
     }
 
     [Fact]

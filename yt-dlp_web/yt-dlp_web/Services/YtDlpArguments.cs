@@ -40,13 +40,28 @@ public static partial class YtDlpArguments
         "all"
     };
 
-    // "English only" --sub-langs value. yt-dlp matches each entry as a
-    // case-insensitive regex (full match), so a pattern cannot tell a real
-    // regional track (en-US) from an auto-translated one (en-ar): en.* asked
-    // for every translation and YouTube answered with HTTP 429s. Enumerate
-    // instead: plain en, the en-orig auto track, and common regional tracks.
+    // "English only" --sub-langs value: select every en* track, then remove
+    // YouTube auto-translations. yt-dlp's orderedSet_from_options processes
+    // entries in order, full-matching each as a case-insensitive regex; a
+    // leading "-" removes already-selected matches. en.* alone also asked
+    // for every auto-translated track (en-ar, en-de, ...), which YouTube
+    // answered with HTTP 429s. The exclusion removes en-<language> (plus any
+    // subtag suffix, e.g. en-de-DE, en-zh-Hans) for ISO 639-1 language codes
+    // and YouTube-only translation codes (ceb, fil, hmn, iw, jw, yue), while
+    // the lookahead protects en-orig, extractor tags such as Vimeo's
+    // en-x-autogen, and major English regions whose code is also a language
+    // code (ca, ie, sg, za, ng, my, mt, fj, tt, ug). Genuine regional tracks
+    // whose code collides but is not listed there (e.g. en-NO) drop as
+    // translations — the translation reading is far more common on YouTube.
     public const string EnglishSubLangs =
-        "en,en-orig,en-US,en-GB,en-AU,en-CA,en-NZ,en-IE,en-IN,en-SG,en-ZA,en-PH,en-001";
+        "en.*,-en-(?!orig$|x-|ca$|ie$|sg$|za$|ng$|my$|mt$|fj$|tt$|ug$)" +
+        "(aa|af|ak|am|an|ar|as|av|ay|az|ba|be|bg|bh|bi|bm|bn|bo|br|bs|ca|ce|ch|co|cr|cs|cu|cv|cy|" +
+        "da|de|dv|dz|ee|el|en|eo|es|et|eu|fa|ff|fi|fj|fo|fr|fy|ga|gd|gl|gn|gu|gv|ha|he|hi|ho|hr|ht|hu|hy|hz|" +
+        "ia|id|ie|ig|ii|ik|io|is|it|iu|ja|jv|ka|kg|ki|kj|kk|kl|km|kn|ko|kr|ks|ku|kv|kw|ky|" +
+        "la|lb|lg|li|ln|lo|lt|lu|lv|mg|mh|mi|mk|ml|mn|mr|ms|mt|my|na|nb|nd|ne|ng|nl|nn|no|nr|nv|ny|" +
+        "oc|oj|om|or|os|pa|pi|pl|ps|pt|qu|rm|rn|ro|ru|rw|sa|sc|sd|se|sg|sh|si|sk|sl|sm|sn|so|sq|sr|ss|st|su|sv|sw|" +
+        "ta|te|tg|th|ti|tk|tl|tn|to|tr|ts|tt|ty|ug|uk|ur|uz|ve|vi|vo|wa|wo|xh|yi|yo|za|zh|zu|" +
+        "ceb|fil|hmn|iw|jw|yue)(-.+)?";
 
     private static readonly IReadOnlyDictionary<string, string> QualityFormats = new Dictionary<string, string>(StringComparer.Ordinal)
     {

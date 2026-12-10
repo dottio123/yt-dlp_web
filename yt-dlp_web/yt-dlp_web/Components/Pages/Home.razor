@@ -214,7 +214,7 @@
     <DownloadErrorCard Error="@error"
                        ErrorHint="@errorHint"
                        ErrorDetails="@errorDetails"
-                       CanRetry="errorJobId is not null"
+                       CanRetry="@CanRetryErrorJob"
                        OnRetry="RetryFailedJob" />
 }
 
@@ -364,10 +364,10 @@
     private readonly Dictionary<string, DownloadRequest> localRequests = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedResults = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedErrors = new(StringComparer.Ordinal);
-    // Final snapshot per terminal job, kept after the row is pruned/cleared so a
-    // late notification click can still open the result, re-show the failure, or
-    // fall back by outcome (success file is in History).
-    private readonly Dictionary<string, DownloadJobSnapshot> terminalSnapshots = new(StringComparer.Ordinal);
+    // Compact, bounded click history (expiry + cap inside TerminalClickHistory):
+    // only locally submitted singles — the only jobs whose notifications can be
+    // clicked in this tab — and only Done/Failed outcomes.
+    private readonly TerminalClickHistory terminalClickHistory = new();
     private string? focusedJobId;
     // Job whose error card was shown by a notification click after its row was
     // pruned; ApplySnapshot must not clear that card on the next refresh just
@@ -708,16 +708,16 @@
         // with every snapshot here so both read the run this render's jobs belong to.
         runProgress = runProgressTracker.Observe(snapshot);
 
-        // Remember final snapshots even after their row leaves the list (pruned
-        // or cleared); unlike the sets below this one is not intersected with
-        // live ids. Pruned rows this tab never rendered live (pruned by another
-        // tab) arrive via prunedJobs, fetched in RefreshJobs before this runs.
+        // Remember click outcomes even after their row leaves the list (pruned
+        // or cleared), before the intersects below drop the ids from the local
+        // sets. Only locally submitted singles qualify (batch summaries click
+        // through with no job id, and other tabs' jobs never notify here);
+        // locally submitted rows pruned by another tab arrive via prunedJobs,
+        // fetched in RefreshJobs before this runs.
         foreach (var job in snapshot)
-            if (job.State is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled)
-                terminalSnapshots[job.Id] = job;
+            RememberTerminalClick(job);
         foreach (var job in prunedJobs)
-            if (job.State is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled)
-                terminalSnapshots[job.Id] = job;
+            RememberTerminalClick(job);
 
         var liveIds = snapshot.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
         localJobIds.IntersectWith(liveIds);
@@ -736,8 +736,7 @@
             errorHint = null;
             errorJobId = null;
         }
-        if (cookieRetryJobId is not null && !liveIds.Contains(cookieRetryJobId) &&
-            cookieRetryJobId != notificationErrorJobId)
+        if (cookieRetryJobId is not null && !liveIds.Contains(cookieRetryJobId))
             cookieRetryJobId = null;
 
         DownloadJobSnapshot? completed = null;
@@ -757,8 +756,17 @@
                 (failed is null || job.UpdatedAt > failed.UpdatedAt))
                 failed = job;
         if (failed is not null)
-            ShowFailure(failed);
+            ShowFailure(failed, mayArmCookieRetry: true);
     }
+
+    private void RememberTerminalClick(DownloadJobSnapshot job) =>
+        terminalClickHistory.Remember(job,
+            localJobIds.Contains(job.Id) && !batchJobIds.Contains(job.Id));
+
+    // Only a still-listed failed row can be retried; a pruned row has nothing
+    // to retry, so its restored error card shows with Retry disabled.
+    private bool CanRetryErrorJob => errorJobId is not null &&
+        jobs.Any(job => job.Id == errorJobId && job.State == DownloadJobState.Failed);
 
     private void ShowResult(DownloadJobSnapshot job)
     {
@@ -789,7 +797,10 @@
         }
     }
 
-    private void ShowFailure(DownloadJobSnapshot job)
+    // mayArmCookieRetry is true only for a live failed row: a pruned row has
+    // nothing left to retry with cookies, so its error stays visible without
+    // arming the cookie-retry prompt (which would end in "Nothing to retry").
+    private void ShowFailure(DownloadJobSnapshot job, bool mayArmCookieRetry)
     {
         errorJobId = job.Id;
         var result = job.Result;
@@ -802,7 +813,7 @@
         errorHint = result?.ErrorHint;
         _scrollErrorPending = true;
 
-        if (result?.IsSignInError == true && HasSecureBrowserId)
+        if (mayArmCookieRetry && result?.IsSignInError == true && HasSecureBrowserId)
         {
             options.ShowOptions = true;
             RefreshCookieStatus();
@@ -1177,15 +1188,22 @@
 
     // Notification click (DRH-226 Q8), forwarded by <DownloadNotifier> for a single job:
     // open its result (or failure). Batch clicks scroll from the notifier itself.
-    // If the row was already pruned/cleared, act on its remembered final snapshot:
-    // a finished file is in History, a failure re-shows its error card. A
+    // If the row was already pruned/cleared, act on its remembered outcome:
+    // a finished file is in History, a failure re-shows its error card (without
+    // arming cookie retry — only a live failed row can be retried). A
     // still-listed cancelled job scrolls to the Downloads list that shows it.
     private void NotificationJobClicked(string? jobId)
     {
         if (disposed || jobId is null) return;
         var liveJob = jobs.FirstOrDefault(job => job.Id == jobId);
-        terminalSnapshots.TryGetValue(jobId, out var rememberedJob);
-        var (action, job) = NotificationJobClick.Resolve(liveJob, rememberedJob);
+        DownloadJobState? rememberedState = null;
+        DownloadJobSnapshot? rememberedFailure = null;
+        if (terminalClickHistory.TryGet(jobId, out var state, out var failure))
+        {
+            rememberedState = state;
+            rememberedFailure = failure;
+        }
+        var (action, job) = NotificationJobClick.Resolve(liveJob, rememberedState, rememberedFailure);
         switch (action)
         {
             case NotificationJobClickAction.OpenResult when job is not null:
@@ -1193,7 +1211,7 @@
                 break;
             case NotificationJobClickAction.ShowFailure when job is not null:
                 notificationErrorJobId = liveJob is null ? job.Id : null;
-                ShowFailure(job);
+                ShowFailure(job, mayArmCookieRetry: liveJob is not null);
                 StateHasChanged();
                 break;
             case NotificationJobClickAction.ScrollToJobs:
