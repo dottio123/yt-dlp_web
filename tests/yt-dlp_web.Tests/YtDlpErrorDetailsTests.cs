@@ -120,6 +120,64 @@ public sealed class YtDlpErrorDetailsTests
     }
 
     [Fact]
+    public void HttpReasonStopsAtLineEnd()
+    {
+        var output = string.Join('\n',
+            "ERROR: unable to download video data: HTTP Error 403: Forbidden",
+            "[youtube] dQw4w9WgXcQ: Downloading webpage info and more text after the HTTP line");
+
+        Assert.Equal("HTTP Error 403: Forbidden", YtDlpErrorDetails.ExtractDetail(output));
+        Assert.Equal("HTTP Error 403: Forbidden", YtDlpErrorDetails.ExtractHttpDetail(output));
+    }
+
+    [Fact]
+    public void ExtractHttpDetailPrefersLastErrorOverWarning()
+    {
+        var output = string.Join('\n',
+            "WARNING: [download] Got error: HTTP Error 503: Service Unavailable. Retrying fragment 1/3",
+            "ERROR: Unable to download webpage: HTTP Error 404: Not Found");
+
+        Assert.Equal("HTTP Error 404: Not Found", YtDlpErrorDetails.ExtractHttpDetail(output));
+    }
+
+    [Fact]
+    public void JobTokenAfterTitlePrefixIsStripped()
+    {
+        var detail = YtDlpErrorDetails.ExtractDetail("ERROR: Cannot open Don't Stop_20261210_120000_abcd1234.part failed");
+
+        Assert.NotNull(detail);
+        Assert.DoesNotContain("20261210_120000_abcd1234", detail);
+        Assert.DoesNotContain("abcd1234", detail);
+        Assert.DoesNotContain("20261210", detail);
+    }
+
+    [Fact]
+    public void DoubleQuotedPathIsStripped()
+    {
+        var detail = YtDlpErrorDetails.ExtractDetail("ERROR: Cannot open \"/config/downloads/Don't Stop_20261210_120000_abcd1234.mp4\": Permission denied");
+
+        Assert.NotNull(detail);
+        Assert.DoesNotContain("config", detail, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("downloads", detail, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("20261210", detail);
+        Assert.DoesNotContain("abcd1234", detail);
+        Assert.Contains("Permission denied", detail);
+    }
+
+    [Fact]
+    public void ExtractErrorDetailIgnoresOrdinaryProgressLines()
+    {
+        var progressOnly = string.Join('\n',
+            "[download] Downloading m3u8 information",
+            "Downloading m3u8 information");
+
+        Assert.Null(YtDlpErrorDetails.ExtractErrorDetail(progressOnly));
+
+        var withError = progressOnly + "\nERROR: Unable to download webpage: HTTP Error 404: Not Found";
+        Assert.Equal("HTTP Error 404: Not Found", YtDlpErrorDetails.ExtractErrorDetail(withError));
+    }
+
+    [Fact]
     public void ExtractDetailFallsBackToLastLineWithoutErrorTag()
     {
         var output = "some progress\nUnable to download webpage: HTTP Error 502: Bad Gateway";

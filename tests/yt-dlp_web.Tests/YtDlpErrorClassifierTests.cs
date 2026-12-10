@@ -61,6 +61,58 @@ public class YtDlpErrorClassifierTests
         Assert.Null(result.Hint);
     }
 
+    [Fact]
+    public void FatalErrorWinsOverEarlierWarningTimeout()
+    {
+        var output = string.Join('\n',
+            "WARNING: The read operation timed out. Retrying (1/3)...",
+            "ERROR: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: 'Not Found'>)");
+
+        var result = YtDlpErrorClassifier.Classify(output);
+
+        Assert.Equal(YtDlpErrorCategory.NotFound, result.Category);
+        Assert.Equal("The page or video was not found (HTTP 404).", result.Message);
+    }
+
+    [Fact]
+    public void FatalErrorWinsOverEarlierWarningHttpRetry()
+    {
+        var output = string.Join('\n',
+            "WARNING: [download] Got error: HTTP Error 503: Service Unavailable. Retrying fragment 1/3",
+            "ERROR: unable to download video data: HTTP Error 403: Forbidden");
+
+        var result = YtDlpErrorClassifier.Classify(output);
+
+        Assert.Equal(YtDlpErrorCategory.Forbidden, result.Category);
+        Assert.Equal("The site refused access (HTTP 403).", result.Message);
+    }
+
+    [Fact]
+    public void LastErrorLineWins()
+    {
+        var output = string.Join('\n',
+            "ERROR: Unable to download webpage: HTTP Error 404: Not Found",
+            "ERROR: unable to download video data: HTTP Error 403: Forbidden");
+
+        Assert.Equal(YtDlpErrorCategory.Forbidden, YtDlpErrorClassifier.Classify(output).Category);
+    }
+
+    [Fact]
+    public void FallsBackToWholeOutputWhenNoFatalErrorClassifies()
+    {
+        var output = "WARNING: The read operation timed out. Retrying (1/3)...";
+
+        Assert.Equal(YtDlpErrorCategory.Timeout, YtDlpErrorClassifier.Classify(output).Category);
+    }
+
+    [Fact]
+    public void BareTimeoutWordWithoutTimedOutPhraseIsUnknown()
+    {
+        var result = YtDlpErrorClassifier.Classify("ERROR: something with timeout happened");
+
+        Assert.Equal(YtDlpErrorCategory.Unknown, result.Category);
+    }
+
     [Theory]
     [InlineData("ERROR: [youtube] abcdefghijk: Sign in to confirm you're not a bot.")]
     [InlineData("ERROR: [youtube] abcdefghijk: Sign in to confirm your age.")]

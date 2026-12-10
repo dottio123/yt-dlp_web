@@ -38,13 +38,12 @@ public static class YtDlpErrorClassifier
         "connection aborted", "connection error", "unable to connect", "failed to establish a new connection",
         "max retries exceeded", "network is unreachable", "no route to host", "<urlopen error",
         "urlopen error", "urlerror", "eof occurred in violation of protocol", "certificate verify failed",
-        "sslerror", "ssl error", "connection timed out"
+        "sslerror", "ssl error"
     ];
 
     private static readonly string[] TimeoutTerms =
     [
-        "timed out", "readtimeout", "connecttimeout", "read timed out", "connection timed out",
-        "the read operation timed out", "request timed out"
+        "timed out", "readtimeout", "connecttimeout", "timeouterror"
     ];
 
     public static YtDlpErrorClassification Classify(string? output, bool signInRequired = false)
@@ -52,6 +51,25 @@ public static class YtDlpErrorClassifier
         if (signInRequired)
             return new(YtDlpErrorCategory.SignInRequired, "This video requires a YouTube sign-in.", "Upload your YouTube cookies under Options and try again.");
         if (string.IsNullOrEmpty(output)) return new(YtDlpErrorCategory.Unknown, "Download failed.", null);
+
+        // Fatal ERROR lines first (last first); WARNING/retry lines in the whole output
+        // must not outrank a different fatal ERROR. Fall back to the whole output.
+        foreach (var line in ErrorLines(output))
+        {
+            var classified = ClassifyText(line);
+            if (classified.Category != YtDlpErrorCategory.Unknown) return classified;
+        }
+        return ClassifyText(output);
+    }
+
+    private static IEnumerable<string> ErrorLines(string output) => output
+        .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+        .Select(value => value.Trim())
+        .Where(value => value.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
+        .Reverse();
+
+    private static YtDlpErrorClassification ClassifyText(string output)
+    {
 
         if (output.Contains("Unsupported URL", StringComparison.OrdinalIgnoreCase))
             return new(YtDlpErrorCategory.UnsupportedUrl, "This site or link isn't supported by yt-dlp.", "Check the link.");
@@ -84,8 +102,7 @@ public static class YtDlpErrorClassifier
         if (new[] { "Too Many Requests" }.Any(term => output.Contains(term, StringComparison.OrdinalIgnoreCase)))
             return new(YtDlpErrorCategory.RateLimited, "The site is rate limiting this download (HTTP 429).", "Wait a bit and try again, or use cookies.");
 
-        if (TimeoutTerms.Any(term => output.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-            (output.Contains("timeout", StringComparison.OrdinalIgnoreCase) && output.Contains("error", StringComparison.OrdinalIgnoreCase)))
+        if (TimeoutTerms.Any(term => output.Contains(term, StringComparison.OrdinalIgnoreCase)))
             return new(YtDlpErrorCategory.Timeout, "The request timed out.", "Try again; the site may be slow or busy.");
 
         if (NetworkTerms.Any(term => output.Contains(term, StringComparison.OrdinalIgnoreCase)))
@@ -111,7 +128,7 @@ public static class YtDlpErrorClassifier
 public static class YtDlpErrorDetails
 {
     private static readonly Regex HttpStatus = new(
-        @"\bHTTP(?:Error|\s+Error)?\s+(?<code>\d{3})(?:\s*:\s*(?<reason>[^\(\;]+))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        @"\bHTTP(?:Error|\s+Error)?\s+(?<code>\d{3})(?:\s*:\s*(?<reason>[^\(\;\r\n]+))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex Url = new(@"https?://\S+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex WindowsPath = new(@"[A-Za-z]:[\\/][^\s""']*", RegexOptions.CultureInvariant);
@@ -119,7 +136,8 @@ public static class YtDlpErrorDetails
     private static readonly Regex UnixPath = new(@"/(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]*", RegexOptions.CultureInvariant);
     private static readonly Regex SlashToken = new(@"[^\s]*[/\\][^\s]*", RegexOptions.CultureInvariant);
     private static readonly Regex QuotedPath = new(@"'[^']*[/\\][^']*'", RegexOptions.CultureInvariant);
-    private static readonly Regex JobToken = new(@"\b\d{8}_\d{6}_[0-9a-fA-F]+\b", RegexOptions.CultureInvariant);
+    private static readonly Regex DoubleQuotedPath = new(@"""[^""]*[/\\][^""]*""", RegexOptions.CultureInvariant);
+    private static readonly Regex JobToken = new(@"(?<![0-9])\d{8}_\d{6}_[0-9a-f]{8}", RegexOptions.CultureInvariant);
     private static readonly Regex LongHex = new(@"\b[0-9a-fA-F]{32,}\b", RegexOptions.CultureInvariant);
     private static readonly Regex GuidToken = new(@"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b", RegexOptions.CultureInvariant);
     private static readonly Regex BrowserIdAssignment = new(@"browser[-_ ]?id""?\s*[:=]\s*\S+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -151,13 +169,30 @@ public static class YtDlpErrorDetails
         return null;
     }
 
+    /// <summary>ERROR-line-only detail (last first), no fallback to progress/other lines.</summary>
+    public static string? ExtractErrorDetail(string? output)
+    {
+        foreach (var line in CandidateLines(output, requireError: true))
+        {
+            var detail = SanitizeLine(line);
+            if (detail != null) return detail;
+        }
+        return null;
+    }
+
     /// <summary>HTTP-only detail rebuilt from code + cleaned reason. Safe even for cookie-backed output.</summary>
     public static string? ExtractHttpDetail(string? output)
     {
         if (string.IsNullOrWhiteSpace(output)) return null;
-        // First mention is the canonical "HTTP Error 404: Not Found" form; yt-dlp repeats the cause in "(caused by ...)".
-        var match = HttpStatus.Match(output);
-        return match.Success ? FormatHttp(match) : null;
+        // Fatal ERROR lines first (last first), so a WARNING/retry HTTP mention cannot win.
+        foreach (var line in CandidateLines(output, requireError: true))
+        {
+            var match = HttpStatus.Match(line);
+            if (match.Success) return FormatHttp(match);
+        }
+        // Fall back to the whole output; first mention is the canonical form before "(caused by ...)".
+        var fallback = HttpStatus.Match(output);
+        return fallback.Success ? FormatHttp(fallback) : null;
     }
 
     public static string? SanitizeLine(string? line)
@@ -174,6 +209,7 @@ public static class YtDlpErrorDetails
         text = ExtractorPrefix.Replace(text, "", 1);
         text = Url.Replace(text, " ");
         text = QuotedPath.Replace(text, " ");
+        text = DoubleQuotedPath.Replace(text, " ");
         // Whole-token removal first, so a relative path leaves no segment behind.
         text = SlashToken.Replace(text, " ");
         text = BrowserIdAssignment.Replace(text, " ");
