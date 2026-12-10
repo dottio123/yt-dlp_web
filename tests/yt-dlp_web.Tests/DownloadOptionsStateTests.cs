@@ -55,6 +55,19 @@ public class DownloadOptionsStateTests
     }
 
     [Fact]
+    public void SavedUseCookies_RoundTripsAndMissingFieldStaysNull()
+    {
+        var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var json = JsonSerializer.Serialize(new DownloadOptionsState { UseCookies = false }, web);
+
+        Assert.Contains("\"useCookies\":false", json);
+        Assert.False(JsonSerializer.Deserialize<DownloadOptionsState>(json, web)!.UseCookies);
+        Assert.True(JsonSerializer.Deserialize<DownloadOptionsState>(
+            "{\"useCookies\":true}", web)!.UseCookies);
+        Assert.Null(JsonSerializer.Deserialize<DownloadOptionsState>("{}", web)!.UseCookies);
+    }
+
+    [Fact]
     public void SavedOptions_DoNotStoreClipDerivedText()
     {
         var json = JsonSerializer.Serialize(

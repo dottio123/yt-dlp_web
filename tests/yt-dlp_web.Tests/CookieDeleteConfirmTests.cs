@@ -14,50 +14,77 @@ public class CookieDeleteConfirmTests
     }
 
     [Fact]
-    public void FirstClick_ArmsWithoutDeleting()
+    public void RequestConfirmation_ArmsWithoutConfirming()
     {
         var confirm = new CookieDeleteConfirm();
 
-        Assert.Equal(CookieDeleteClick.Armed, confirm.Click(T0));
+        confirm.RequestConfirmation(T0);
+
         Assert.True(confirm.IsAwaitingConfirmation);
     }
 
     [Fact]
-    public void SecondClickWithinWindow_ConfirmsAndDisarms()
+    public void RepeatedRequestConfirmation_NeverConfirms()
     {
         var confirm = new CookieDeleteConfirm();
-        confirm.Click(T0);
 
-        Assert.Equal(CookieDeleteClick.Confirmed, confirm.Click(T0 + TimeSpan.FromSeconds(4.999)));
+        confirm.RequestConfirmation(T0);
+        confirm.RequestConfirmation(T0 + TimeSpan.FromSeconds(1));
+        confirm.RequestConfirmation(T0 + TimeSpan.FromSeconds(2));
+
+        // Still only armed: deletion needs the separate explicit confirm.
+        Assert.True(confirm.IsAwaitingConfirmation);
+
+        // The window runs from the latest arm, and an explicit confirm inside it works.
+        Assert.True(confirm.TryConfirm(T0 + TimeSpan.FromSeconds(2) + TimeSpan.FromSeconds(4.999)));
         Assert.False(confirm.IsAwaitingConfirmation);
     }
 
     [Fact]
-    public void ClickAtWindowEnd_RearmsInsteadOfConfirming()
+    public void TryConfirm_WhenNotArmed_ReturnsFalse()
     {
         var confirm = new CookieDeleteConfirm();
-        confirm.Click(T0);
 
-        Assert.Equal(CookieDeleteClick.Armed, confirm.Click(T0 + CookieDeleteConfirm.ConfirmWindow));
-        Assert.True(confirm.IsAwaitingConfirmation);
-        Assert.Equal(CookieDeleteClick.Confirmed, confirm.Click(T0 + CookieDeleteConfirm.ConfirmWindow + TimeSpan.FromSeconds(1)));
+        Assert.False(confirm.TryConfirm(T0));
+        Assert.False(confirm.IsAwaitingConfirmation);
     }
 
     [Fact]
-    public void ClickAfterWindow_RearmsInsteadOfDeleting()
+    public void TryConfirm_WithinWindow_ConfirmsOnceAndDisarms()
     {
         var confirm = new CookieDeleteConfirm();
-        confirm.Click(T0);
+        confirm.RequestConfirmation(T0);
 
-        Assert.Equal(CookieDeleteClick.Armed, confirm.Click(T0 + TimeSpan.FromMinutes(1)));
-        Assert.True(confirm.IsAwaitingConfirmation);
+        Assert.True(confirm.TryConfirm(T0 + TimeSpan.FromSeconds(4.999)));
+        Assert.False(confirm.IsAwaitingConfirmation);
+        Assert.False(confirm.TryConfirm(T0 + TimeSpan.FromSeconds(4.999)));
+    }
+
+    [Fact]
+    public void TryConfirm_AtWindowEnd_ReturnsFalseAndDisarms()
+    {
+        var confirm = new CookieDeleteConfirm();
+        confirm.RequestConfirmation(T0);
+
+        Assert.False(confirm.TryConfirm(T0 + CookieDeleteConfirm.ConfirmWindow));
+        Assert.False(confirm.IsAwaitingConfirmation);
+    }
+
+    [Fact]
+    public void TryConfirm_AfterWindow_ReturnsFalseAndDisarms()
+    {
+        var confirm = new CookieDeleteConfirm();
+        confirm.RequestConfirmation(T0);
+
+        Assert.False(confirm.TryConfirm(T0 + TimeSpan.FromMinutes(1)));
+        Assert.False(confirm.IsAwaitingConfirmation);
     }
 
     [Fact]
     public void ExpireIfStale_DisarmsOnlyAtOrAfterWindow()
     {
         var confirm = new CookieDeleteConfirm();
-        confirm.Click(T0);
+        confirm.RequestConfirmation(T0);
 
         Assert.False(confirm.ExpireIfStale(T0 + TimeSpan.FromSeconds(4.999)));
         Assert.True(confirm.IsAwaitingConfirmation);
@@ -68,14 +95,18 @@ public class CookieDeleteConfirmTests
     }
 
     [Fact]
-    public void Cancel_DisarmsSoNextClickArmsAgain()
+    public void Cancel_DisarmsSoConfirmFailsUntilRearmed()
     {
         var confirm = new CookieDeleteConfirm();
-        confirm.Click(T0);
+        confirm.RequestConfirmation(T0);
         confirm.Cancel();
 
         Assert.False(confirm.IsAwaitingConfirmation);
-        Assert.Equal(CookieDeleteClick.Armed, confirm.Click(T0 + TimeSpan.FromSeconds(1)));
+        Assert.False(confirm.TryConfirm(T0 + TimeSpan.FromSeconds(1)));
+
+        confirm.RequestConfirmation(T0 + TimeSpan.FromSeconds(1));
+        Assert.True(confirm.IsAwaitingConfirmation);
+        Assert.True(confirm.TryConfirm(T0 + TimeSpan.FromSeconds(2)));
     }
 
     [Theory]

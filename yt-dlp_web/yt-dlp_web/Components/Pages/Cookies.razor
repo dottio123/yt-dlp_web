@@ -78,8 +78,8 @@
         <span class="status-pill @(HomeUseCookiesOn ? "status-pill-success" : "status-pill-neutral")">Use cookies @(HomeUseCookiesOn ? "On" : "Off")</span>
         <span class="text-secondary small">
             @(HomeUseCookiesOn
-                ? "Home turns this on while cookies are stored for this browser."
-                : "Home leaves this off until cookies are uploaded for this browser.")
+                ? "Home will send this browser's cookies with YouTube downloads."
+                : "Home will not send this browser's cookies with YouTube downloads.")
             Change it in Download Options on <a href="/">Home</a>.
         </span>
     </p>
@@ -91,11 +91,11 @@
             {
                 <span class="small fw-semibold" role="status">Delete all cookies for this browser?</span>
                 <button type="button" class="btn btn-secondary btn-sm" @onclick="CancelDeleteConfirm" disabled="@uploading">Cancel</button>
-                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="DeleteCookiesClicked" disabled="@(!CookieActionsAvailable || uploading)">Yes, delete</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="ConfirmDeleteCookies" disabled="@(!CookieActionsAvailable || uploading)">Yes, delete</button>
             }
             else
             {
-                <button type="button" class="btn btn-secondary btn-sm" @onclick="DeleteCookiesClicked" disabled="@(!CookieActionsAvailable || uploading || deleting)">@(deleting ? "Deleting cookies…" : "Delete my cookies now")</button>
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="ArmDeleteConfirm" disabled="@(!CookieActionsAvailable || uploading || deleting)">@(deleting ? "Deleting cookies…" : "Delete my cookies now")</button>
             }
         </div>
     }
@@ -189,16 +189,22 @@
         }
     }
 
-    private async Task DeleteCookiesClicked()
+    private void ArmDeleteConfirm()
+    {
+        if (deleting || uploading || BrowserSession.BrowserId is null)
+            return;
+
+        deleteConfirm.RequestConfirmation(DateTimeOffset.UtcNow);
+        RestartConfirmTimer();
+    }
+
+    private async Task ConfirmDeleteCookies()
     {
         if (deleting || uploading || BrowserSession.BrowserId is not { } id)
             return;
 
-        if (deleteConfirm.Click(DateTimeOffset.UtcNow) == CookieDeleteClick.Armed)
-        {
-            RestartConfirmTimer();
+        if (!deleteConfirm.TryConfirm(DateTimeOffset.UtcNow))
             return;
-        }
 
         CancelConfirmTimer();
         await DeleteCookiesAsync(id);

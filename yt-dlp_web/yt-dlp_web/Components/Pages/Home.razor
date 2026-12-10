@@ -419,6 +419,8 @@
                 options.ShowOptions = saved.ShowOptions;
                 if (!keepRunningTouched)
                     keepRunning = saved.KeepRunning;
+                if (saved.UseCookies is { } savedUseCookies)
+                    useCookies = savedUseCookies;
                 StateHasChanged();
             }
 
@@ -638,7 +640,8 @@
                     .Where(options.SponsorBlockCategories.Contains)
                     .ToList(),
                 ShowOptions = options.ShowOptions,
-                KeepRunning = keepRunning
+                KeepRunning = keepRunning,
+                UseCookies = useCookies
             });
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
@@ -759,6 +762,7 @@
     private void HandleUseCookiesChanged(bool value)
     {
         useCookies = value;
+        _ = SaveOptions();
         CookiesToggled();
     }
     private void CookiesToggled()

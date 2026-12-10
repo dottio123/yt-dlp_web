@@ -23,6 +23,12 @@ public sealed class DownloadOptionsState
     public bool ShowOptions { get; set; }
     public bool KeepRunning { get; set; }
 
+    /// <summary>
+    /// Saved "Use cookies" choice. Null means never saved (older storage), so
+    /// Home keeps its default of on when this browser has stored cookies.
+    /// </summary>
+    public bool? UseCookies { get; set; }
+
     /// <summary>Clip is on when either bound has text (a blank end means "to the end").</summary>
     [JsonIgnore]
     public bool IsClipping => !string.IsNullOrWhiteSpace(ClipStart) || !string.IsNullOrWhiteSpace(ClipEnd);
