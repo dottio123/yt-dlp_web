@@ -43,7 +43,7 @@
                 </button>
                 <button type="button" class="btn btn-sm log-filter-tab @(activeTab == "changelog" ? "active" : "")" @onclick="@(() => activeTab = "changelog")">
                     <span>Changelog</span>
-                    <span class="badge rounded-pill tabular-nums ms-1 about-version-badge">v1.4.1</span>
+                    <span class="badge rounded-pill tabular-nums ms-1 about-version-badge">v1.5.0</span>
                 </button>
             </div>
 
@@ -72,11 +72,25 @@
                 {
                     <!-- Changelog Timeline -->
                     <div class="d-flex flex-column gap-3">
+                        <!-- v1.5.0 -->
+                        <div class="modern-card-inner p-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="status-pill status-pill-error tabular-nums">v1.5.0</span>
+                                <small class="text-muted">Latest Release</small>
+                            </div>
+                            <h6 class="fw-semibold mb-2">Clip &amp; SponsorBlock, Download Queue, 4K Quality, Sleep-Resistant Pages &amp; Video Details</h6>
+                            <ul class="small text-secondary mb-0 ps-3">
+                                <li><strong>Clip &amp; SponsorBlock:</strong> clip a time range and skip or mark sponsor segments; new options panel redesign (layout C).</li>
+                                <li><strong>Download queue / batch:</strong> download several URLs at once with a per-browser job list, a keep-running option, and per-tab control over HTTP.</li>
+                                <li><strong>Quality up to 4K:</strong> 1440p and 2160p (4K) quality; quality choices are labeled "Up to", so quality is a ceiling applied per video in a batch.</li>
+                                <li><strong>Sleep-resistant pages &amp; video details:</strong> pages survive 30 minutes of sleep and auto-reload (`YtDlp__CircuitRetentionMinutes`); History rows show length, resolution, container, and codecs via ffprobe (`YtDlp__FfprobePath`).</li>
+                            </ul>
+                        </div>
+
                         <!-- v1.4.1 -->
                         <div class="modern-card-inner p-3">
                             <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="status-pill status-pill-error tabular-nums">v1.4.1</span>
-                                <small class="text-muted">Latest Release</small>
+                                <span class="status-pill status-pill-neutral tabular-nums">v1.4.1</span>
                             </div>
                             <h6 class="fw-semibold mb-2">Security, Reliability &amp; Accessibility Hardening</h6>
                             <ul class="small text-secondary mb-0 ps-3">
