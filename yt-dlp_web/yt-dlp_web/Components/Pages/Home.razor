@@ -69,7 +69,7 @@
             }
             @if (!HasSecureBrowserId)
             {
-                <span class="url-note">Jobs stay in this tab only. Use HTTPS to keep jobs across reloads.</span>
+                <span class="url-note">Jobs stay in this tab only. Use <a href="https://github.com/dottio123/yt-dlp_web/blob/master/docs/docker-setup.md" target="_blank" rel="noopener noreferrer">HTTPS</a> to keep jobs across reloads.</span>
             }
         </div>
         @if (UrlError is { } urlError)
@@ -357,8 +357,14 @@
     private bool _scrollResultPending;
     private bool _scrollErrorPending;
     private bool _urlGrowPending;
+    private bool unloadWarningActive;
 
     private bool HasSecureBrowserId => BrowserSession.BrowserId is not null;
+
+    // Plain HTTP has no secure browser ID, so jobs cannot outlive this tab and the
+    // "Keep downloading" choice is hidden: warn on leave while any job is active.
+    private bool ShouldWarnOnUnload => !HasSecureBrowserId &&
+        jobs.Any(job => job.State is DownloadJobState.Queued or DownloadJobState.Downloading);
 
     private DownloadJobOwner Owner => owner ??= BrowserSession.BrowserId is { } id
         ? DownloadJobOwner.ForBrowser(id)
@@ -476,6 +482,7 @@
             if (disposed) return;
             StateHasChanged();
             await AutoGrowUrlBox();
+            await SyncUnloadWarningAsync();
             return;
         }
 
@@ -552,6 +559,36 @@
             {
                 Logger.LogWarning(ex, "Failed to scroll to the download error.");
             }
+        }
+
+        await SyncUnloadWarningAsync();
+    }
+
+    // Keeps the beforeunload leave-warning in step with the active jobs: registered
+    // only while downloads are active over plain HTTP, removed when none are.
+    private async Task SyncUnloadWarningAsync()
+    {
+        if (disposed) return;
+        var desired = ShouldWarnOnUnload;
+        if (desired == unloadWarningActive) return;
+        try
+        {
+            await JS.InvokeVoidAsync("ytUnloadGuard.set", desired);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            return;
+        }
+        unloadWarningActive = desired;
+        if (disposed && unloadWarningActive)
+        {
+            // Disposed while the call was pending: the listener is live in JS, so remove it now.
+            unloadWarningActive = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytUnloadGuard.set", false);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
         }
     }
 
@@ -1117,6 +1154,15 @@
             try
             {
                 await JS.InvokeVoidAsync("ytTextarea.unbindPasteButton", "pasteUrlButton");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+        if (unloadWarningActive)
+        {
+            unloadWarningActive = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytUnloadGuard.set", false);
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
         }

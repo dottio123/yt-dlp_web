@@ -1044,8 +1044,8 @@ a:focus {
 }
 
 .job-row.is-focused {
-    border-color: var(--accent-red-border);
-    background-color: var(--accent-red-light);
+    border-color: var(--status-info-border);
+    background-color: var(--status-info-bg);
 }
 
 .job-row-main {
