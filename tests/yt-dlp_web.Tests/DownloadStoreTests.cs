@@ -162,17 +162,50 @@ public class DownloadStoreTests : IDisposable
 }
 
 /// <summary>
-/// A test whose fixture is a symbolic link. Windows may deny link creation
-/// without privilege or Developer Mode, so report the test as skipped there
-/// instead of passing with no assertions; the Docker (Linux) test job is
-/// link-capable and exercises the assertions. On link-capable platforms any
-/// fixture creation error fails the test rather than being swallowed.
+/// A test whose fixture is a symbolic link. Capability is probed once in the
+/// temp directory: hosts that can create a link (including Windows with
+/// privilege or Developer Mode) run the assertions, while known unsupported
+/// cases (denied privilege, or a filesystem/OS without symlink support)
+/// report the test as skipped instead of passing with no assertions. Any
+/// other probe or fixture error propagates and fails rather than being
+/// swallowed; the Docker (Linux) test job exercises the assertions.
 /// </summary>
 public sealed class SymlinkFactAttribute : FactAttribute
 {
+    private static readonly Lazy<bool> s_canCreateSymlink = new(ProbeCanCreateSymlink);
+
     public SymlinkFactAttribute()
     {
-        if (OperatingSystem.IsWindows())
-            Skip = "Requires creating a symbolic link, which Windows may deny without privilege or Developer Mode. Run with the repository's Docker test command.";
+        if (!s_canCreateSymlink.Value)
+            Skip = "Requires creating a symbolic link, which this environment does not permit (for example, Windows without privilege or Developer Mode). Run with the repository's Docker test command.";
+    }
+
+    private static bool ProbeCanCreateSymlink()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "yt-dlp_symlink_probe_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var target = Path.Combine(directory, "target");
+            var link = Path.Combine(directory, "link");
+            File.WriteAllText(target, "content");
+            File.CreateSymbolicLink(link, target);
+            return File.Exists(link);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or NotSupportedException)
+        {
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(directory))
+                    Directory.Delete(directory, true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
     }
 }

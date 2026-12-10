@@ -37,7 +37,13 @@ layout changes. `Home.razor`, `DownloadNotifier.razor`, `DownloadService.cs`,
   `.modal-backdrop-custom` / `.modal-content-custom` entries from the
   reduced-motion group; `dialog.modal-dialog-custom`, its `::backdrop` and
   `.preview-fade-in` kept. Shared keyframes (`fadeIn`, `slideUp`, `revealOpen`,
-  `revealClip`, `iconSpin`) kept.
+  `revealClip`, `iconSpin`) kept. Review fix (see below): removing the dead
+  `:not()` clauses also dropped the universal reset from specificity
+  `0,4,0` to `0,2,0`, letting the later `transition` shorthand win for
+  `.collapsible-reveal.is-open` / `.sidebar-collapse.is-collapsed`; an
+  explicit rule after the shorthand now restates the reset timing for those
+  two live states, restoring the previous cascade without reviving the dead
+  class names.
 
 ### Finding: duplicate mobile History search blocks at 2665, 2676
 
@@ -80,13 +86,17 @@ layout changes. `Home.razor`, `DownloadNotifier.razor`, `DownloadService.cs`,
   `DeleteAndDeleteAll_RejectReparsePoints`) — **done.** The
   `catch (IOException or UnauthorizedAccessException or NotSupportedException) { return; }`
   blocks are gone, so unexpected fixture errors now fail the test instead of
-  passing silently. They use a new `[SymlinkFact]` attribute mirroring
-  `UnixProcessFact`: on Windows it sets `Skip` with a reason pointing at the
-  Docker test command. (xUnit 2.5.3 has no runtime/dynamic skip — that is
-  xUnit v3 — so the attribute `Skip` mechanism already used in this repo is
-  the correct vehicle.) On the link-capable Docker/Linux job the tests run
-  their assertions: in the run below they passed, not skipped, so coverage is
-  not hidden.
+  passing silently. They use a new `[SymlinkFact]` attribute: a one-time
+  probe (`Lazy<bool>`) tries `File.CreateSymbolicLink` for a file link in a
+  unique temp directory. Hosts that can create links — including capable
+  Windows hosts — run the assertions; only known unsupported probe outcomes
+  (`UnauthorizedAccessException`, `NotSupportedException`) set `Skip` with a
+  reason pointing at the Docker test command, and any other probe/fixture
+  error propagates and fails. (xUnit 2.5.3 has no runtime/dynamic skip —
+  that is xUnit v3 — so the attribute `Skip` mechanism already used in this
+  repo is the correct vehicle.) On the link-capable Docker/Linux job the
+  tests run their assertions: in the runs below they passed, not skipped, so
+  coverage is not hidden.
 - `DownloadCookieTests.cs` — **no change needed.** Inspected: it has no
   silently-returning tests; it hosts the reused `UnixProcessFact` /
   `UnixProcessTheory` attributes unchanged.
@@ -101,21 +111,24 @@ layout changes. `Home.razor`, `DownloadNotifier.razor`, `DownloadService.cs`,
 
 ## Behaviour changes
 
-Only the test-reporting changes marked in the plan: on Windows the shell
-preview test and the three symlink tests now report Skipped instead of
-Passed-with-no-assertions, and the constant-only feedback test no longer
-exists. No production behaviour or UI layout changes (see the retained
-About-badge selector above).
+Only the test-reporting changes marked in the plan: the shell preview test
+reports Skipped on Windows instead of Passed-with-no-assertions, the three
+symlink tests report Skipped only where the one-time probe shows links
+cannot be created (capable Windows hosts run them), and the constant-only
+feedback test no longer exists. No production behaviour or UI layout
+changes (see the retained About-badge selector above; the review-fix CSS
+rule restores the pre-existing reduced-motion cascade, it does not change
+it).
 
 ## Diff stat (code changes, excluding this report)
 
 ```
- tests/yt-dlp_web.Tests/DownloadStoreTests.cs       |  37 +++--
+ tests/yt-dlp_web.Tests/DownloadStoreTests.cs       |  70 +++++++--
  .../DownloadSubmitFeedbackTests.cs                 |   4 -
  tests/yt-dlp_web.Tests/MediaPreviewTests.cs        |   6 +-
  .../Components/Home/DownloadProgressCard.razor     | 101 -------------
- yt-dlp_web/yt-dlp_web/wwwroot/app.css              | 159 +--------------------
- 5 files changed, 32 insertions(+), 275 deletions(-)
+ yt-dlp_web/yt-dlp_web/wwwroot/app.css              | 168 ++-------------------
+ 5 files changed, 74 insertions(+), 275 deletions(-)
 ```
 
 ## Verification
@@ -134,3 +147,24 @@ Docker SDK 8 fallback from AGENTS.md (csproj built directly in
   verified present.
 - Not verified on Windows (no local dotnet): the new Skipped reporting relies
   on the same attribute `Skip` mechanism as the existing `UnixProcessFact`.
+  The review verified the fixture's exact `File.CreateSymbolicLink` call
+  succeeds on this Windows host, which is what the probe now gates on.
+
+## Review fix (Codex review, `review-clean-pkg56.md`)
+
+- `SymlinkFact` no longer skips all of Windows: the one-time temp-dir probe
+  described above gates the skip on actual capability, so capable Windows
+  hosts exercise the assertions. Only `UnauthorizedAccessException` /
+  `NotSupportedException` from the probe are treated as unsupported; other
+  errors fail.
+- Reduced motion: after the universal reset, the
+  `.collapsible-reveal` / `.sidebar-collapse` shorthand rule
+  (`transition: opacity var(--dur-fast) linear !important`) tied the reset
+  at `0,2,0` and won by source order for `.is-open` / `.is-collapsed`,
+  restoring a 120 ms opacity transition. The added explicit rule for those
+  two states restates `transition-property` / `transition-duration: 0.01ms
+  !important` after the shorthand, restoring the previous cascade (the
+  shorthand's timing function still applies, as before). No dead class
+  names reintroduced.
+- Re-verified after the fix: Docker SDK 8 — **681 passed, 0 failed,
+  0 skipped**, no warnings; CSS braces 408/408.

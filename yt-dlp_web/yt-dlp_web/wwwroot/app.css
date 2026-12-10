@@ -2387,6 +2387,15 @@ dialog.modal-dialog-custom::backdrop {
         transition: opacity var(--dur-fast) linear !important;
     }
 
+    /* The shorthand above ties the universal reset at specificity 0,2,0 and
+       would win by source order for these states; restate the reset timing
+       for them explicitly so reduced motion stays instant. */
+    .collapsible-reveal.is-open,
+    .sidebar-collapse.is-collapsed {
+        transition-property: opacity, background-color, border-color, color !important;
+        transition-duration: 0.01ms !important;
+    }
+
     .arrive-reveal {
         grid-template-rows: 1fr !important;
         animation: fadeIn var(--dur-fast) linear both !important;
