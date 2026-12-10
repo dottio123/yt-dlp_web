@@ -14,7 +14,7 @@
 @inject IJSRuntime JS
 @inject ILogger<Home> Logger
 
-<PageTitle>YT-DLP Web | Download</PageTitle>
+<PageTitle>@DownloadTabTitle.Title(jobs, tabEndFailed)</PageTitle>
 
 <div class="page-header">
     <div>
@@ -187,7 +187,14 @@
                  OnCancel="CancelJob"
                  OnRetry="RetryJob"
                  OnOpenResult="OpenJobResult"
-                 OnClearFinished="ClearFinished" />
+                 OnClearFinished="ClearFinished">
+    <HeaderControls>
+        <DownloadNotifier Jobs="jobs"
+                          Tracker="notificationTracker"
+                          OnEndStateChanged="TabEndStateChanged"
+                          OnJobClicked="NotificationJobClicked" />
+    </HeaderControls>
+</DownloadJobList>
 
 <!-- Update Notification Banner -->
 @if (!string.IsNullOrEmpty(updateMessage))
@@ -344,6 +351,8 @@
     private readonly HashSet<string> presentedResults = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedErrors = new(StringComparer.Ordinal);
     private string? focusedJobId;
+    private readonly DownloadNotificationTracker notificationTracker = new();
+    private bool? tabEndFailed;
     private DownloadQueueRefresh? refresh;
     private bool disposed;
     private bool _scrollResultPending;
@@ -351,6 +360,7 @@
     private bool _urlGrowPending;
 
     private bool HasSecureBrowserId => BrowserSession.BrowserId is not null;
+
     private DownloadJobOwner Owner => owner ??= BrowserSession.BrowserId is { } id
         ? DownloadJobOwner.ForBrowser(id)
         : DownloadJobOwner.NewTab();
@@ -865,6 +875,31 @@
         }
     }
 
+    // <DownloadNotifier> reports the tracker's frozen end mark; <PageTitle> renders it.
+    private void TabEndStateChanged(bool? value)
+    {
+        if (disposed || tabEndFailed == value) return;
+        tabEndFailed = value;
+        StateHasChanged();
+    }
+
+    // Notification click (DRH-226 Q8), forwarded by <DownloadNotifier> for a single job:
+    // open its result (or failure). Batch clicks scroll from the notifier itself.
+    private void NotificationJobClicked(string? jobId)
+    {
+        if (disposed) return;
+        if (jobs.FirstOrDefault(job => job.Id == jobId) is { } job)
+        {
+            if (job.State == DownloadJobState.Done)
+                OpenJobResult(job.Id);
+            else if (job.State == DownloadJobState.Failed)
+            {
+                ShowFailure(job);
+                StateHasChanged();
+            }
+        }
+    }
+
     private void HandleUploadingChanged(bool uploading)
     {
         uploadingCookies = uploading;
@@ -899,6 +934,7 @@
         localJobIds.Add(replacementId);
         if (batchJobIds.Remove(id))
             batchJobIds.Add(replacementId);
+        notificationTracker.ReplaceJob(id, replacementId);
         if (localRequests.TryGetValue(id, out var request))
         {
             localRequests[replacementId] = request;
@@ -1018,6 +1054,7 @@
             presentedResults.Remove(job.Id);
             presentedErrors.Remove(job.Id);
         }
+        notificationTracker.Register(admission.Jobs.Select(job => job.Id).ToArray());
         RefreshJobs();
         return Task.CompletedTask;
     }
@@ -1088,6 +1125,7 @@
         localJobIds.Add(replacementId);
         if (batchJobIds.Remove(id))
             batchJobIds.Add(replacementId);
+        notificationTracker.ReplaceJob(id, replacementId);
         if (localRequests.TryGetValue(id, out var request))
         {
             localRequests[replacementId] = request;

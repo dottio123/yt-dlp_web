@@ -1,0 +1,218 @@
+@implements IAsyncDisposable
+@using yt_dlp_web.Services
+@inject IJSRuntime JS
+@inject ILogger<DownloadNotifier> Logger
+
+<span class="notify-control">
+    <span class="form-check form-switch notify-toggle mb-0">
+        <input class="form-check-input" type="checkbox" id="notifyMe"
+               @bind:get="NotifyEnabled" @bind:set="SetNotifyEnabledAsync"
+               disabled="@NotifyUnavailable"
+               aria-describedby="@(NotifyHint is null ? null : "notifyHint")" />
+        <label class="form-check-label" for="notifyMe">Notify me</label>
+    </span>
+    @if (NotifyUnavailable && NotifyHint is { } hint)
+    {
+        <span class="notify-hint" id="notifyHint" role="note">@hint</span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DownloadJobSnapshot> Jobs { get; set; } = Array.Empty<DownloadJobSnapshot>();
+    [Parameter, EditorRequired] public DownloadNotificationTracker Tracker { get; set; } = null!;
+    [Parameter] public EventCallback<bool?> OnEndStateChanged { get; set; }
+    [Parameter] public EventCallback<string?> OnJobClicked { get; set; }
+
+    private bool NotifyEnabled { get; set; }
+    private string? notifyPermission;
+    private bool notifyReady;
+    private bool isBackground = true;
+    private bool disposed;
+    private DotNetObjectReference<DownloadNotifier>? notifyRef;
+    private readonly Queue<DownloadNotification> pending = new();
+    private bool endReported;
+    private bool? reportedEndState;
+
+    private bool NotifyUnavailable => notifyPermission is "unsupported" or "denied";
+
+    private string? NotifyHint => notifyPermission switch
+    {
+        "unsupported" => "Notifications unavailable — needs HTTPS or localhost.",
+        "denied" => "Notifications blocked in browser settings.",
+        _ => null
+    };
+
+    private sealed record NotifyInitState(string Permission, bool Enabled, bool Background);
+
+    // The pure tracker sees every snapshot exactly as Home renders it; only notifications
+    // are gated on the toggle, the tab-title end mark is not.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (disposed) return;
+        var observation = Tracker.Observe(Jobs, isBackground);
+
+        if (!endReported || observation.LastRunFailed != reportedEndState)
+        {
+            endReported = true;
+            reportedEndState = observation.LastRunFailed;
+            await OnEndStateChanged.InvokeAsync(observation.LastRunFailed);
+        }
+
+        if (NotifyEnabled)
+        {
+            foreach (var notification in observation.Notifications)
+                pending.Enqueue(notification);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Created before the first await so DisposeAsync can always dispose it.
+            notifyRef ??= DotNetObjectReference.Create(this);
+            try
+            {
+                var state = await JS.InvokeAsync<NotifyInitState>("ytNotify.init", notifyRef);
+                if (disposed)
+                {
+                    // Disposed while init was pending: JS listeners are bound now and
+                    // DisposeAsync already ran, so tear them down here instead of leaking.
+                    try
+                    {
+                        await JS.InvokeVoidAsync("ytNotify.dispose");
+                    }
+                    catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+                    return;
+                }
+                notifyReady = true;
+                notifyPermission = state.Permission;
+                isBackground = state.Background;
+                NotifyEnabled = state.Enabled && state.Permission == "granted";
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                notifyReady = false;
+                Logger.LogWarning(ex, "Failed to initialize browser notifications.");
+            }
+
+            if (disposed) return;
+            StateHasChanged();
+        }
+
+        if (!notifyReady || disposed) return;
+        while (pending.Count > 0)
+        {
+            var notification = pending.Dequeue();
+            try
+            {
+                await JS.InvokeVoidAsync("ytNotify.show", notification.Title, notification.Body, notification.JobId, notification.BatchId);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                Logger.LogWarning(ex, "Failed to show a download notification.");
+            }
+            if (disposed) return;
+        }
+    }
+
+    // @bind:set runs before the switch re-renders from @bind:get, so a prompt that is
+    // dismissed or denied leaves NotifyEnabled false and the switch visibly OFF.
+    private async Task SetNotifyEnabledAsync(bool value)
+    {
+        if (!value)
+        {
+            NotifyEnabled = false;
+            await SetNotifyStoredAsync(false);
+            return;
+        }
+
+        string? permission = null;
+        try
+        {
+            permission = await JS.InvokeAsync<string>("ytNotify.requestPermission");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to request notification permission.");
+        }
+
+        if (disposed) return;
+        notifyPermission = permission ?? notifyPermission;
+        NotifyEnabled = notifyPermission == "granted";
+        await SetNotifyStoredAsync(NotifyEnabled);
+    }
+
+    private async Task SetNotifyStoredAsync(bool enabled)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("ytNotify.setEnabled", enabled);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to persist the notification choice.");
+        }
+    }
+
+    // notify.js raises this on every focus/visible: drop the frozen end mark so the
+    // PageTitle falls back to the normal (or live progress) title.
+    [JSInvokable]
+    public Task OnTabActivated() => InvokeAsync(async () =>
+    {
+        if (disposed) return;
+        isBackground = false;
+        Tracker.ClearEndMark();
+        if (reportedEndState is not null)
+        {
+            reportedEndState = null;
+            await OnEndStateChanged.InvokeAsync(null);
+        }
+        StateHasChanged();
+    });
+
+    [JSInvokable]
+    public Task OnTabBackgrounded() => InvokeAsync(() =>
+    {
+        if (disposed) return;
+        isBackground = true;
+    });
+
+    // Single job: Home opens its result/failure. Batch summary (null id): focus the
+    // Downloads list, which this component can reach directly.
+    [JSInvokable]
+    public Task OnNotificationClicked(string? jobId) => InvokeAsync(async () =>
+    {
+        if (disposed) return;
+        if (!string.IsNullOrWhiteSpace(jobId))
+        {
+            await OnJobClicked.InvokeAsync(jobId);
+            return;
+        }
+        try
+        {
+            await JS.InvokeVoidAsync("ytScroll.to", "download-jobs");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to scroll to the downloads list.");
+        }
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        if (disposed) return;
+        disposed = true;
+        if (notifyReady)
+        {
+            notifyReady = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytNotify.dispose");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+        notifyRef?.Dispose();
+        notifyRef = null;
+    }
+}

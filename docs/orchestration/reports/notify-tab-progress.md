@@ -1,0 +1,5 @@
+opencode-go/muse-ember-1.1-free
+NIT 1 fixed: `DownloadNotification.BatchId` carries the per-submit batch id, `DownloadNotifier` passes it to `ytNotify.show(title, body, jobId, batchId)`, JS tag is now `yt-dlp-batch-<id>` (was shared `yt-dlp-batch`); test asserts overlapping batches get distinct non-null `BatchId`s, singles get null
+NIT 2 fixed: `DownloadNotifier.OnAfterRenderAsync` checks `disposed` right after the pending `ytNotify.init` await and calls guarded `ytNotify.dispose` before returning, so listeners bound during a mid-init page dispose are torn down instead of leaked
+NIT 3 fixed: accepted + noted in `DownloadNotificationTracker` doc comment (job ended+cleared within one refresh window, possibly via another tab, is pruned uncounted/unnotified); dead JS exports `ytNotify.isEnabled`/`isBackground` deleted (init already returns both; internal helpers retained)
+Verify: `node --check wwwroot/notify.js` OK; Docker fallback `dotnet test tests/yt-dlp_web.Tests/yt-dlp_web.Tests.csproj` Passed 449 Failed 0; diff (code, excl. this report) 4 files, 32 insertions(+), 14 deletions(-); committed + pushed `origin HEAD:feat/notify-tab-progress`

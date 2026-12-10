@@ -939,6 +939,47 @@ a:focus {
     margin-bottom: var(--space-3);
 }
 
+.job-list-card {
+    scroll-margin-top: 1.5rem;
+    scroll-margin-bottom: 1.5rem;
+}
+
+.job-list-controls {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-left: auto;
+}
+
+.notify-control {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+}
+
+.notify-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.notify-toggle .form-check-label {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.notify-toggle .form-check-input:disabled + .form-check-label {
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+.notify-hint {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
 .job-list-title {
     font-size: 1rem;
     font-weight: 600;
