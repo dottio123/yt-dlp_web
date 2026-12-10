@@ -14,7 +14,7 @@ Updated: 2026-12-06 (Lead #4: v1.4.1 released — PRs #26-#31 merged, GHCR 1.4.1
 - Ghostex numbers questions per coordinator: Lead #3 used Q1-Q30 (next-tag reserves a number; user answered Q11 as "Q12").
 
 ## Threads
-- G4irj "Review download queue backend" (Codex Sol 6.2 medium): round 2 re-review of feat/drh-219-queue @ 6bc0c0a (346 tests). Next: queue UI tasks 4-8 on OpenCode Go (base master, merge queue branch), Hydrogen UI pass, Sol review.
+- G8j0e "1440p and 2160p quality": OpenCode Go DeepSeek V4.1 Flash high, branch feat/quality-1440-2160 (task tasks/quality-1440-2160.md). Then Hydrogen UI pass.
 - Gotcha: `start-thread --agent opencode --model opencode-go/...` ignored --model (ran Nemotron). Use select-session-chat-model --scope session and verify the status line.
 - None running. Note: G4w9q (OpenCode, --body-file start) committed straight onto local master in the main checkout, not a worktree; Lead moved it to a branch for the PR. Check `git worktree list` after free-pool threads.
 - After each report: verify, push, PR, `gh pr checks --watch`, merge with merge commit, resolve thread, remove worktree + branches, Linear Done,
@@ -35,7 +35,8 @@ Updated: 2026-12-06 (Lead #4: v1.4.1 released — PRs #26-#31 merged, GHCR 1.4.1
 
 ## Done 2026-12-09 (Lead #5)
 - PR #32 DRH-222 clip range + SponsorBlock + options layout C (199a0ed): OpenCode Go DeepSeek V4.1 Flash high, 4 rounds; Hydrogen reviews x2 (1 should-fix: numeric inputmode); user Q23 -> layout mockups -> C (Q24), dimming (Q25). 327 tests, CI pass. Linear Done. Test server :7023 @ master.
-- Queue backend (feat/drh-219-queue): Codex Luna tasks 1-3 -> Sol review 3 blockers (races) -> Sol 6.2 fixes 6bc0c0a, 346 tests.
+- PR #33 DRH-219 download queue (eee2322): backend Codex Luna + 2 Sol 6.2 fix rounds; UI OpenCode Go 5 rounds; Codex Sol 6 review rounds (clean), Hydrogen browser tests x2. 377 tests, CI pass. User approved (Q26). Linear Done. Test server :7023 @ master.
+- Go trial notes: DeepSeek V4.1 Flash handled UI + fixes well; needed review rounds for lifecycle/retry races. start-thread ignores --model for opencode: interrupt, select-session-chat-model, resend (placeholder tasks create stray pages).
 
 ## Done this session (2026-12-04/06)
 - v1.4.1 released (2026-12-06): PRs #26–#31 merged (277/277 tests, 0 warnings); tag `v1.4.1` @ `386fe74`; GHCR `image.yml` run 47685344980 succeeded (`1m42s`) pushing `ghcr.io/dottio123/yt-dlp_web:1.4.1` + `latest`; release https://github.com/dottio123/yt-dlp_web/releases/tag/v1.4.1; `:7023` test server rebuilt @ `1dbbce0` (healthy).
