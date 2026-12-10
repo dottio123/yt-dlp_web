@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.5.0 — 2026-12-10
+
+Clip a time range with SponsorBlock, batch downloads with a job list, quality up to 4K, sleep-resistant pages, and History video details.
+
+- **Clip &amp; SponsorBlock:** clip a time range and skip or mark sponsor segments; new options panel redesign (layout C).
+- **Download queue / batch:** download several URLs at once with a per-browser job list, a keep-running option, and per-tab control over HTTP.
+- **Quality up to 4K:** 1440p and 2160p (4K) quality; quality choices labeled "Up to", so quality is a ceiling applied per video in a batch.
+- **Sleep-resistant pages &amp; video details:** pages survive 30 minutes of sleep and auto-reload (`YtDlp__CircuitRetentionMinutes`); History rows show length, resolution, container, and codecs via ffprobe (`YtDlp__FfprobePath`).
+
 ## v1.4.1 — 2026-12-06
 
 Security, reliability, accessibility, and deployment hardening from a full codebase review.
