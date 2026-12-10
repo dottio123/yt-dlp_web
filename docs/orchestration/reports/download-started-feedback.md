@@ -1,8 +1,5 @@
-# Download started feedback (Q15)
-Branch: feat/download-started-feedback
-Button: spinner while submitting, then "Added ✓" / "Added N ✓" for ~2 s via DownloadSubmitFeedback (still usable meanwhile); success tint in both themes.
-Sticky bar: new DownloadStickyBar + DownloadStickyProgress + stickybar.js (IntersectionObserver on #download-jobs); shows active title or "N downloading" with overall % only while the card is out of view and jobs are active; click scrolls to Downloads; bottom offset uses safe-area-inset, z-index below modals, reduced-motion respected.
-Started notification: tracker queues one started event per Register in a separate StartedNotifications list (Kind=Started; finish/fail rules and tab title unchanged); DownloadNotifier routes it to notify.js showStarted — Notify-me gated, visible even in a foreground tab, auto-closes after ~4 s, click focuses the tab and scrolls to Downloads.
-Diff: 14 files, 824 insertions(+), 37 deletions(-) (incl. tests + this report).
-Tests: Docker SDK 8.0 build of server csproj 0 warnings (no local SDK; SDK 8 cannot read .slnx, solution has only these two projects); dotnet test 667 passed, 0 failed — new coverage: tracker started x6, sticky progress x8, submit-feedback label x5 cases.
-Untested: live browser behaviour (button timing, sticky-bar show/hide at 390 px, real started notification + auto-close/click, dark/light visuals) per no-screenshots constraint; notify.js/stickybar.js pass node --check.
+# Download started feedback (Q15) — review round
+BLOCKER (mobile menu): at ≤767.98px the sticky bar now hides while the open mobile menu's backdrop is present (.page:has(.nav-backdrop)) and drops to z-index 50, below the sidebar (100) that contains the backdrop, so a dismiss tap can never land on the bar.
+BLOCKER (lost visibility): stickybar.js keeps the latest out-of-view state on every observer entry, replays it on every (re)watch and on circuit reconnect (Blazor circuitreconnected + reconnect-modal class watch), and DownloadStickyBar asks ytStickyBar.current() after each (re)watch — crossings during a SignalR disconnect no longer leave the bar wrong.
+SHOULD-FIX (owner scoping): each watch/unwatch carries the component instance token (nav.js owner pattern); a disposed component's pending-watch cleanup is a no-op in JS when a replacement component has already registered its observer.
+Checks: node --check stickybar.js OK; Docker SDK 8.0 build 0 warnings; dotnet test 667 passed / 0 failed (same Docker recipe as round 1). Untested: live 390px menu-open taps, disconnect/reconnect visibility replay, and replacement-component race in a real browser (no screenshots/Live pages per task).

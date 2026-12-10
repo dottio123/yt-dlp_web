@@ -1144,9 +1144,11 @@ a:focus {
 
 /* Sticky mini progress bar (Q15): pinned bottom-centre, shown only while the
    Downloads card is out of view. Sits above the PWA safe-area inset (never over
-   the home indicator), is narrower than the smallest phones, below modals (1050)
-   and above the sidebar (100). The mobile nav is the top bar, so nothing bottom
-   competes with it. Theme comes entirely from the CSS variables. */
+   the home indicator), is narrower than the smallest phones, and below modals
+   (1050). On mobile it also drops below the sidebar stacking level (100) and
+   hides entirely while the open mobile menu's full-screen backdrop is present,
+   so a tap meant to dismiss the menu can never land on the bar. Theme comes
+   entirely from the CSS variables. */
 .sticky-download-bar {
     position: fixed;
     left: 50%;
@@ -1241,6 +1243,19 @@ a:focus {
         width: 100%;
         animation: none;
         opacity: 0.45;
+    }
+}
+
+@media (max-width: 767.98px) {
+    /* Below the sidebar (z-index 100, which contains the open menu's backdrop):
+       even where :has() is unsupported, the backdrop — not the bar — gets the tap. */
+    .sticky-download-bar {
+        z-index: 50;
+    }
+
+    /* Hidden while the mobile menu is open (its backdrop is only rendered then). */
+    .page:has(.nav-backdrop) .sticky-download-bar {
+        display: none;
     }
 }
 
