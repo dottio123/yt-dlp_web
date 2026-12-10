@@ -29,14 +29,14 @@ public class YtDlpArgumentsTests
     }
 
     [Fact]
-    public void Build_RequestsTitleAndProgressTemplates()
+    public void Build_RequestsTitleAndProgressInOneTemplate()
     {
         var args = YtDlpArguments.Build(new DownloadRequest(), new Uri("https://example.com/video"), "out", null);
 
         Assert.Contains(ProgressParser.Template, args);
-        Assert.Contains(ProgressParser.TitleTemplate, args);
-        Assert.Equal(2, args.Count(arg => arg == "--progress-template"));
-        Assert.StartsWith("title-progress:", ProgressParser.TitleTemplate);
+        Assert.Single(args, arg => arg == "--progress-template");
+        Assert.EndsWith("|%(info.title)s", ProgressParser.Template);
+        Assert.StartsWith("download-progress:", ProgressParser.Template);
     }
 
     [Fact]

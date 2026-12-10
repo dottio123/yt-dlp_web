@@ -5,12 +5,11 @@ using System.Text.RegularExpressions;
 
 public sealed class ProgressParser
 {
+    // The title rides on every progress line as the last field so one template feeds both.
+    // Splitting is bounded (6 parts) so a title containing '|' stays whole.
     public const string Template =
-        "download-progress:%(progress._percent_str)s|%(progress._total_bytes_str)s|%(progress._total_bytes_estimate_str)s|%(progress._speed_str)s|%(progress._eta_str)s";
+        "download-progress:%(progress._percent_str)s|%(progress._total_bytes_str)s|%(progress._total_bytes_estimate_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(info.title)s";
 
-    // Printed once by yt-dlp as soon as the media title is known, before the download starts.
-    public const string TitleTemplate = "title-progress:%(info.title)s";
-    private const string TitlePrefix = "title-progress:";
     private const int MaxTitleLength = 300;
 
     private static readonly Regex AnsiRegex = new(@"\x1B\[[^@-~]*[@-~]", RegexOptions.Compiled);
@@ -43,29 +42,19 @@ public sealed class ProgressParser
         var clean = AnsiRegex.Replace(line, "").Trim();
         if (string.IsNullOrWhiteSpace(clean)) return null;
 
-        if (clean.StartsWith(TitlePrefix, StringComparison.Ordinal))
-        {
-            var title = NormalizeTitle(clean[TitlePrefix.Length..]);
-            if (title is null || string.Equals(title, _title, StringComparison.Ordinal)) return null;
-            _title = title;
-            return new DownloadProgressUpdate
-            {
-                Title = title,
-                TitleOnly = true,
-                IsIndeterminate = true
-            };
-        }
-
         if (clean.StartsWith("download-progress:", StringComparison.OrdinalIgnoreCase))
         {
-            var rawParts = clean.Substring("download-progress:".Length).Split('|');
-            if (rawParts.Length == 5)
+            var rawParts = clean.Substring("download-progress:".Length).Split('|', 6);
+            if (rawParts.Length == 6)
             {
                 var percentMatch = PercentRegex.Match(rawParts[0].Trim());
                 if (percentMatch.Success &&
                     double.TryParse(percentMatch.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var percent) &&
                     percent is >= 0 and <= 100)
                 {
+                    var title = NormalizeTitle(rawParts[5]);
+                    if (title is not null && !string.Equals(title, "NA", StringComparison.Ordinal)) _title = title;
+
                     var total = CleanValue(rawParts[1], SizeRegex);
                     var estimate = CleanValue(rawParts[2], SizeRegex);
                     var effectiveTotal = total ?? estimate;
@@ -211,7 +200,7 @@ public sealed class ProgressParser
 
     private static string? NormalizeTitle(string raw)
     {
-        var title = ControlRegex.Replace(AnsiRegex.Replace(raw, ""), " ").Trim();
+        var title = ControlRegex.Replace(raw, " ").Trim();
         if (title.Length == 0) return null;
         return title.Length > MaxTitleLength ? title[..MaxTitleLength].TrimEnd() : title;
     }

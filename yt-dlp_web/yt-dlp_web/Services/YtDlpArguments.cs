@@ -145,8 +145,6 @@ public static partial class YtDlpArguments
             "--no-colors",
             "--progress-template",
             ProgressParser.Template,
-            "--progress-template",
-            ProgressParser.TitleTemplate,
             "-o",
             outputTemplate
         };
