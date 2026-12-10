@@ -58,32 +58,34 @@
         if (InputDisabled || BrowserSession.BrowserId is not { } id)
             return;
 
-        if (selectedFile is not { } file)
-        {
-            if (AllowExisting && !hasError)
-                await Submitted.InvokeAsync(null);
+        var retryExisting = selectedFile is null && AllowExisting && !hasError;
+        if (selectedFile is null && !retryExisting)
             return;
-        }
 
         uploading = true;
         message = null;
         string? summary = null;
         try
         {
+            // Fire for both "Try again" with saved cookies and a real upload, so the parent can
+            // bind the job it is retrying before anything else happens.
             await UploadingChanged.InvokeAsync(true);
-            await using var stream = file.OpenReadStream(yt_dlp_web.Services.CookieStore.MaxUploadBytes);
-            var result = await Store.SaveAsync(id, stream);
-            hasError = result.Error is not null;
-            if (hasError)
+            if (selectedFile is { } file)
             {
-                message = result.Error;
-            }
-            else
-            {
-                summary = $"Kept {result.Kept} YouTube/Google cookies, dropped {result.Dropped} others";
-                if (SubmitLabel is null)
-                    message = summary;
-                selectedFile = null;
+                await using var stream = file.OpenReadStream(yt_dlp_web.Services.CookieStore.MaxUploadBytes);
+                var result = await Store.SaveAsync(id, stream);
+                hasError = result.Error is not null;
+                if (hasError)
+                {
+                    message = result.Error;
+                }
+                else
+                {
+                    summary = $"Kept {result.Kept} YouTube/Google cookies, dropped {result.Dropped} others";
+                    if (SubmitLabel is null)
+                        message = summary;
+                    selectedFile = null;
+                }
             }
         }
         catch (IOException)
@@ -97,7 +99,9 @@
             await UploadingChanged.InvokeAsync(false);
         }
 
-        if (summary is not null)
+        if (retryExisting)
+            await Submitted.InvokeAsync(null);
+        else if (summary is not null)
             await Submitted.InvokeAsync(summary);
     }
 }

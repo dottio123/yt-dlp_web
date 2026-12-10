@@ -75,16 +75,20 @@
                         <label class="options-clip-field" for="clipStart">
                             <span>Start</span>
                             <input id="clipStart" class="form-control form-control-sm options-clip-input"
-                                   placeholder="0:00" @bind="Options.ClipStart" @bind:after="HandleOptionsChanged" />
+                                   placeholder="0:00" @bind="Options.ClipStart" @bind:after="HandleOptionsChanged" disabled="@MultipleUrls" />
                         </label>
                         <span class="options-clip-dash" aria-hidden="true">&ndash;</span>
                         <label class="options-clip-field" for="clipEnd">
                             <span>End</span>
                             <input id="clipEnd" class="form-control form-control-sm options-clip-input"
-                                   placeholder="End" @bind="Options.ClipEnd" @bind:after="HandleOptionsChanged" />
+                                   placeholder="End" @bind="Options.ClipEnd" @bind:after="HandleOptionsChanged" disabled="@MultipleUrls" />
                         </label>
                     </div>
                     <p class="options-hint">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30).</p>
+                    @if (MultipleUrls)
+                    {
+                        <p class="options-hint">Clip is disabled when more than one URL is entered.</p>
+                    }
                     @if (!string.IsNullOrEmpty(ClipError))
                     {
                         <p class="small text-danger mt-1 mb-0" role="alert">@ClipError</p>
@@ -180,6 +184,7 @@
     [Parameter] public bool SavedCookiesRejected { get; set; }
     [Parameter] public string? CookieUploadSummary { get; set; }
     [Parameter] public string? ClipError { get; set; }
+    [Parameter] public bool MultipleUrls { get; set; }
     [Parameter] public string? SponsorBlockError { get; set; }
     [Parameter] public EventCallback OnOptionsChanged { get; set; }
     [Parameter] public EventCallback OnQualityChanged { get; set; }

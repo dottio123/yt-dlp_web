@@ -19,6 +19,7 @@ public sealed class DownloadOptionsState
     public List<string> SponsorBlockCategories { get; set; } =
         ["sponsor", "selfpromo", "interaction", "music_offtopic"];
     public bool ShowOptions { get; set; }
+    public bool KeepRunning { get; set; }
 }
 
 public sealed record DownloadResultSubtitle(string Url, string File);

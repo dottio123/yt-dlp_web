@@ -1,0 +1,193 @@
+@using System.Globalization
+@using yt_dlp_web.Services
+@inject NavigationManager Nav
+
+@{
+    var finished = Jobs.Count(job => IsTerminal(job.State));
+    var active = Jobs.Count(job => job.State is DownloadJobState.Queued or DownloadJobState.Downloading);
+}
+
+<div class="modern-card job-list-card p-4 mb-4" aria-labelledby="download-jobs-heading">
+    <div class="job-list-header">
+        <div>
+            <h2 id="download-jobs-heading" class="job-list-title">Downloads</h2>
+            <p class="job-list-summary" role="status" aria-live="polite">
+                @if (Jobs.Count == 0)
+                {
+                    <span>Nothing queued yet.</span>
+                }
+                else
+                {
+                    <span>@Jobs.Count @(Jobs.Count == 1 ? "download" : "downloads") · @active active · @finished finished</span>
+                }
+            </p>
+        </div>
+        @if (finished > 0)
+        {
+            <button type="button" class="btn btn-sm btn-secondary" @onclick="OnClearFinished">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
+                    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                <span>Clear finished</span>
+            </button>
+        }
+    </div>
+
+    @if (Jobs.Count == 0)
+    {
+        <p class="job-list-empty">Paste a link above and start a download. Queued jobs appear here.</p>
+    }
+    else
+    {
+        <ul class="job-list">
+            @foreach (var job in Jobs)
+            {
+                var title = JobTitle(job);
+                var terminal = IsTerminal(job.State);
+                <li class="job-row @(job.Id == FocusedJobId ? "is-focused" : "")">
+                    <div class="job-row-main">
+                        <div class="job-row-heading">
+                            <span class="status-pill @StatusClass(job.State)">@StatusText(job.State)</span>
+                            <span class="job-row-title" title="@title">@title</span>
+                        </div>
+                        <div class="job-row-meta">
+                            @if (job.State is DownloadJobState.Queued)
+                            {
+                                <span>Waiting for a free download slot.</span>
+                            }
+                            else if (job.State is DownloadJobState.Downloading)
+                            {
+                                @if (job.Progress is { } progress)
+                                {
+                                    @if (progress.Percent > 0)
+                                    {
+                                        <span class="tabular-nums">@progress.Percent.ToString("F1", CultureInfo.InvariantCulture)%</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Starting...</span>
+                                    }
+                                    @if (!string.IsNullOrEmpty(progress.Speed)) { <span class="tabular-nums">@progress.Speed</span> }
+                                    @if (!string.IsNullOrEmpty(progress.Eta)) { <span class="tabular-nums">ETA @progress.Eta</span> }
+                                }
+                                else
+                                {
+                                    <span>Downloading...</span>
+                                }
+                            }
+                            else if (job.State is DownloadJobState.Failed)
+                            {
+                                <span class="job-row-reason">@FailureReason(job)</span>
+                            }
+                            else if (job.State is DownloadJobState.Cancelled)
+                            {
+                                <span>Stopped before it finished.</span>
+                            }
+                            else if (job.State is DownloadJobState.Done)
+                            {
+                                <span>Finished.</span>
+                            }
+                        </div>
+                        @if (job.State is DownloadJobState.Queued or DownloadJobState.Downloading)
+                        {
+                            var percent = Math.Clamp(job.Progress?.Percent ?? 0, 0, 100);
+                            <div class="job-progress @(job.State == DownloadJobState.Queued || percent <= 0 ? "is-indeterminate" : "")"
+                                 role="progressbar" aria-label="Download progress for @title"
+                                 aria-valuemin="0" aria-valuemax="100"
+                                 aria-valuenow="@(job.State == DownloadJobState.Queued || percent <= 0 ? null : percent.ToString("F1", CultureInfo.InvariantCulture))">
+                                <div class="job-progress-bar" style="@(job.State == DownloadJobState.Queued || percent <= 0 ? "" : FormattableString.Invariant($"width: {Math.Clamp(percent, 2, 100):F1}%;"))"></div>
+                            </div>
+                        }
+                    </div>
+                    <div class="job-row-actions">
+                        @if (job.State is DownloadJobState.Queued or DownloadJobState.Downloading)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OnCancel.InvokeAsync(job.Id)" aria-label="Cancel download for @title">
+                                <span>Cancel</span>
+                            </button>
+                        }
+                        else if (job.State is DownloadJobState.Failed or DownloadJobState.Cancelled)
+                        {
+                            <button type="button" class="btn btn-sm btn-youtube" @onclick="() => OnRetry.InvokeAsync(job.Id)" aria-label="Retry download for @title">
+                                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="23 4 23 10 17 10"></polyline>
+                                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                                </svg>
+                                <span>Retry</span>
+                            </button>
+                        }
+                        else if (job.State is DownloadJobState.Done && !string.IsNullOrEmpty(job.Result?.Url))
+                        {
+                            <button type="button" class="btn btn-sm btn-secondary" @onclick="() => OnOpenResult.InvokeAsync(job.Id)" aria-label="Show result for @title">
+                                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                </svg>
+                                <span>Show result</span>
+                            </button>
+                            @if (DownloadHref(job) is { } href)
+                            {
+                                <a class="btn btn-sm btn-youtube" href="@href" download aria-label="Save file for @title">
+                                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                        <polyline points="7 10 12 15 17 10"></polyline>
+                                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                                    </svg>
+                                    <span>Save</span>
+                                </a>
+                            }
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DownloadJobSnapshot> Jobs { get; set; } = Array.Empty<DownloadJobSnapshot>();
+    [Parameter] public string? FocusedJobId { get; set; }
+    [Parameter] public EventCallback<string> OnCancel { get; set; }
+    [Parameter] public EventCallback<string> OnRetry { get; set; }
+    [Parameter] public EventCallback<string> OnOpenResult { get; set; }
+    [Parameter] public EventCallback OnClearFinished { get; set; }
+
+    private static bool IsTerminal(DownloadJobState state) =>
+        state is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled;
+
+    private static string StatusText(DownloadJobState state) => state switch
+    {
+        DownloadJobState.Queued => "Queued",
+        DownloadJobState.Downloading => "Downloading",
+        DownloadJobState.Done => "Done",
+        DownloadJobState.Failed => "Failed",
+        _ => "Cancelled"
+    };
+
+    private static string StatusClass(DownloadJobState state) => state switch
+    {
+        DownloadJobState.Done => "status-pill-success",
+        DownloadJobState.Failed => "status-pill-error",
+        DownloadJobState.Downloading => "status-pill-info",
+        DownloadJobState.Queued => "status-pill-neutral",
+        _ => "status-pill-warning"
+    };
+
+    private static string JobTitle(DownloadJobSnapshot job)
+    {
+        if (job.State == DownloadJobState.Done && !string.IsNullOrEmpty(job.Result?.File))
+            return Path.GetFileName(job.Result.File);
+        return string.IsNullOrWhiteSpace(job.Url) ? "Download" : job.Url;
+    }
+
+    private static string FailureReason(DownloadJobSnapshot job) =>
+        job.Result?.FriendlyError ?? job.Result?.ErrorMessage ?? job.Diagnostic ?? "Download failed.";
+
+    private string? DownloadHref(DownloadJobSnapshot job)
+    {
+        var file = job.Result?.File;
+        if (string.IsNullOrEmpty(file)) return null;
+        return Nav.ToAbsoluteUri($"download/{Uri.EscapeDataString(Path.GetFileName(file))}").ToString();
+    }
+}

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using yt_dlp_web.Services;
 
@@ -148,6 +149,139 @@ public sealed class DownloadCookieTests : IDisposable
 
         using var refreshed = Assert.IsType<CookieCheckout>(await cookies.CheckoutAsync("browser"));
         Assert.Contains("new-cookie-value", File.ReadAllText(refreshed.Path));
+    }
+
+    [UnixProcessFact]
+    public async Task AcquisitionMarkerFollowsLimiterAndWaitingCancellationHasNone()
+    {
+        var limiter = SinglePermit();
+        var (downloads, _, _) = Setup("", "queue", limiter: limiter);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await limiter.WaitAsync(timeout.Token);
+        var cancelledProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+        var remainingProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+        using var waitingCts = new CancellationTokenSource();
+        var cancelled = downloads.DownloadAsync(new() { Url = Video }, cancelledProgress.Enqueue, waitingCts.Token);
+        var remaining = downloads.DownloadAsync(new() { Url = Video }, remainingProgress.Enqueue, timeout.Token);
+        try
+        {
+            Assert.DoesNotContain(cancelledProgress, update => update.IsAcquired);
+            Assert.DoesNotContain(remainingProgress, update => update.IsAcquired);
+            waitingCts.Cancel();
+            Assert.Equal("Download cancelled", (await cancelled.WaitAsync(timeout.Token)).ErrorMessage);
+            Assert.DoesNotContain(cancelledProgress, update => update.IsAcquired);
+            Assert.False(File.Exists(Root("trace")));
+            Assert.True(limiter.IsSaturated);
+        }
+        finally
+        {
+            limiter.Release();
+        }
+
+        Assert.True((await remaining.WaitAsync(timeout.Token)).Success);
+        Assert.Single(Invocations());
+        Assert.Single(remainingProgress, update => update.IsAcquired);
+        Assert.False(limiter.IsSaturated);
+    }
+
+    [UnixProcessTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunnerCancelsWaiterAndProcessTreeAndReusesPermit(bool expireFirst)
+    {
+        var limiter = SinglePermit();
+        var timeoutClock = new ManualTimeoutClock();
+        var killing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var releaseKill = new ManualResetEventSlim();
+        var (downloads, _, _) = Setup("", "queue", limiter: limiter, clock: timeoutClock,
+            terminate: expireFirst ? process =>
+            {
+                killing.SetResult();
+                Assert.True(releaseKill.Wait(TimeSpan.FromSeconds(10)));
+                process.Kill(entireProcessTree: true);
+            } : null);
+        await using var provider = new ServiceCollection()
+            .AddLogging()
+            .AddScoped<IDownloadService>(_ => downloads)
+            .BuildServiceProvider();
+        var clock = new DownloadJobRunnerTests.ObservingClock();
+        using var runner = DownloadJobRunnerTests.Runner(provider, clock);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await runner.StartAsync(deadline.Token);
+        var owner = DownloadJobOwner.ForBrowser("browser");
+        var running = Assert.Single(runner.Submit(owner,
+            [new(new() { Url = Video + "&hold=1" })], null, deadline.Token).Jobs);
+        try
+        {
+            await clock.WaitForRow(runner, owner, running.Id, row => row.Progress?.Percent == 25);
+            var waiting = Assert.Single(runner.Submit(owner, [new(new() { Url = Video })], null, deadline.Token).Jobs);
+            await clock.WaitForRow(runner, owner, waiting.Id,
+                row => row.Progress?.StatusMessage == "Waiting for another download to finish...");
+            Assert.Equal(DownloadJobState.Queued, Assert.Single(runner.List(owner), row => row.Id == waiting.Id).State);
+            var output = Assert.Single(Invocations()).Split('|')[1];
+            Assert.True(File.Exists(output + ".part"));
+            using var parent = Process.GetProcessById(int.Parse(File.ReadAllText(Root("pid"))));
+            using var child = Process.GetProcessById(int.Parse(File.ReadAllText(Root("descendant"))));
+
+            Assert.True(runner.Cancel(owner, waiting.Id));
+            Assert.Equal(DownloadJobState.Cancelled, (await clock.WaitTerminal(runner, owner, waiting.Id)).State);
+            Assert.Single(Invocations());
+            Assert.True(limiter.IsSaturated);
+            if (expireFirst)
+            {
+                timeoutClock.ExpireFirst();
+                await killing.Task.WaitAsync(deadline.Token);
+            }
+            Assert.True(runner.Cancel(owner, running.Id));
+            releaseKill.Set();
+            var finished = await clock.WaitTerminal(runner, owner, running.Id);
+            Assert.Equal(expireFirst ? DownloadJobState.Failed : DownloadJobState.Cancelled, finished.State);
+            Assert.Equal(expireFirst ? "Download timed out after 180 minutes" : "Download cancelled", finished.Diagnostic);
+            await Task.WhenAll(parent.WaitForExitAsync(deadline.Token), child.WaitForExitAsync(deadline.Token));
+            Assert.False(File.Exists(output + ".part"));
+            Assert.Empty(limiter.ActiveTokens);
+
+            var next = Assert.Single(runner.Submit(owner, [new(new() { Url = Video })], null, deadline.Token).Jobs);
+            Assert.Equal(DownloadJobState.Done, (await clock.WaitTerminal(runner, owner, next.Id)).State);
+            Assert.Equal(2, Invocations().Length);
+            Assert.False(limiter.IsSaturated);
+        }
+        finally
+        {
+            releaseKill.Set();
+            await runner.StopAsync(deadline.Token);
+        }
+    }
+
+    private sealed class ManualTimeoutClock : TimeProvider
+    {
+        private Action? _expireFirst;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Interlocked.CompareExchange(ref _expireFirst, () => callback(state), null);
+            return base.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+
+        public void ExpireFirst() => _expireFirst!();
+    }
+
+    private static DownloadLimiter SinglePermit() => new(Options.Create(new YtDlpOptions { MaxConcurrentDownloads = 1 }));
+
+    [UnixProcessFact]
+    public async Task UnlimitedLimiterAcquiresEveryRequestWithoutWaiting()
+    {
+        var (downloads, _, _) = Setup("", "hold", maxConcurrentDownloads: 0);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var firstProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+        var secondProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+        var first = downloads.DownloadAsync(new() { Url = Video }, firstProgress.Enqueue, timeout.Token);
+        var second = downloads.DownloadAsync(new() { Url = Video }, secondProgress.Enqueue, timeout.Token);
+        while (!File.Exists(Root("trace")) || Invocations().Length < 2) await Task.Delay(10, timeout.Token);
+        Assert.Contains(firstProgress, update => update.IsAcquired);
+        Assert.Contains(secondProgress, update => update.IsAcquired);
+        File.WriteAllText(Root("release"), "");
+        Assert.All(await Task.WhenAll(first, second), result => Assert.True(result.Success));
     }
 
     [UnixProcessFact]
@@ -334,7 +468,7 @@ public sealed class DownloadCookieTests : IDisposable
     }
 
     private (DownloadService Downloads, CookieStore Cookies, LoggingService Log) Setup(string error, string mode,
-        Action<Process>? terminate = null)
+        Action<Process>? terminate = null, int maxConcurrentDownloads = 4, DownloadLimiter? limiter = null, TimeProvider? clock = null)
     {
         File.WriteAllText(Root("error"), error);
         File.WriteAllText(Root("mode"), mode);
@@ -360,6 +494,29 @@ public sealed class DownloadCookieTests : IDisposable
               thumbnail-error-aac) out="${out%.mp4}.aac" ;;
               thumbnail-error*) out="${out%.mp4}.webm" ;;
             esac
+            if [ "$(cat "$root/mode")" = "queue" ]; then
+              printf 'anonymous|%s\n' "$out" >> "$root/trace"
+              case "$2" in
+                *hold=1*)
+                  mkfifo "$root/gate"
+                  (read -r line < "$root/gate") &
+                  echo "$!" > "$root/descendant"
+                  echo "$$" > "$root/pid"
+                  touch "$out.part"
+                  printf '%s\n' 'download-progress:25%|10MiB|N/A|1MiB/s|00:05'
+                  wait
+                  ;;
+                *) touch "$out" ;;
+              esac
+              exit 0
+            fi
+            if [ "$(cat "$root/mode")" = "hold" ]; then
+              printf 'anonymous|%s\n' "$out" >> "$root/trace"
+              touch "$out.part" "$root/ready"
+              while [ ! -f "$root/release" ]; do sleep 0.01; done
+              touch "$out"
+              exit 0
+            fi
             if [ -z "$cookies" ]; then
               printf 'anonymous|%s\n' "$out" >> "$root/trace"
               case "$(cat "$root/mode")" in
@@ -381,6 +538,7 @@ public sealed class DownloadCookieTests : IDisposable
             printf '%s\n' 'download-progress:25%|10MiB synthetic-secret|N/A|1MiB/s synthetic-secret|00:05 synthetic-secret'
             case "$(cat "$root/mode")" in
               success) touch "$out" ;;
+              hold) touch "$out.part" "$root/ready"; while [ ! -f "$root/release" ]; do sleep 0.01; done; touch "$out" ;;
               failure) touch "$out.part"; printf "%s\n" "ERROR: [youtube] abcdefghijk: Sign in to confirm you're not a bot. synthetic-secret" >&2; exit 1 ;;
               cancel) echo "$$" > "$root/pid"; touch "$out.part" "$root/ready"; exec sleep 30 ;;
               inherited-pipes) touch "$out"; sleep 10 & echo "$!" > "$root/descendant" ;;
@@ -389,10 +547,10 @@ public sealed class DownloadCookieTests : IDisposable
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
-        var options = Options.Create(new YtDlpOptions { ExecutablePath = executable });
+        var options = Options.Create(new YtDlpOptions { ExecutablePath = executable, MaxConcurrentDownloads = maxConcurrentDownloads });
         var cookieStore = new CookieStore(Root("cookies"), new EphemeralDataProtectionProvider(), options, TimeProvider.System);
         var log = new LoggingService(Root("logs"));
-        return (new DownloadService(log, new DownloadStore(Root("downloads")), options, new DownloadLimiter(options), cookieStore)
+        return (new DownloadService(log, new DownloadStore(Root("downloads")), options, limiter ?? new DownloadLimiter(options), cookieStore, clock)
             { TerminateProcessOverride = terminate },
             cookieStore, log);
     }

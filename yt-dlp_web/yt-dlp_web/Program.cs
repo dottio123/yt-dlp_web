@@ -54,6 +54,9 @@ builder.Services.AddSingleton<DownloadLimiter>();
 
 // Register download service
 builder.Services.AddScoped<IDownloadService, DownloadService>();
+builder.Services.AddSingleton<DownloadJobRegistry>();
+builder.Services.AddSingleton<DownloadJobRunner>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<DownloadJobRunner>());
 builder.Services.AddSingleton<IMediaPreviewService, MediaPreviewService>();
 
 // Cache-busting versions for wwwroot assets (hashed once at startup)
