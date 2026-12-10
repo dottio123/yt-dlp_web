@@ -95,4 +95,63 @@ public class HistoryPresentationTests
         Assert.Equal(new[] { "alpha", "Bravo" }, HistoryPresentation.Filter(groups, "", "All", "Largest").Select(g => g.Title));
         Assert.Equal(new[] { "alpha", "Bravo" }, HistoryPresentation.Filter(groups, "", "All", "Name").Select(g => g.Title));
     }
+
+    [Theory]
+    [InlineData("Show_20261205_201616_5a3ebf16.f137.mp4", "f137")]
+    [InlineData("Show_20261205_201616_5a3ebf16.mp4", null)]
+    [InlineData("Show_20261205_201616_5a3ebf16.en.vtt", null)]
+    [InlineData("Song_20261205_201616_5a3ebf16.mp3", null)]
+    public void FormatDiscriminator_ReadsFormatIdSegment(string fileName, string? expected)
+    {
+        Assert.Equal(expected, HistoryPresentation.FormatDiscriminator(fileName));
+    }
+
+    [Fact]
+    public void FileBadges_GroupCollision_KeepsTokenFreeDiscriminator()
+    {
+        var groupFileNames = new[]
+        {
+            "Show_20261205_201616_5a3ebf16.mp4",
+            "Show_20261205_201616_5a3ebf16.f137.mp4",
+        };
+
+        var plainBadges = HistoryPresentation.FileBadges(groupFileNames[0], groupFileNames);
+        var f137Badges = HistoryPresentation.FileBadges(groupFileNames[1], groupFileNames);
+        var plainLabel = HistoryPresentation.FileLabel(groupFileNames[0], groupFileNames);
+        var f137Label = HistoryPresentation.FileLabel(groupFileNames[1], groupFileNames);
+
+        Assert.Equal(new[] { "Video", "MP4" }, plainBadges);
+        Assert.Equal(new[] { "Video", "MP4", "f137" }, f137Badges);
+        Assert.NotEqual(plainLabel, f137Label);
+        Assert.DoesNotContain("20261205_201616_5a3ebf16", f137Label);
+    }
+
+    [Fact]
+    public void FileBadges_GroupCollision_TwoFormatIdsStayDistinct()
+    {
+        var groupFileNames = new[]
+        {
+            "Show_20261205_201616_5a3ebf16.f137.mp4",
+            "Show_20261205_201616_5a3ebf16.f136.mp4",
+        };
+
+        Assert.Equal("Video \u00b7 MP4 \u00b7 f137", HistoryPresentation.FileLabel(groupFileNames[0], groupFileNames));
+        Assert.Equal("Video \u00b7 MP4 \u00b7 f136", HistoryPresentation.FileLabel(groupFileNames[1], groupFileNames));
+    }
+
+    [Fact]
+    public void FileBadges_GroupNoCollision_Unchanged()
+    {
+        var groupFileNames = new[] { "Show_20261205_201616_5a3ebf16.mp4" };
+
+        Assert.Equal(new[] { "Video", "MP4" }, HistoryPresentation.FileBadges(groupFileNames[0], groupFileNames));
+    }
+
+    [Fact]
+    public void FilterStatusMessage_OnlyZeroMatchesAnnounces()
+    {
+        Assert.Equal("No downloads match your filters", HistoryPresentation.FilterStatusMessage(0));
+        Assert.Equal(string.Empty, HistoryPresentation.FilterStatusMessage(1));
+        Assert.Equal(string.Empty, HistoryPresentation.FilterStatusMessage(5));
+    }
 }
