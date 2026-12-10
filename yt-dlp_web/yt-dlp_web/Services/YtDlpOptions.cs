@@ -6,6 +6,7 @@ public sealed class YtDlpOptions
 
     public string? ExecutablePath { get; set; }
     public string? DenoPath { get; set; }
+    public string? FfprobePath { get; set; }
     public bool AllowPrivateNetworkUrls { get; set; }
     public int TimeoutMinutes { get; set; } = 180;
     public int MaxConcurrentDownloads { get; set; } = 4;

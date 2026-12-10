@@ -103,6 +103,7 @@ docker compose up -d               # http://localhost:7022
 - `CleanupIntervalMinutes` (`YtDlp__CleanupIntervalMinutes`): default `60`, minimum `5`. Interval between cleanup sweeps.
 - `ExecutablePath` (`YtDlp__ExecutablePath`): full path to yt-dlp executable. Defaults to `/usr/local/bin/yt-dlp` in container and `tools/yt-dlp.exe` on Windows.
 - `DenoPath` (`YtDlp__DenoPath`): full path to the `deno` executable (optional). Its directory is prepended to PATH for yt-dlp. When empty, yt-dlp is given `--js-runtimes node` (the container ships Node.js for YouTube extraction).
+- `FfprobePath` (`YtDlp__FfprobePath`): full path to the `ffprobe` executable. Defaults to `ffprobe` (container has it via the ffmpeg package); on Windows uses `tools/ffprobe.exe` when it exists, else `ffprobe`.
 - Kestrel listens on `http://0.0.0.0:8080` (appsettings + `ASPNETCORE_URLS`). HTTPS/HSTS are expected to be terminated by a reverse proxy.
 - YouTube cookie features require HTTPS or a loopback browser host (`localhost`, `127.0.0.1`, or `[::1]`). The browser ID uses `__Host-ytdlp_browser` with Secure, HttpOnly, SameSite=Lax, and Path=/.
 

@@ -1,11 +1,14 @@
 @page "/history"
 @rendermode InteractiveServer
+@implements IDisposable
 @using yt_dlp_web.Services
 @using Microsoft.JSInterop
 @using System.Runtime.CompilerServices
+@using System.Threading
 @inject IDownloadStore Store
 @inject NavigationManager Nav
 @inject IJSRuntime JSRuntime
+@inject IMediaDetailsService DetailsService
 @inject ILogger<History> Logger
 
 <PageTitle>YT-DLP Web | History</PageTitle>
@@ -156,7 +159,16 @@ else
                                     </button>
                                     <div class="overflow-hidden" style="min-width: 0;">
                                         <div class="fw-semibold text-truncate history-title-cell" title="@group.MainFile.Name">@group.Title</div>
-                                        <div class="text-xs text-muted font-monospace tabular-nums">@group.Token</div>
+                                        <div class="text-xs text-muted text-truncate" style="min-width: 0;" title="@GroupDetailsTooltip(group)">
+                                            @if (groupDetails.TryGetValue(group, out var detailsLine))
+                                            {
+                                                @detailsLine
+                                            }
+                                            else
+                                            {
+                                                <span class="font-monospace tabular-nums">@group.Token</span>
+                                            }
+                                        </div>
                                     </div>
                                 </div>
                             </td>
@@ -343,9 +355,14 @@ else
 
 @code {
     private List<DownloadGroup> groups = new();
+    private Dictionary<DownloadGroup, string> groupDetails = new(ReferenceEqualityComparer.Instance);
     private Dictionary<DownloadGroup, bool> groupExpanded = new(ReferenceEqualityComparer.Instance);
     private bool isLoading = true;
     private string? actionError;
+
+    private CancellationTokenSource? probeCts;
+    private bool _disposed;
+    private bool _rendered;
 
     // Toolbar state
     private string searchTerm = string.Empty;
@@ -364,6 +381,14 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            _rendered = true;
+            // Probe main files only after the component is interactive. Never during SSR prerender,
+            // so a cancelled prerender probe cannot poison the cache with null.
+            _ = ProbeGroupsAsync(groups);
+        }
+
         if (SelectAllRef is not null)
         {
             try
@@ -382,6 +407,13 @@ else
     }
 
     private string GroupKey(DownloadGroup group) => group.Token ?? group.MainFile.Name;
+
+    private string GroupDetailsTooltip(DownloadGroup group)
+    {
+        if (groupDetails.TryGetValue(group, out var detailsLine))
+            return group.Token is not null ? $"{detailsLine} — {group.Token}" : detailsLine;
+        return group.Token ?? string.Empty;
+    }
 
     private string GroupDomId(DownloadGroup group) =>
         group.Token is not null
@@ -514,6 +546,12 @@ else
         // Drop selections for groups no longer visible after search/filter/refresh.
         var visibleKeys = new HashSet<string>(groups.Select(GroupKey), StringComparer.Ordinal);
         selectedGroupKeys.IntersectWith(visibleKeys);
+
+        // New group instances on refresh: drop stale details and probe the main files off the render path.
+        // Only probe once the component is interactive (OnAfterRenderAsync); never during SSR prerender.
+        groupDetails.Clear();
+        if (_rendered)
+            _ = ProbeGroupsAsync(groups);
     }
 
     private void ToggleGroup(DownloadGroup group)
@@ -645,6 +683,86 @@ else
             len = len / 1024;
         }
         return $"{len:0.##} {sizes[order]}";
+    }
+
+    private async Task ProbeGroupsAsync(IReadOnlyList<DownloadGroup> groups)
+    {
+        // Cancel and dispose the previous probe pass before starting a new one.
+        var previous = Interlocked.Exchange(ref probeCts, null);
+        if (previous is not null)
+        {
+            previous.Cancel();
+            try { previous.Dispose(); } catch { }
+        }
+
+        var cts = new CancellationTokenSource();
+        probeCts = cts;
+        var ct = cts.Token;
+
+        try
+        {
+            var probeTasks = groups
+                .Where(g => MediaFileTypes.IsPlayable(g.MainFile.Name))
+                .Select(g => ProbeGroupAsync(g, ct))
+                .ToList();
+
+            await Task.WhenAll(probeTasks);
+        }
+        catch (OperationCanceledException)
+        {
+            // Refresh or dispose cancelled the probes.
+        }
+        finally
+        {
+            if (ReferenceEquals(probeCts, cts))
+            {
+                probeCts = null;
+                // Dispose the CTS when this pass completes normally, not only on refresh/dispose.
+                try { cts.Dispose(); } catch { }
+            }
+        }
+    }
+
+    private async Task ProbeGroupAsync(DownloadGroup group, CancellationToken ct)
+    {
+        if (_disposed || ct.IsCancellationRequested)
+            return;
+
+        if (!Store.TryResolve(group.MainFile.Name, out var fullPath))
+            return;
+
+        var details = await DetailsService.GetAsync(fullPath, ct);
+        if (details is null || _disposed || ct.IsCancellationRequested)
+            return;
+
+        var line = MediaDetailsFormatter.Format(details, group.MainFile.Name);
+        groupDetails[group] = line;
+        // Flush immediately so each row updates within about a second of its probe finishing.
+        await ScheduleRefreshAsync(ct);
+    }
+
+    private async Task ScheduleRefreshAsync(CancellationToken ct)
+    {
+        if (_disposed || ct.IsCancellationRequested)
+            return;
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException) { }
+        catch (OperationCanceledException) { }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        var cts = Interlocked.Exchange(ref probeCts, null);
+        if (cts is not null)
+        {
+            cts.Cancel();
+            try { cts.Dispose(); } catch { }
+        }
+        GC.SuppressFinalize(this);
     }
 
     private sealed class ReferenceEqualityComparer : IEqualityComparer<DownloadGroup>
