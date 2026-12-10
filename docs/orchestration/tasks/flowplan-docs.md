@@ -1,0 +1,17 @@
+# Task flowplan-docs: write the project's Flowplan pages (Markdown files only)
+
+The user wants their Flowplan page "YT-DLP Web" updated: thorough and human readable, about the whole project. You write Markdown files; the Lead pastes them into Flowplan. You have no Flowplan access and need none.
+
+## Write these files in docs/orchestration/flowplan/
+1. `main.md` — the "YT-DLP Web" page (the hub). Sections, in plain friendly English for a self-hoster, not a developer: what it is and who it's for; feature tour (downloading video/audio, formats and quality incl. 4K and "Up to" ceilings, clip a time range, SponsorBlock, subtitles/embedding options, download queue/batch with keep-running, History with video details, playback, ZIP of a group, Logs, YouTube cookies, PWA, dark/light theme, nightly yt-dlp updates, cleanup/retention and disk guard); how to run it (Docker Compose pulling ghcr.io/dottio123/yt-dlp_web, port 7022 -> 8080, ./config volume, reverse proxy/HTTPS note, Caddy example exists); settings table (every `YtDlp__*` env var from AGENTS.md with default and plain-language meaning); security notes (no auth by design: keep behind a proxy or private network; protect config/keys; private-network URL blocking); version history (one line per release, newest first, v1.5.0 on 2026-12-10 at top: read CHANGELOG.md and `git tag`); how it's built (see 2.); links (GitHub repo https://github.com/dottio123/yt-dlp_web, releases, GHCR image, yt-dlp upstream https://github.com/yt-dlp/yt-dlp).
+2. `info.md` — replaces the "Info" sub-page. Keep its spirit (an experiment in AI-built software, human direction, AI writes the code; started in Visual Studio with GitHub Copilot, then Google Antigravity with Gemini and Claude). Bring it up to date: work is now run by a lead AI coordinator in Ghostex that plans, routes and reviews, handing tasks to worker agents (OpenCode with DeepSeek V4.1 Flash via OpenCode Go and free models, OpenAI Codex, Gemini in Antigravity, Claude), with every change reviewed by a stronger model and UI changes checked by Gemini before the user's visual check; the user approves designs and does visual review. Get facts from docs/orchestration/STATE.md and git history; do not invent numbers. Fix the yt-dlp credit: the upstream is the yt-dlp project (https://github.com/yt-dlp/yt-dlp), not a single person.
+3. `compose.md` — replaces the "yaml Example" sub-page: the current production compose from `docker-compose.yml` (pulls GHCR, `IMAGE_TAG`, port 7022 -> 8080, restart, init, log rotation, ./config) with short comments, plus a note that the old example (port 80, local image name, yt-net network) is outdated.
+4. `changelog.md` — body for the "Changelogs" page: the full CHANGELOG.md content, newest first, cleaned into readable Markdown.
+
+## Rules
+- Flowplan Markdown: standard Markdown, tables ok, fenced code with a language (```yaml, ```bash). No HTML. Start each file with a single `# Title` line.
+- No personal data, secrets, keys, internal hostnames or file paths from this machine. No private repo paths beyond the public GitHub/GHCR links.
+- Facts only from the repo (README.md, AGENTS.md, CHANGELOG.md, docker-compose.yml, docs/, docs/orchestration/STATE.md, git log). Where unsure, leave it out.
+
+## Report
+Commit only those 4 files on master is NOT allowed: work in a worktree branch `docs/flowplan`, commit, push `origin HEAD:docs/flowplan`, write docs/orchestration/reports/flowplan-docs.md (5 lines max: files, word counts) and end your turn with it. Do not publish pages. Report tersely.
