@@ -11,12 +11,15 @@
                 </div>
                 <div class="flex-grow-1 min-width-0">
                     <h5 class="fw-semibold mb-1" style="color: var(--status-error-text);">Download Failed</h5>
-                    <p class="text-main small mb-2">@Error</p>
+                    @if (ShowErrorMessage)
+                    {
+                        <p class="text-main small mb-2">@Error</p>
+                    }
                     @if (!string.IsNullOrWhiteSpace(ErrorHint))
                     {
                         <p class="text-secondary small mb-3">Next: @ErrorHint</p>
                     }
-                    @if (!string.IsNullOrWhiteSpace(ErrorDetails))
+                    @if (ShowDetails)
                     {
                         <details class="small mb-3">
                             <summary class="text-secondary">Details</summary>
@@ -51,4 +54,13 @@
     [Parameter] public string? ErrorDetails { get; set; }
     [Parameter] public bool CanRetry { get; set; }
     [Parameter] public EventCallback OnRetry { get; set; }
+
+    // The heading already says "Download Failed"; repeating a bare generic message under it is noise.
+    private bool ShowErrorMessage =>
+        !string.IsNullOrWhiteSpace(Error) &&
+        !string.Equals(Error.Trim().TrimEnd('.'), "Download failed", StringComparison.OrdinalIgnoreCase);
+
+    private bool ShowDetails =>
+        !string.IsNullOrWhiteSpace(ErrorDetails) &&
+        !string.Equals(ErrorDetails.Trim(), (Error ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
 }
