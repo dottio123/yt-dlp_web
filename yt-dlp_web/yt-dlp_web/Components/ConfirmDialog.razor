@@ -57,13 +57,27 @@
         }
         else if (!IsOpen && _wasOpen)
         {
-            _wasOpen = false;
-            try
-            {
-                await JS.InvokeVoidAsync("ytDialog.close", dialogRef);
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+            await CloseAsync();
         }
+    }
+
+    // Awaits the actual close: ytDialog.close closes the native modal and
+    // restores focus to the opener (dialog.js), and this task completes only
+    // once that interop has finished. Callers that must move focus after the
+    // dialog is gone (focusing outside an open modal can fail, and the
+    // opener restoration would override an earlier focus) await this first
+    // and focus afterwards, instead of racing render passes. Idempotent:
+    // a no-op when the dialog is not open.
+    public async Task CloseAsync()
+    {
+        if (!_wasOpen)
+            return;
+        _wasOpen = false;
+        try
+        {
+            await JS.InvokeVoidAsync("ytDialog.close", dialogRef);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
     }
 
     private Task HandleConfirm() => OnConfirm.InvokeAsync();
@@ -75,15 +89,7 @@
 
     public async ValueTask DisposeAsync()
     {
-        if (_wasOpen)
-        {
-            _wasOpen = false;
-            try
-            {
-                await JS.InvokeVoidAsync("ytDialog.close", dialogRef);
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
-        }
+        await CloseAsync();
         _dotNetRef?.Dispose();
         _dotNetRef = null;
     }

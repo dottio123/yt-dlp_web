@@ -8,16 +8,6 @@ public enum HistoryFocusTarget
     Search,
 }
 
-// Staged error-focus progression (see AdvanceErrorFocus): an error reported
-// alongside a successful removal is focused only after the confirm dialog
-// has closed, never in the render that closes it.
-public enum HistoryErrorFocusStage
-{
-    None,
-    Pending,
-    AfterClose,
-}
-
 public static class HistoryPresentation
 {
     public const string CheckingDetails = "Checking details\u2026";
@@ -118,20 +108,6 @@ public static class HistoryPresentation
         failureError is not null
             ? (null, failureError)
             : (successMessage, refreshError);
-
-    // Advances the staged error focus by one render pass. The pass that
-    // closes the confirm dialog only promotes Pending -> AfterClose (the
-    // dialog is still closing/restoring opener focus then, and focusing an
-    // element outside the open modal can fail); the following pass, with the
-    // dialog fully closed, reports FocusError so the error callout is focused
-    // last and keeps final focus.
-    public static (HistoryErrorFocusStage Next, bool FocusError) AdvanceErrorFocus(HistoryErrorFocusStage stage) =>
-        stage switch
-        {
-            HistoryErrorFocusStage.Pending => (HistoryErrorFocusStage.AfterClose, false),
-            HistoryErrorFocusStage.AfterClose => (HistoryErrorFocusStage.None, true),
-            _ => (HistoryErrorFocusStage.None, false),
-        };
 
     // Where focus lands after a confirmed delete. When a successful removal
     // is reported together with a refresh error, the error wins focus;
