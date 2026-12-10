@@ -53,6 +53,7 @@
     <script src="options.js?v=@FileVersion.Version("options.js")"></script>
     <script src="textarea.js?v=@FileVersion.Version("textarea.js")"></script>
     <script src="dialog.js?v=@FileVersion.Version("dialog.js")"></script>
+    <script src="js/reconnect.js?v=@FileVersion.Version("js/reconnect.js")"></script>
     <HeadOutlet />
 </head>
 
@@ -61,31 +62,19 @@
     <Routes />
     <script>
         window.ytDlp = window.ytDlp || {};
-        window.ytDlp.circuitRetentionMinutes = @Options.Value.CircuitRetentionMinutes;
-        window.ytDlp.circuitRetentionMs = @(Math.Max(3, Options.Value.CircuitRetentionMinutes) * 60_000);
+        window.ytDlp.circuitRetentionMinutes = @Math.Max(3, Options.Value.CircuitRetentionMinutes);
     </script>
-    <script src="_framework/blazor.web.js" data-autostart="false"></script>
+    <script src="_framework/blazor.web.js" autostart="false"></script>
     <script>
         (function () {
-            var retentionMs = window.ytDlp?.circuitRetentionMs ?? 1800000;
+            var minutes = window.ytDlp?.circuitRetentionMinutes ?? 30;
             var retryIntervalMs = 3000;
-            var maxRetries = Math.max(1, Math.floor(retentionMs / retryIntervalMs));
+            var maxRetries = Math.max(1, Math.floor(minutes * 60000 / retryIntervalMs));
             Blazor.start({
-                reconnectionOptions: {
-                    retryInterval: retryIntervalMs,
-                    maxRetries: maxRetries,
-                    maxRetryDelay: Math.min(20000, retentionMs),
-                    reconnectionHandler: {
-                        onConnectionDown: function (connection, error) {
-                            document.documentElement.setAttribute('data-ytdlp-reconnecting', '1');
-                        },
-                        onConnectionUp: function (connection) {
-                            document.documentElement.removeAttribute('data-ytdlp-reconnecting');
-                        },
-                        onConnectionRetried: function (connection, retry) { },
-                        onConnectionFailed: function (connection, error) {
-                            window.location.reload();
-                        }
+                circuit: {
+                    reconnectionOptions: {
+                        maxRetries: maxRetries,
+                        retryIntervalMilliseconds: retryIntervalMs
                     }
                 }
             });
