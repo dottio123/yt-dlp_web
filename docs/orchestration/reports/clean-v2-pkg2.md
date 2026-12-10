@@ -1,0 +1,98 @@
+# Clean code wave 2 — Package 2: Browser interop ownership
+
+Branch `chore/clean-interop` from `origin/master` (`d11b5c0`). Only the files
+Package 2 lists were changed in production code, plus a new Node test harness
+and this report (the brief requires tests; the package lists no test file and
+the behaviours are JS-side, so `tests/js/browser-interop.test.js` using the
+built-in `node:test` runner was added — no new dependencies).
+
+## Findings
+
+### 1. Instance tokens for register/teardown (notify, nav, sticky bar) — DONE (notify/nav), ALREADY FIXED (sticky)
+
+Re-checked against current code and reproduced in Node before the fix:
+`init(old) → init(new) → dispose()` left the new DotNet ref with no calls and
+removed all three listeners (`focus`/`blur`/`visibilitychange`).
+
+- `wwwroot/notify.js`: `init(ref, token)` stores `ownerToken`;
+  `dispose(token)` returns early on token mismatch, leaving the replacement's
+  callback and all three listeners intact. Tokenless dispose keeps the legacy
+  unconditional teardown. Owner dispose clears ref, token and listeners.
+- `Components/Home/DownloadNotifier.razor`: per-instance `notifyToken`
+  (`Guid.NewGuid().ToString("N")`, same pattern as the sticky bar) passed to
+  `ytNotify.init` and to both `ytNotify.dispose` call sites (dispose-while-
+  pending and `DisposeAsync`).
+- `wwwroot/nav.js` + `Components/Layout/NavMenu.razor`: already owner-scoped
+  by DotNetObjectReference identity (prior review fix); upgraded to an
+  explicit token — `watchMobileDrawer(ref, token)` /
+  `unwatchMobileDrawer(ref, token)` with the token checked first and the ref
+  check kept as the no-token fallback. `NavMenu` passes `_mobileNavToken` at
+  both watch/unwatch sites and in the disposed-while-registering teardown.
+- Sticky bar: already token-scoped (`stickyToken` in
+  `DownloadStickyBar.razor`, token check in `stickybar.js` `unwatch`) —
+  verified, no change needed there; `DownloadStickyBar.razor` is untouched.
+  A regression test covers old-watch/new-watch/old-unwatch ordering.
+
+### 2. Single reconnect-modal observer publishing the recovered transition — DONE
+
+- `wwwroot/js/reconnect.js` is now the only observer of
+  `#components-reconnect-modal`. It captures the initial show state when
+  watching starts (preserving the case where the modal is already showing),
+  and on a show → clear transition publishes a `yt-circuit-recovered` window
+  event (`CustomEvent`), exactly once per falling edge.
+- Terminal failure wins: if the failed/rejected classes (or failure text) are
+  present in the same mutation batch, the existing disconnect + `/healthz`
+  poll/reload path runs and **nothing is published**. The initial-failure
+  path is unchanged (`polling` guard, observer still created as before).
+- `wwwroot/stickybar.js`: removed its own modal `MutationObserver`
+  (`modalObserver`/`reconnectShowing`/`stopReconnectWatch` deleted). It now
+  subscribes once to `yt-circuit-recovered` (in `ensureReconnectWatch`, bound
+  at watch time) alongside the existing Blazor `circuitreconnected`
+  subscription; both call `replay()`. First-watch sync is preserved:
+  `watch()` still replays immediately, `current()` still live-computes, and
+  the recovered subscription is bound once and left across `unwatch`
+  (`replay()` no-ops with no owner; next watch re-reads state).
+  `.NET` dedupes identical visibility values, so a double replay
+  (circuitreconnected + recovered) is harmless, as before.
+
+### 3. Sticky observer callback: one geometry read/send per callback — DONE
+
+`onEntries` no longer loops the entries: empty callbacks return early;
+otherwise `computeNotFullyVisible()` runs once and one invoke is sent. The
+result is stored in `latestNotFullyVisible` before invoking (invoke already
+swallows errors), so the latest state stays available for replay even when
+the browser callback fails — covered by a test with a throwing invoke plus
+the target-gone fallback in `current()`.
+
+## Tests
+
+- New `tests/js/browser-interop.test.js` (Node built-in test runner, fake
+  window/document in a `vm` sandbox): **8 tests, 8 passed** — notify
+  old/new/old-dispose, notify legacy tokenless dispose, nav
+  old/new/old-unwatch, sticky one-read/one-send (+ empty callback + throwing
+  invoke keeps latest), sticky token-scoped unwatch, reconnect recovered
+  transition (single modal observer, rising edge publishes nothing, falling
+  edge replays once), recovered after modal-already-showing first watch,
+  terminal failure (no publish, observer disconnected, one `/healthz` fetch,
+  one reload).
+- `node --check` clean on `notify.js`, `nav.js`, `stickybar.js`,
+  `js/reconnect.js`.
+- .NET (Docker SDK 8 fallback from AGENTS.md, csproj built directly):
+  `dotnet test` — **714 passed, 0 failed**.
+- Pre-fix Node reproduction (scratch, not committed) confirmed both live
+  bugs: notify replacement got zero calls with all listeners removed; a
+  3-entry sticky callback caused 3 geometry reads + 3 invokes.
+
+Untested: no live-browser check (per brief: no screenshots/Live pages) — the
+real Blazor modal class lifecycle and `CustomEvent` dispatch are covered only
+by the fake-DOM harness; enhanced-navigation re-registration ordering is
+covered at the JS level, not in a browser.
+
+## Diff stat
+
+Production files (6): 83 insertions, 44 deletions —
+`DownloadNotifier.razor`, `NavMenu.razor`, `wwwroot/notify.js`,
+`wwwroot/nav.js`, `wwwroot/stickybar.js`, `wwwroot/js/reconnect.js`.
+Plus `tests/js/browser-interop.test.js` (new, 346 lines) and this report.
+`DownloadStickyBar.razor` unchanged (finding 1 sticky part already fixed).
+No UI layout changes; behaviour changes only where the plan marks them.

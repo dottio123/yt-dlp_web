@@ -2,11 +2,23 @@
 // Keeps the default reconnect modal; watches it and, once reconnection has
 // failed, polls /healthz and reloads the page as soon as the server answers.
 // Guards ensure only one /healthz polling chain ever runs and stop after reload.
+// This is the only observer of the reconnect modal: when the modal's show class
+// clears without a terminal failure (a successful reconnect), it publishes the
+// 'yt-circuit-recovered' window event that stickybar.js subscribes its replay
+// to. Terminal failure publishes nothing (the page reloads instead).
 (function () {
     const HEALTH_URL = '/healthz';
     const POLL_INTERVAL_MS = 3000;
+    const RECOVERED_EVENT = 'yt-circuit-recovered';
 
     var polling = false;
+    var reconnectShowing = false;
+
+    function publishRecovered() {
+        try {
+            window.dispatchEvent(new CustomEvent(RECOVERED_EVENT));
+        } catch (e) { }
+    }
 
     function isReconnectFailed(modal) {
         var cl = modal.classList;
@@ -41,14 +53,29 @@
             setTimeout(startWatching, 500);
             return;
         }
+        try {
+            reconnectShowing = modal.classList.contains('components-reconnect-show');
+        } catch (e) {
+            reconnectShowing = false;
+        }
         if (isReconnectFailed(modal)) {
             pollHealthAndReload();
         }
         var observer = new MutationObserver(function () {
+            // Terminal failure wins over a simultaneous show-class clear: no
+            // recovered event, the /healthz poll + reload path owns the page.
             if (!polling && isReconnectFailed(modal)) {
                 observer.disconnect();
                 pollHealthAndReload();
+                return;
             }
+            if (polling) return;
+            var showing = false;
+            try {
+                showing = modal.classList.contains('components-reconnect-show');
+            } catch (e) { }
+            if (reconnectShowing && !showing) publishRecovered();
+            reconnectShowing = showing;
         });
         observer.observe(modal, {
             childList: true,

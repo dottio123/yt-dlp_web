@@ -8,6 +8,7 @@
 (function () {
     var STORAGE_KEY = 'yt_dlp_notify';
     var dotNetRef = null;
+    var ownerToken = null;
     var listening = false;
 
     function supported() {
@@ -96,8 +97,9 @@
     }
 
     window.ytNotify = {
-        init: function (ref) {
+        init: function (ref, token) {
             dotNetRef = ref || null;
+            ownerToken = token || null;
             if (!listening) {
                 document.addEventListener('visibilitychange', onVisibilityChange);
                 window.addEventListener('focus', onTabActivated);
@@ -110,7 +112,12 @@
                 Background: isBackground()
             };
         },
-        dispose: function () {
+        dispose: function (token) {
+            // Only the registered owner may tear down: a disposed component whose
+            // init was pending must not clear a replacement's callback/listeners
+            // when its late dispose arrives after the replacement registered
+            // (the stickybar.js/nav.js owner pattern). No token = legacy path.
+            if (token && ownerToken && token !== ownerToken) return;
             if (listening) {
                 document.removeEventListener('visibilitychange', onVisibilityChange);
                 window.removeEventListener('focus', onTabActivated);
@@ -118,6 +125,7 @@
                 listening = false;
             }
             dotNetRef = null;
+            ownerToken = null;
         },
         requestPermission: function () {
             if (!supported()) {

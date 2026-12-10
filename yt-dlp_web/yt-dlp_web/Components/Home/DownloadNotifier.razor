@@ -32,6 +32,10 @@
     private bool isBackground = true;
     private bool disposed;
     private DotNetObjectReference<DownloadNotifier>? notifyRef;
+    // Instance token scoping this component's JS listeners: cleanup from a disposed
+    // instance (e.g. its init was still pending) must not clear a replacement
+    // component's callback or listeners in notify.js.
+    private readonly string notifyToken = Guid.NewGuid().ToString("N");
     private readonly Queue<DownloadNotification> pending = new();
     private bool endReported;
     private bool? reportedEndState;
@@ -80,14 +84,14 @@
             notifyRef ??= DotNetObjectReference.Create(this);
             try
             {
-                var state = await JS.InvokeAsync<NotifyInitState>("ytNotify.init", notifyRef);
+                var state = await JS.InvokeAsync<NotifyInitState>("ytNotify.init", notifyRef, notifyToken);
                 if (disposed)
                 {
                     // Disposed while init was pending: JS listeners are bound now and
                     // DisposeAsync already ran, so tear them down here instead of leaking.
                     try
                     {
-                        await JS.InvokeVoidAsync("ytNotify.dispose");
+                        await JS.InvokeVoidAsync("ytNotify.dispose", notifyToken);
                     }
                     catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
                     return;
@@ -234,7 +238,7 @@
             notifyReady = false;
             try
             {
-                await JS.InvokeVoidAsync("ytNotify.dispose");
+                await JS.InvokeVoidAsync("ytNotify.dispose", notifyToken);
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
         }
