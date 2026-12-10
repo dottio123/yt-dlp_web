@@ -1,0 +1,6 @@
+# Task page-session-timeout-review2: re-review fix round 1 (read-only)
+
+PR: https://github.com/dottio123/yt-dlp_web/pull/36 (branch checked out here). Diff: `origin/master...HEAD`. Round 1 review: docs/orchestration/reports/page-session-timeout-review.md. Builder report: docs/orchestration/reports/page-session-timeout.md. Read-only: do NOT edit, commit or push anything except your report.
+1. Are round 1's 2 BLOCKERS and 1 SHOULD-FIX fixed? Check App.razor against the real .NET 8 blazor.web.js API again, and wwwroot/js/reconnect.js: failure detection (class and "Could not reconnect" text), /healthz polling stops after one reload (no reload loop, no runaway timers), works with the theme/options/PWA scripts.
+2. Browser check as in round 1: Docker on :7031, type a URL; a) `docker pause` 15 s + `unpause`: reconnects, URL kept; b) `docker restart`: page reloads by itself; c) no console errors on load. Stop/remove the container.
+Report: docs/orchestration/reports/page-session-timeout-review2.md, BLOCKER / SHOULD-FIX / NIT + browser a/b/c pass/fail, 10 lines max; end your turn with it. Do not publish pages. Report tersely. Logs over about 200 lines are never read whole: read only the failing lines.
