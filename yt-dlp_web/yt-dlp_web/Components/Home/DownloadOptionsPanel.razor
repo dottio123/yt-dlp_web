@@ -47,8 +47,12 @@
                         <div class="form-check"><input class="form-check-input" type="checkbox" id="embedMetadata" @bind="Options.EmbedMetadata" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedMetadata">Metadata</label></div>
                         <div class="form-check"><input class="form-check-input" type="checkbox" id="embedChapters" @bind="Options.EmbedChapters" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedChapters">Chapters</label></div>
                         <div class="form-check"><input class="form-check-input" type="checkbox" id="embedThumbnail" @bind="Options.EmbedThumbnail" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedThumbnail">Thumbnail</label></div>
-                        <div class="form-check"><input class="form-check-input" type="checkbox" id="embedSubs" @bind="Options.EmbedSubs" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedSubs">Subtitles</label></div>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" id="embedSubs" @bind="Options.EmbedSubs" @bind:after="HandleOptionsChanged" /><label class="form-check-label" for="embedSubs">@Options.EmbedSubsLabel</label></div>
                     </div>
+                    @if (Options.EmbedSubsHint is { } embedSubsHint)
+                    {
+                        <p class="options-hint">@embedSubsHint</p>
+                    }
                     <div class="form-check mt-2">
                         <input class="form-check-input" type="checkbox" id="downloadSubs" @bind="Options.DownloadSubs" @bind:after="HandleOptionsChanged" />
                         <label class="form-check-label" for="downloadSubs">Download Subtitles</label>
@@ -87,7 +91,6 @@
                         </label>
                     </div>
                     <p class="options-hint">Seconds (90), m:ss (1:30) or h:mm:ss (0:01:30).</p>
-                    <p class="options-hint">A clipped download saves its subtitles as separate files, cut to the clip.</p>
                     @if (MultipleUrls)
                     {
                         <p class="options-hint">Clip is disabled when more than one URL is entered.</p>

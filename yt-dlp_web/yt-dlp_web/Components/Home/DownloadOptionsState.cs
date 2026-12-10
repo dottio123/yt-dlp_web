@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace yt_dlp_web.Components.Home;
 
 public sealed class DownloadOptionsState
@@ -20,6 +22,20 @@ public sealed class DownloadOptionsState
         ["sponsor", "selfpromo", "interaction", "music_offtopic"];
     public bool ShowOptions { get; set; }
     public bool KeepRunning { get; set; }
+
+    /// <summary>Clip is on when either bound has text (a blank end means "to the end").</summary>
+    [JsonIgnore]
+    public bool IsClipping => !string.IsNullOrWhiteSpace(ClipStart) || !string.IsNullOrWhiteSpace(ClipEnd);
+
+    /// <summary>Clips keep subtitles as a separate trimmed file, so the option says so.</summary>
+    [JsonIgnore]
+    public string EmbedSubsLabel => IsClipping ? "Subtitles (separate .vtt file)" : "Subtitles";
+
+    /// <summary>Shown under the Embed subtitles option only while clipping.</summary>
+    [JsonIgnore]
+    public string? EmbedSubsHint => IsClipping
+        ? "Clips can't embed subtitles. They're saved as a separate .vtt file trimmed to the clip."
+        : null;
 }
 
 public sealed record DownloadResultSubtitle(string Url, string File);
