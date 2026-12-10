@@ -9,6 +9,7 @@ public sealed class MediaDetailsService : IMediaDetailsService
 {
     private const int CacheCap = 2000;
     private const int TimeoutSeconds = 10;
+    private const int FailureTtlMinutes = 5;
 
     private readonly IMediaDetailsRunner _runner;
     private readonly ILogger<MediaDetailsService> _logger;
@@ -16,19 +17,23 @@ public sealed class MediaDetailsService : IMediaDetailsService
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _semaphore = new(2, 2);
     private readonly int _cacheCap;
+    private readonly TimeSpan _failureTtl;
+    private readonly Func<DateTimeOffset> _now;
     private bool _ffprobeMissingLogged;
 
-    private sealed record CacheEntry(MediaDetails? Details, DateTime InsertedAt);
+    private sealed record CacheEntry(MediaDetails? Details, DateTimeOffset InsertedAt, bool IsFailure);
 
     public MediaDetailsService(IMediaDetailsRunner runner, IOptions<YtDlpOptions> options, ILogger<MediaDetailsService> logger)
-        : this(runner, options, logger, CacheCap) { }
+        : this(runner, options, logger, CacheCap, TimeSpan.FromMinutes(FailureTtlMinutes), () => DateTimeOffset.UtcNow) { }
 
-    internal MediaDetailsService(IMediaDetailsRunner runner, IOptions<YtDlpOptions> options, ILogger<MediaDetailsService> logger, int cacheCap)
+    internal MediaDetailsService(IMediaDetailsRunner runner, IOptions<YtDlpOptions> options, ILogger<MediaDetailsService> logger, int cacheCap, TimeSpan failureTtl, Func<DateTimeOffset> now)
     {
         _runner = runner;
         _logger = logger;
         _ffprobePath = ResolveFfprobePath(options.Value);
         _cacheCap = cacheCap;
+        _failureTtl = failureTtl;
+        _now = now;
     }
 
     public async Task<MediaDetails?> GetAsync(string fullPath, CancellationToken ct)
@@ -50,18 +55,48 @@ public sealed class MediaDetailsService : IMediaDetailsService
 
         var key = $"{fullPath}|{info.Length}|{info.LastWriteTimeUtc:O}";
 
+        // Check cache. A failed entry is only honoured within its short TTL; after that it is
+        // treated as a miss so a transient failure is retried. A cancelled probe never writes
+        // to the cache, so it can never poison an entry.
         if (_cache.TryGetValue(key, out var entry))
-            return entry.Details;
+        {
+            if (entry.IsFailure && _now() - entry.InsertedAt > _failureTtl)
+            {
+                _cache.TryRemove(key, out _);
+            }
+            else
+            {
+                return entry.Details;
+            }
+        }
 
         await _semaphore.WaitAsync(ct);
         try
         {
             if (_cache.TryGetValue(key, out entry))
-                return entry.Details;
+            {
+                if (entry.IsFailure && _now() - entry.InsertedAt > _failureTtl)
+                    _cache.TryRemove(key, out _);
+                else
+                    return entry.Details;
+            }
 
-            var details = await ProbeAsync(fullPath, ct);
+            MediaDetails? details;
+            try
+            {
+                details = await ProbeAsync(fullPath, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // Caller cancelled (refresh/dispose): do not cache null.
+                return null;
+            }
 
-            _cache[key] = new CacheEntry(details, DateTimeOffset.UtcNow.DateTime);
+            var inserted = _now();
+            if (details is not null)
+                _cache[key] = new CacheEntry(details, inserted, false);
+            else
+                _cache[key] = new CacheEntry(null, inserted, true);
             EvictIfOverCap();
 
             return details;
@@ -95,13 +130,14 @@ public sealed class MediaDetailsService : IMediaDetailsService
         }
         catch (OperationCanceledException) when (timeoutCts.Token.IsCancellationRequested && !ct.IsCancellationRequested)
         {
+            // Timeout: real failure. Return null so GetAsync caches it with the short failure TTL.
             _logger.LogWarning("ffprobe timed out for {Path}", fullPath);
             return null;
         }
         catch (OperationCanceledException)
         {
-            // Caller cancelled (refresh/dispose); not an error.
-            return null;
+            // Caller cancelled: propagate so GetAsync does not cache null.
+            throw;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode is 2 or 123 or 126)
         {

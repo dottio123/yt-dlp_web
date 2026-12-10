@@ -362,6 +362,7 @@ else
 
     private CancellationTokenSource? probeCts;
     private bool _disposed;
+    private bool _rendered;
 
     // Toolbar state
     private string searchTerm = string.Empty;
@@ -380,6 +381,14 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            _rendered = true;
+            // Probe main files only after the component is interactive. Never during SSR prerender,
+            // so a cancelled prerender probe cannot poison the cache with null.
+            _ = ProbeGroupsAsync(groups);
+        }
+
         if (SelectAllRef is not null)
         {
             try
@@ -539,8 +548,10 @@ else
         selectedGroupKeys.IntersectWith(visibleKeys);
 
         // New group instances on refresh: drop stale details and probe the main files off the render path.
+        // Only probe once the component is interactive (OnAfterRenderAsync); never during SSR prerender.
         groupDetails.Clear();
-        _ = ProbeGroupsAsync(groups);
+        if (_rendered)
+            _ = ProbeGroupsAsync(groups);
     }
 
     private void ToggleGroup(DownloadGroup group)

@@ -194,6 +194,75 @@ public class MediaDetailsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetAsync_CancelledProbeThenRetry_ReProbesAndReturnsDetails()
+    {
+        var file = Path.Combine(_tempDir, "video.mp4");
+        File.WriteAllText(file, "data");
+
+        var first = new TaskCompletionSource<string?>();
+        var cts = new CancellationTokenSource();
+        _runner.Handler = (_, _, _) => first.Task;
+
+        // Cancel mid-probe: must return null and NOT cache it.
+        var probeTask = _service.GetAsync(file, cts.Token);
+        cts.Cancel();
+        Assert.Null(await probeTask);
+        Assert.Single(_runner.Calls);
+
+        // Retry without cancellation: must re-probe and return details.
+        _runner.Handler = (_, _, _) => Task.FromResult<string?>("""
+            { "format": { "duration": "10.0" }, "streams": [ { "codec_type": "video", "codec_name": "h264", "width": 1280, "height": 720 } ] }
+            """);
+        var result = await _service.GetAsync(file, CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(2, _runner.Calls.Count);
+    }
+
+    [Fact]
+    public async Task GetAsync_FailureRetriedAfterShortTtl()
+    {
+        // Inject a tiny failure TTL so the test does not wait minutes.
+        var failingService = new MediaDetailsService(
+            _runner,
+            Microsoft.Extensions.Options.Options.Create(new YtDlpOptions { FfprobePath = "ffprobe" }),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaDetailsService>.Instance,
+            cacheCap: 2000,
+            failureTtl: TimeSpan.FromMilliseconds(100),
+            now: () => DateTimeOffset.UtcNow);
+
+        var file = Path.Combine(_tempDir, "video.mp4");
+        File.WriteAllText(file, "data");
+
+        var callCount = 0;
+        _runner.Handler = (_, _, _) =>
+        {
+            callCount++;
+            return Task.FromResult<string?>(callCount >= 2
+                ? """
+                    { "format": { "duration": "10.0" }, "streams": [] }
+                    """
+                : null);
+        };
+
+        // First call: probes, fails, caches null with short TTL.
+        Assert.Null(await failingService.GetAsync(file, CancellationToken.None));
+        Assert.Equal(1, callCount);
+
+        // Second call within TTL: returns cached null, no new probe.
+        Assert.Null(await failingService.GetAsync(file, CancellationToken.None));
+        Assert.Equal(1, callCount);
+
+        // Wait past TTL.
+        await Task.Delay(150);
+
+        // Third call: TTL expired, re-probes and now succeeds.
+        var result = await failingService.GetAsync(file, CancellationToken.None);
+        Assert.NotNull(result);
+        Assert.Equal(2, callCount);
+    }
+
+    [Fact]
     public async Task GetAsync_CacheCapEvictsOldest()
     {
         // Inject a tiny cache cap (2) via the internal constructor so eviction is exercised.
@@ -201,7 +270,9 @@ public class MediaDetailsServiceTests : IDisposable
             _runner,
             Microsoft.Extensions.Options.Options.Create(new YtDlpOptions { FfprobePath = "ffprobe" }),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaDetailsService>.Instance,
-            cacheCap: 2);
+            cacheCap: 2,
+            failureTtl: TimeSpan.FromMinutes(5),
+            now: () => DateTimeOffset.UtcNow);
 
         var files = Enumerable.Range(0, 3).Select(i => Path.Combine(_tempDir, $"video{i}.mp4")).ToList();
         foreach (var f in files) File.WriteAllText(f, "data");
