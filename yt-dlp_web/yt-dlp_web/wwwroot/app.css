@@ -570,6 +570,10 @@ a:focus {
     color: var(--text-main);
 }
 
+.url-paste-btn {
+    font-weight: 500;
+}
+
 /* Multi-line URL box (layout C) */
 .url-textarea {
     min-height: 4.25rem;
@@ -930,6 +934,20 @@ a:focus {
 
     .options-summary-pills {
         margin-left: 0;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .home-actions {
+        flex: 1 1 100%;
+    }
+
+    .download-submit-btn {
+        width: 100%;
+    }
+
+    .options-chip {
+        min-height: 36px;
     }
 }
 

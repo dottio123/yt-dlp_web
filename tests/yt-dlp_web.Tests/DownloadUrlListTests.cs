@@ -42,6 +42,41 @@ public sealed class DownloadUrlListTests
     }
 
     [Theory]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("https://example.com/one", null)]
+    [InlineData("  \nhttps://example.com/one\n\n", null)]
+    [InlineData("https://example.com/one\nhttps://example.com/two", "2 of 25 links")]
+    public void CountLabelShowsOnlyFromTwoLinks(string? value, string? expected)
+    {
+        Assert.Equal(expected, DownloadUrlList.CountLabel(value));
+    }
+
+    [Theory]
+    [InlineData(true, false, "Enter", true)]
+    [InlineData(false, true, "Enter", true)]
+    [InlineData(true, true, "Enter", true)]
+    [InlineData(false, false, "Enter", false)]
+    [InlineData(true, false, "enter", false)]
+    [InlineData(true, false, "a", false)]
+    [InlineData(true, false, null, false)]
+    public void DownloadShortcutIsCtrlOrCmdPlusEnter(bool ctrlKey, bool metaKey, string? key, bool expected)
+    {
+        Assert.Equal(expected, DownloadUrlList.IsDownloadShortcut(ctrlKey, metaKey, key));
+    }
+
+    [Theory]
+    [InlineData("", "https://example.com/one", "https://example.com/one")]
+    [InlineData(null, "  https://example.com/one\nhttps://example.com/two  ", "https://example.com/one\nhttps://example.com/two")]
+    [InlineData("https://example.com/one\n", "https://example.com/two", "https://example.com/one\nhttps://example.com/two")]
+    [InlineData("https://example.com/one", null, "https://example.com/one")]
+    [InlineData("https://example.com/one", "", "https://example.com/one")]
+    public void MergePastedTextPutsClipboardOnItsOwnLine(string? current, string? pasted, string expected)
+    {
+        Assert.Equal(expected, DownloadUrlList.MergePastedText(current, pasted));
+    }
+
+    [Theory]
     [InlineData("ftp://example.com/v", false)]
     [InlineData("/relative", false)]
     [InlineData("https://example.com/v", true)]

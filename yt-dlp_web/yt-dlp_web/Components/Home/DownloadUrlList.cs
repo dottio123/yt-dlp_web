@@ -16,6 +16,26 @@ public static class DownloadUrlList
     public static bool IsHttpUrl(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
 
+    /// <summary>Batch counter for the URL box; shown only once a second link is entered.</summary>
+    public static string? CountLabel(string? value)
+    {
+        var count = Parse(value).Count;
+        return count >= 2 ? $"{count} of {MaxUrls} links" : null;
+    }
+
+    /// <summary>Ctrl/Cmd+Enter in the URL box submits, same as the Download button.</summary>
+    public static bool IsDownloadShortcut(bool ctrlKey, bool metaKey, string? key) =>
+        (ctrlKey || metaKey) && key == "Enter";
+
+    /// <summary>Pastes clipboard text into the box, on its own line when the box already has text.</summary>
+    public static string MergePastedText(string? current, string? pasted)
+    {
+        if (string.IsNullOrEmpty(pasted)) return current ?? string.Empty;
+        var trimmed = pasted.Trim();
+        if (string.IsNullOrWhiteSpace(current)) return trimmed;
+        return $"{current.TrimEnd()}\n{trimmed}";
+    }
+
     /// <summary>Returns a user-facing batch error, or null when the box can be submitted.</summary>
     public static string? Error(string? value)
     {

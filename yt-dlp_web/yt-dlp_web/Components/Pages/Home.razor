@@ -45,9 +45,23 @@
                     </svg>
                 </button>
             }
+            else if (string.IsNullOrEmpty(videoUrl) && clipboardPasteAvailable && !isSubmitting && !isUpdating)
+            {
+                <button class="btn url-clear-btn url-paste-btn" type="button" @onclick="PasteFromClipboard" title="Paste" aria-label="Paste links from clipboard">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="8" y="2" width="8" height="4" rx="1"></rect>
+                        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                        <polyline points="9 14 11 16 15 12"></polyline>
+                    </svg>
+                    <span>Paste</span>
+                </button>
+            }
         </div>
         <div class="url-meta" id="url-help">
-            <span class="url-count">@UrlCountLabel</span>
+            @if (UrlCountLabel is { } urlCountLabel)
+            {
+                <span class="url-count">@urlCountLabel</span>
+            }
             @if (!HasSecureBrowserId)
             {
                 <span class="url-note">Jobs stay in this tab only. Use HTTPS to keep jobs across reloads.</span>
@@ -93,8 +107,8 @@
 
     <!-- Actions & Options Toggle -->
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-        <div class="d-flex align-items-center flex-wrap gap-2">
-            <button type="button" class="btn btn-youtube" @onclick="StartDownload" disabled="@(!CanStartDownload)">
+        <div class="d-flex align-items-center flex-wrap gap-2 home-actions">
+            <button type="button" class="btn btn-youtube download-submit-btn" @onclick="StartDownload" disabled="@(!CanStartDownload)">
                 @if (isSubmitting)
                 {
                     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -109,24 +123,6 @@
                 }
                 <span>Download</span>
             </button>
-
-            <button type="button" class="btn btn-secondary" @onclick="ManualUpdate" disabled="@(isSubmitting || isUpdating || uploadingCookies)">
-                @if (isUpdating)
-                {
-                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                    <span>Updating...</span>
-                }
-                else
-                {
-                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="23 4 23 10 17 10"></polyline>
-                        <polyline points="1 20 1 14 7 14"></polyline>
-                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                    </svg>
-                    <span>Update yt-dlp</span>
-                }
-            </button>
-            <span class="small text-muted tabular-nums ms-1">@UpdateService.Status.ToDisplayText()</span>
         </div>
 
         <button class="btn btn-ghost" @onclick="toggleOptions" disabled="@uploadingCookies" type="button" aria-expanded="@(options.ShowOptions ? "true" : "false")" aria-controls="download-options-panel">
@@ -286,6 +282,25 @@
             <span class="text-secondary">
                 YouTube frequently updates its anti-scraping mechanisms. If downloads encounter issues, click <strong>Update yt-dlp</strong> to fetch the latest binary patches. Automatic checks also run daily at midnight.
             </span>
+            <div class="d-flex align-items-center flex-wrap gap-2 mt-3">
+                <button type="button" class="btn btn-secondary" @onclick="ManualUpdate" disabled="@(isSubmitting || isUpdating || uploadingCookies)">
+                    @if (isUpdating)
+                    {
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>Updating...</span>
+                    }
+                    else
+                    {
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="23 4 23 10 17 10"></polyline>
+                            <polyline points="1 20 1 14 7 14"></polyline>
+                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                        </svg>
+                        <span>Update yt-dlp</span>
+                    }
+                </button>
+                <span class="small text-muted tabular-nums">@UpdateService.Status.ToDisplayText()</span>
+            </div>
         </div>
     </div>
 </div>
@@ -355,6 +370,9 @@
     private bool? tabEndFailed;
     private DownloadQueueRefresh? refresh;
     private bool disposed;
+    private bool clipboardPasteAvailable;
+    private bool urlShortcutBound;
+    private DotNetObjectReference<Home>? urlBoxRef;
     private bool _scrollResultPending;
     private bool _scrollErrorPending;
     private bool _urlGrowPending;
@@ -369,7 +387,7 @@
 
     private bool IsMultiUrl => NormalizedUrls.Count > 1;
 
-    private string UrlCountLabel => $"{NormalizedUrls.Count} of {DownloadUrlList.MaxUrls} links";
+    private string? UrlCountLabel => DownloadUrlList.CountLabel(videoUrl);
 
     private string? UrlError => DownloadUrlList.Error(videoUrl);
 
@@ -378,6 +396,7 @@
         if (firstRender)
         {
             // Created before the first await so DisposeAsync can always cancel and join it.
+            urlBoxRef ??= DotNetObjectReference.Create(this);
             refresh ??= new DownloadQueueRefresh(async () =>
             {
                 if (disposed) return;
@@ -443,6 +462,33 @@
             JobRunner.OpenPage(Owner);
             RefreshJobs();
             refresh?.Start();
+
+            try
+            {
+                clipboardPasteAvailable = await JS.InvokeAsync<bool>("ytTextarea.canReadClipboard");
+                if (disposed) return;
+                urlShortcutBound = await JS.InvokeAsync<bool>("ytTextarea.bindDownloadShortcut", "mediaUrl", urlBoxRef);
+                if (disposed && urlShortcutBound)
+                {
+                    // Disposed while binding: the listener is live in JS, so tear it down now.
+                    urlShortcutBound = false;
+                    try
+                    {
+                        await JS.InvokeVoidAsync("ytTextarea.unbindDownloadShortcut", "mediaUrl");
+                    }
+                    catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+                    return;
+                }
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                clipboardPasteAvailable = false;
+                urlShortcutBound = false;
+                Logger.LogWarning(ex, "Failed to bind the URL box shortcuts.");
+            }
+
+            if (disposed) return;
+            StateHasChanged();
             await AutoGrowUrlBox();
             return;
         }
@@ -867,6 +913,52 @@
         return Task.CompletedTask;
     }
 
+    private async Task PasteFromClipboard()
+    {
+        if (isSubmitting || isUpdating) return;
+
+        string? text;
+        try
+        {
+            text = await JS.InvokeAsync<string?>("ytTextarea.readClipboardText");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            clipboardPasteAvailable = false;
+            Logger.LogWarning(ex, "Failed to read the clipboard.");
+            return;
+        }
+
+        if (disposed) return;
+        if (text is null)
+        {
+            clipboardPasteAvailable = false;
+            return;
+        }
+        if (text.Length == 0) return;
+
+        videoUrl = DownloadUrlList.MergePastedText(videoUrl, text);
+        await UrlChanged();
+        if (disposed) return;
+        try
+        {
+            await JS.InvokeVoidAsync("ytTextarea.focus", "mediaUrl");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to focus the URL box after paste.");
+        }
+    }
+
+    // textarea.js forwards Ctrl/Cmd+Enter here; StartDownload applies the same
+    // disabled-state gate (CanStartDownload) as the Download button.
+    [JSInvokable]
+    public Task OnDownloadShortcut(bool ctrlKey, bool metaKey, string? key) => InvokeAsync(async () =>
+    {
+        if (disposed || !DownloadUrlList.IsDownloadShortcut(ctrlKey, metaKey, key)) return;
+        await StartDownload();
+    });
+
     private async Task AutoGrowUrlBox()
     {
         try
@@ -988,6 +1080,17 @@
         previewCts?.Cancel();
         previewCts?.Dispose();
         previewCts = null;
+        if (urlShortcutBound)
+        {
+            urlShortcutBound = false;
+            try
+            {
+                await JS.InvokeVoidAsync("ytTextarea.unbindDownloadShortcut", "mediaUrl");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+        }
+        urlBoxRef?.Dispose();
+        urlBoxRef = null;
     }
 
     private Task StartDownload()
