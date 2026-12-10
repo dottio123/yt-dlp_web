@@ -97,6 +97,9 @@ public class MediaPreviewTests
     }
 
     [Theory]
+    [InlineData("2160", 1080, false)]
+    [InlineData("1440", 1440, true)]
+    [InlineData("1440", 1080, false)]
     [InlineData("1080", 720, false)]
     [InlineData("720", 720, true)]
     [InlineData("best", 240, true)]

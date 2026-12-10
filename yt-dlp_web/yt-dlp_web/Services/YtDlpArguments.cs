@@ -42,6 +42,8 @@ public static partial class YtDlpArguments
 
     private static readonly IReadOnlyDictionary<string, string> QualityFormats = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["2160"] = "bv*[height<=2160]+ba/b[height<=2160]",
+        ["1440"] = "bv*[height<=1440]+ba/b[height<=1440]",
         ["1080"] = "bv*[height<=1080]+ba/b[height<=1080]",
         ["720"] = "bv*[height<=720]+ba/b[height<=720]",
         ["480"] = "bv*[height<=480]+ba/b[height<=480]"
@@ -205,7 +207,16 @@ public static partial class YtDlpArguments
 
         if (!req.ExtractAudio && req.PreferMp4)
         {
-            sort = sort is null ? "ext:mp4:m4a" : $"ext:mp4:m4a,{sort}";
+            // YouTube serves 1440p/2160p only as VP9/AV1, so sorting on ext first would
+            // silently fall back to 1080p; sort on resolution first for those heights.
+            if (sort is null && req.Quality is "1440" or "2160")
+            {
+                sort = "res,ext:mp4:m4a";
+            }
+            else
+            {
+                sort = sort is null ? "ext:mp4:m4a" : $"ext:mp4:m4a,{sort}";
+            }
             args.Add("--merge-output-format");
             args.Add("mp4");
         }

@@ -139,6 +139,8 @@ public class YtDlpArgumentsTests
 
     [Theory]
     [InlineData("best", null, null)]
+    [InlineData("2160", "-f", "bv*[height<=2160]+ba/b[height<=2160]")]
+    [InlineData("1440", "-f", "bv*[height<=1440]+ba/b[height<=1440]")]
     [InlineData("1080", "-f", "bv*[height<=1080]+ba/b[height<=1080]")]
     [InlineData("720", "-f", "bv*[height<=720]+ba/b[height<=720]")]
     [InlineData("480", "-f", "bv*[height<=480]+ba/b[height<=480]")]
@@ -156,7 +158,43 @@ public class YtDlpArgumentsTests
     public void Validate_RejectsUnknownQualityAndQualityWithFormat()
     {
         Assert.Equal("Unsupported quality", YtDlpArguments.Validate(new DownloadRequest { Url = "https://example.com", Quality = "1080 --exec" }, out _));
+        Assert.Equal("Unsupported quality", YtDlpArguments.Validate(new DownloadRequest { Url = "https://example.com", Quality = "4320" }, out _));
         Assert.Equal("Quality and format cannot be used together", YtDlpArguments.Validate(new DownloadRequest { Url = "https://example.com", Quality = "720", Format = "best" }, out _));
+    }
+
+    [Theory]
+    [InlineData("2160")]
+    [InlineData("1440")]
+    public void Validate_AcceptsHighQualityOptions(string quality)
+    {
+        var req = new DownloadRequest { Url = "https://example.com", Quality = quality };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        Assert.NotNull(uri);
+    }
+
+    [Theory]
+    [InlineData("2160", "res,ext:mp4:m4a")]
+    [InlineData("1440", "res,ext:mp4:m4a")]
+    [InlineData("1080", "ext:mp4:m4a")]
+    [InlineData("720", "ext:mp4:m4a")]
+    public void Build_QualityWithPreferMp4SortsResolutionFirstFor1440And2160Only(string quality, string expectedSort)
+    {
+        var req = new DownloadRequest { Url = "https://example.com", Quality = quality, PreferMp4 = true };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+
+        Assert.Equal(expectedSort, args[args.IndexOf("-S") + 1]);
+        Assert.Equal("mp4", args[args.IndexOf("--merge-output-format") + 1]);
+    }
+
+    [Fact]
+    public void Build_HighQualityWithPreferMp4KeepsHeightCapFormat()
+    {
+        var req = new DownloadRequest { Url = "https://example.com", Quality = "2160", PreferMp4 = true };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+
+        Assert.Equal("bv*[height<=2160]+ba/b[height<=2160]", args[args.IndexOf("-f") + 1]);
     }
 
     [Theory]
