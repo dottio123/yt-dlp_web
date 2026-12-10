@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -109,6 +110,97 @@ public class ApiEndpointsTests : IClassFixture<ApiEndpointsTests.WebFactory>
         Assert.Equal("application/zip", response.Content.Headers.ContentType?.MediaType);
         var bytes = await response.Content.ReadAsByteArrayAsync();
         Assert.True(bytes.Length > 0);
+    }
+
+    private static List<string> ZipEntryNames(byte[] bytes)
+    {
+        using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+        return zip.Entries.Select(e => e.FullName).ToList();
+    }
+
+    [Fact]
+    public async Task DownloadZipPost_TwoTokens_ReturnsOneZipWithAllFiles()
+    {
+        var token1 = "20261205_201616_aaaaaaaa";
+        var token2 = "20261206_201616_bbbbbbbb";
+        File.WriteAllText(Path.Combine(_downloads, $"First_{token1}.mp4"), "video1");
+        File.WriteAllText(Path.Combine(_downloads, $"First_{token1}.en.vtt"), "sub1");
+        File.WriteAllText(Path.Combine(_downloads, $"Second_{token2}.mp4"), "video2");
+
+        var response = await _client.PostAsJsonAsync("/download-zip", new { tokens = new[] { token1, token2 } });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/zip", response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("downloads.zip", response.Content.Headers.ContentDisposition!.FileName);
+
+        var entries = ZipEntryNames(await response.Content.ReadAsByteArrayAsync());
+        Assert.Contains($"First_{token1}.mp4", entries);
+        Assert.Contains($"First_{token1}.en.vtt", entries);
+        Assert.Contains($"Second_{token2}.mp4", entries);
+    }
+
+    [Fact]
+    public async Task DownloadZipPost_FormTokens_ReturnsZip()
+    {
+        var token1 = "20261205_201616_cccccccc";
+        var token2 = "20261206_201616_dddddddd";
+        File.WriteAllText(Path.Combine(_downloads, $"FormOne_{token1}.mp4"), "video1");
+        File.WriteAllText(Path.Combine(_downloads, $"FormTwo_{token2}.mp4"), "video2");
+
+        // The History toolbar posts repeated "tokens" form fields.
+        using var content = new FormUrlEncodedContent(new[]
+        {
+            new KeyValuePair<string, string>("tokens", token1),
+            new KeyValuePair<string, string>("tokens", token2),
+        });
+        var response = await _client.PostAsync("/download-zip", content);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var entries = ZipEntryNames(await response.Content.ReadAsByteArrayAsync());
+        Assert.Contains($"FormOne_{token1}.mp4", entries);
+        Assert.Contains($"FormTwo_{token2}.mp4", entries);
+    }
+
+    [Fact]
+    public async Task DownloadZipPost_SingleToken_UsesTitleZipName()
+    {
+        var token = "20261207_201616_eeeeeeee";
+        File.WriteAllText(Path.Combine(_downloads, $"Solo_{token}.mp4"), "video");
+
+        var response = await _client.PostAsJsonAsync("/download-zip", new { tokens = new[] { token } });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Solo.zip", response.Content.Headers.ContentDisposition!.FileName);
+    }
+
+    [Fact]
+    public async Task DownloadZipPost_UnknownToken_ReturnsNotFound()
+    {
+        var response = await _client.PostAsJsonAsync("/download-zip",
+            new { tokens = new[] { "20261205_201616_0000000a" } });
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DownloadZipPost_TraversalToken_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/download-zip",
+            new { tokens = new[] { "../../secret" } });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DownloadZipPost_EmptyList_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/download-zip",
+            new { tokens = Array.Empty<string>() });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DownloadZipPost_OverCap_ReturnsBadRequest()
+    {
+        var tokens = Enumerable.Range(0, 51).Select(i => $"20261205_201616_{i:x8}").ToArray();
+        var response = await _client.PostAsJsonAsync("/download-zip", new { tokens });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

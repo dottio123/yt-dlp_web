@@ -1858,6 +1858,43 @@ a:focus {
     margin: 0;
 }
 
+/* History selection zip download, delete status, and confirm dialog */
+.history-download-zip-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.history-download-zip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.history-zip-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.35rem;
+    border-radius: var(--radius-full);
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background-color: var(--bg-input);
+    color: var(--text-secondary);
+}
+
+dialog.modal-dialog-custom.confirm-dialog {
+    max-width: 480px;
+}
+
+.history-confirm-message {
+    overflow-wrap: anywhere;
+}
+
 /* Logs Page */
 .log-filters {
     display: flex;
