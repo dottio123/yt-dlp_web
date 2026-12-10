@@ -1343,118 +1343,6 @@ a:focus {
     color: var(--text-main);
 }
 
-/* Real-Time Progress Card */
-.progress-card {
-    background-color: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
-    padding: var(--space-5);
-    box-shadow: var(--shadow-sm);
-    position: relative;
-    overflow: hidden;
-}
-
-.progress-track {
-    background-color: var(--bg-card-secondary);
-    border-radius: var(--radius-full);
-    height: 8px;
-    width: 100%;
-    overflow: hidden;
-    position: relative;
-    border: 1px solid var(--border-color);
-}
-
-.progress-bar-red {
-    height: 100%;
-    background-color: var(--accent-red-solid);
-    border-radius: var(--radius-full);
-    transition: width var(--dur-slow) var(--ease-standard);
-    position: relative;
-}
-
-.progress-indeterminate {
-    width: 35% !important;
-    animation: indeterminateBounce 1.4s infinite ease-in-out;
-}
-
-@keyframes indeterminateBounce {
-    0% { transform: translateX(-100%); }
-    50% { transform: translateX(130%); }
-    100% { transform: translateX(350%); }
-}
-
-/* Stat Chips */
-.stat-chips-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: var(--space-3);
-    margin-top: var(--space-4);
-}
-
-.stat-chip {
-    background-color: var(--bg-card-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    padding: 0.625rem 0.875rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.stat-chip-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    font-weight: 600;
-}
-
-.stat-chip-value {
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: var(--text-main);
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-}
-
-.progress-percent {
-    font-size: 1.375rem;
-    font-weight: 700;
-    color: var(--text-main);
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-}
-
-/* Stage Badge */
-.stage-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    background-color: var(--accent-red-light);
-    color: var(--accent-red);
-    font-weight: 600;
-    font-size: 0.8125rem;
-    padding: 0.3rem 0.75rem;
-    border-radius: var(--radius-full);
-    border: 1px solid var(--accent-red-border);
-}
-
-.stage-badge-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background-color: var(--accent-red);
-    animation: pulseDot 1.6s infinite ease-in-out;
-}
-
-@keyframes pulseDot {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.45; transform: scale(0.85); }
-}
-
 /* Callout & Status Cards */
 .callout-card {
     background-color: var(--bg-card);
@@ -1476,11 +1364,6 @@ a:focus {
 .callout-icon-brand {
     background-color: var(--accent-red-light);
     color: var(--accent-red);
-}
-
-.callout-icon-success {
-    background-color: var(--status-success-bg);
-    color: var(--status-success-text);
 }
 
 .callout-icon-error {
@@ -1903,8 +1786,7 @@ a:focus {
     }
 }
 
-.history-title-cell,
-.history-file-cell {
+.history-title-cell {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2273,30 +2155,6 @@ dialog.modal-dialog-custom::backdrop {
     to { transform: rotate(360deg); }
 }
 
-.modal-backdrop-custom {
-    position: fixed;
-    inset: 0;
-    background-color: var(--modal-backdrop);
-    backdrop-filter: blur(4px);
-    z-index: 1050;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-4);
-    animation: fadeIn var(--dur-fast) var(--ease-out) both;
-}
-
-.modal-content-custom {
-    background-color: var(--bg-card);
-    border: 1px solid var(--border-color-strong);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-modal);
-    width: 100%;
-    max-width: 640px;
-    overflow: hidden;
-    animation: slideUp var(--dur-slow) var(--ease-out) both;
-}
-
 .modal-header-custom {
     display: flex;
     align-items: center;
@@ -2514,9 +2372,9 @@ dialog.modal-dialog-custom::backdrop {
 
 /* Reduced Motion: keep functional indicators moving; instant open/close (no height animation or decorative transform) */
 @media (prefers-reduced-motion: reduce) {
-    *:not(.spinner-border):not(.icon-spin):not(.progress-indeterminate):not(.progress-bar-red),
-    *:not(.spinner-border):not(.icon-spin):not(.progress-indeterminate):not(.progress-bar-red)::before,
-    *:not(.spinner-border):not(.icon-spin):not(.progress-indeterminate):not(.progress-bar-red)::after {
+    *:not(.spinner-border):not(.icon-spin),
+    *:not(.spinner-border):not(.icon-spin)::before,
+    *:not(.spinner-border):not(.icon-spin)::after {
         scroll-behavior: auto !important;
         transition-property: opacity, background-color, border-color, color !important;
         transition-duration: 0.01ms !important;
@@ -2527,6 +2385,15 @@ dialog.modal-dialog-custom::backdrop {
     .sidebar-collapse,
     .sidebar-collapse.is-collapsed {
         transition: opacity var(--dur-fast) linear !important;
+    }
+
+    /* The shorthand above ties the universal reset at specificity 0,2,0 and
+       would win by source order for these states; restate the reset timing
+       for them explicitly so reduced motion stays instant. */
+    .collapsible-reveal.is-open,
+    .sidebar-collapse.is-collapsed {
+        transition-property: opacity, background-color, border-color, color !important;
+        transition-duration: 0.01ms !important;
     }
 
     .arrive-reveal {
@@ -2540,8 +2407,6 @@ dialog.modal-dialog-custom::backdrop {
         overflow: visible !important;
     }
 
-    .modal-backdrop-custom,
-    .modal-content-custom,
     dialog.modal-dialog-custom,
     dialog.modal-dialog-custom::backdrop,
     .preview-fade-in {
@@ -2561,8 +2426,7 @@ dialog.modal-dialog-custom::backdrop {
         transform: none !important;
     }
 
-    .skeleton-shimmer::after,
-    .stage-badge-dot {
+    .skeleton-shimmer::after {
         animation: none !important;
     }
 }
@@ -2665,6 +2529,7 @@ summary:focus-visible,
     .history-search {
         flex: none;
         width: 100%;
+        min-height: 44px;
     }
 
     .history-filter-selects {
@@ -2673,8 +2538,7 @@ summary:focus-visible,
         grid-template-columns: 1fr 1fr;
     }
 
-    .history-filter-selects .form-select,
-    .history-search {
+    .history-filter-selects .form-select {
         min-height: 44px;
     }
 

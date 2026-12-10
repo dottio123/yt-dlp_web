@@ -72,14 +72,13 @@ public class DownloadStoreTests : IDisposable
         Assert.Equal(name, Path.GetFileName(fullPath));
     }
 
-    [Fact]
+    [SymlinkFact]
     public void TryResolve_RejectsSymlinkWhereSupported()
     {
         var target = Path.Combine(_tempDir, "target.mp4");
         var link = Path.Combine(_tempDir, "link.mp4");
         File.WriteAllText(target, "content");
-        try { File.CreateSymbolicLink(link, target); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { return; }
+        File.CreateSymbolicLink(link, target);
         Assert.False(_store.TryResolve("link.mp4", out _));
     }
 
@@ -113,34 +112,26 @@ public class DownloadStoreTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(_tempDir, "folder")));
     }
 
-    [Fact]
+    [SymlinkFact]
     public void DeleteRegularFile_RejectsSymlinkWhereSupported()
     {
         var target = Path.Combine(_tempDir, "target.mp4");
         var link = Path.Combine(_tempDir, "link.mp4");
         File.WriteAllText(target, "content");
-        try
-        {
-            File.CreateSymbolicLink(link, target);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            return;
-        }
+        File.CreateSymbolicLink(link, target);
 
         Assert.False(_store.DeleteRegularFile("link.mp4"));
         Assert.True(File.Exists(target));
         Assert.True(File.Exists(link));
     }
 
-    [Fact]
+    [SymlinkFact]
     public void DeleteAndDeleteAll_RejectReparsePoints()
     {
         var target = Path.Combine(Path.GetTempPath(), "yt-dlp_link_target_" + Guid.NewGuid().ToString("N"));
         var link = Path.Combine(_tempDir, "link.mp4");
         File.WriteAllText(target, "content");
-        try { File.CreateSymbolicLink(link, target); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { return; }
+        File.CreateSymbolicLink(link, target);
 
         Assert.False(_store.Delete("link.mp4"));
         Assert.Equal(0, _store.DeleteAll());
@@ -167,5 +158,54 @@ public class DownloadStoreTests : IDisposable
         Assert.Equal("download/a%20b.mp4", list[0].DownloadUrl);
         Assert.Equal("older.mp4", list[1].Name);
         Assert.Equal("download/older.mp4", list[1].DownloadUrl);
+    }
+}
+
+/// <summary>
+/// A test whose fixture is a symbolic link. Capability is probed once in the
+/// temp directory: hosts that can create a link (including Windows with
+/// privilege or Developer Mode) run the assertions, while known unsupported
+/// cases (denied privilege, or a filesystem/OS without symlink support)
+/// report the test as skipped instead of passing with no assertions. Any
+/// other probe or fixture error propagates and fails rather than being
+/// swallowed; the Docker (Linux) test job exercises the assertions.
+/// </summary>
+public sealed class SymlinkFactAttribute : FactAttribute
+{
+    private static readonly Lazy<bool> s_canCreateSymlink = new(ProbeCanCreateSymlink);
+
+    public SymlinkFactAttribute()
+    {
+        if (!s_canCreateSymlink.Value)
+            Skip = "Requires creating a symbolic link, which this environment does not permit (for example, Windows without privilege or Developer Mode). Run with the repository's Docker test command.";
+    }
+
+    private static bool ProbeCanCreateSymlink()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "yt-dlp_symlink_probe_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var target = Path.Combine(directory, "target");
+            var link = Path.Combine(directory, "link");
+            File.WriteAllText(target, "content");
+            File.CreateSymbolicLink(link, target);
+            return File.Exists(link);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or NotSupportedException)
+        {
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(directory))
+                    Directory.Delete(directory, true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
     }
 }

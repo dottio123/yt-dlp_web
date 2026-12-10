@@ -7,15 +7,15 @@ namespace yt_dlp_web.Tests;
 
 public class MediaPreviewTests
 {
-    [Fact]
+    [UnixProcessFact]
     public async Task Service_BlocksPrivateNetworkUrlsByDefaultAndAllowsConfiguredOverride()
     {
-        if (OperatingSystem.IsWindows()) return;
         var executable = Path.Combine(Path.GetTempPath(), "yt-dlp-preview-test-" + Guid.NewGuid().ToString("N"));
         try
         {
             await File.WriteAllTextAsync(executable, "#!/bin/sh\nprintf '{\"title\":\"allowed\"}'\n");
-            File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             var cookies = new NoopCookieStore();
             var blocked = new MediaPreviewService(Options.Create(new YtDlpOptions { ExecutablePath = executable }), cookies, NullLogger<MediaPreviewService>.Instance);
             Assert.Null(await blocked.GetAsync("http://127.0.0.1/", false, null));
