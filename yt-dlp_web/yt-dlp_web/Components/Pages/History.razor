@@ -2,8 +2,8 @@
 @rendermode InteractiveServer
 @implements IDisposable
 @using yt_dlp_web.Services
+@using yt_dlp_web.Components.History
 @using Microsoft.JSInterop
-@using System.Runtime.CompilerServices
 @using System.Threading
 @inject IDownloadStore Store
 @inject NavigationManager Nav
@@ -19,7 +19,7 @@
         <p class="page-subtitle">Browse, play, and manage previously downloaded media files.</p>
     </div>
     <div class="page-actions">
-        <button type="button" class="btn btn-secondary btn-sm" @onclick="RefreshList" disabled="@isLoading">
+        <button type="button" class="btn btn-secondary btn-sm" @onclick="() => RefreshList()" disabled="@isLoading">
             <svg class="icon-sm @(isLoading ? "icon-spin" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="23 4 23 10 17 10"></polyline>
                 <polyline points="1 20 1 14 7 14"></polyline>
@@ -53,7 +53,7 @@
 
 @if (!string.IsNullOrEmpty(actionError))
 {
-    <div class="callout-card download-error-card mb-4 d-flex align-items-center justify-content-between gap-3" role="alert">
+    <div @ref="errorRef" tabindex="-1" class="callout-card download-error-card mb-4 d-flex align-items-center justify-content-between gap-3" role="alert">
         <div class="d-flex align-items-center gap-2" style="color: var(--status-error-text);">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9.5"></circle>
@@ -135,7 +135,7 @@ else
                                 <input type="hidden" name="tokens" value="@token" />
                             }
                             <button type="submit" class="btn btn-outline-secondary btn-sm history-download-zip"
-                                    disabled="@(selectedZipTokens.Count == 0 || IsZipOverLimit || isLoading)" title="@HistoryPresentation.DownloadAllFilesAsZip" aria-label="Download zip for selected downloads">
+                                    disabled="@(selectedZipTokens.Count == 0 || isZipOverLimit || isLoading)" title="@HistoryPresentation.DownloadAllFilesAsZip" aria-label="Download zip for selected downloads">
                                 <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <rect width="20" height="5" x="2" y="3" rx="1"></rect>
                                     <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"></path>
@@ -145,7 +145,7 @@ else
                                 <span class="history-zip-count">@selectedZipTokens.Count</span>
                             </button>
                         </form>
-                        @if (IsZipOverLimit)
+                        @if (isZipOverLimit)
                         {
                             <span class="small text-muted">@HistoryPresentation.ZipLimitHint(selectedZipTokens.Count)</span>
                         }
@@ -169,7 +169,7 @@ else
 
             <div class="history-toolbar-filters">
                 <div class="history-search-wrap">
-                    <input @ref="SearchRef" type="text" class="form-control form-control-sm history-search" @bind="@searchTerm" @bind:event="oninput" @bind:after="ClearActionStatus" placeholder="Search title or file name" aria-label="Search title or file name" />
+                    <input @ref="SearchRef" type="text" class="form-control form-control-sm history-search" @bind="@searchTerm" @bind:event="oninput" @bind:after="OnFilterChanged" placeholder="Search title or file name" aria-label="Search title or file name" />
                     @if (!string.IsNullOrEmpty(searchTerm))
                     {
                         <button type="button" class="btn btn-ghost btn-sm history-search-clear" @onclick="ClearSearch" title="Clear search" aria-label="Clear search">
@@ -181,13 +181,13 @@ else
                     }
                 </div>
                 <div class="history-filter-selects">
-                    <select class="form-select form-select-sm" @bind="@sortBy" @bind:after="ClearActionStatus" aria-label="Sort downloads">
+                    <select class="form-select form-select-sm" @bind="@sortBy" @bind:after="OnFilterChanged" aria-label="Sort downloads">
                         <option value="Newest">Newest</option>
                         <option value="Oldest">Oldest</option>
                         <option value="Largest">Largest</option>
                         <option value="Name">Name A-Z</option>
                     </select>
-                    <select class="form-select form-select-sm" @bind="@typeFilter" @bind:after="ClearActionStatus" aria-label="Filter by type">
+                    <select class="form-select form-select-sm" @bind="@typeFilter" @bind:after="OnFilterChanged" aria-label="Filter by type">
                         <option value="All">All</option>
                         <option value="Video">Video</option>
                         <option value="Audio">Audio</option>
@@ -259,7 +259,7 @@ else
                                 }
                             </td>
                             <td class="history-col-size text-end">
-                                <span class="size-pill">@FormatFileSize(group.TotalSize)</span>
+                                <span class="size-pill">@HistoryPresentation.FormatFileSize(group.TotalSize)</span>
                             </td>
                             <td class="history-col-date text-secondary small text-end tabular-nums">
                                 <span class="history-date-part">@group.Date.ToString("MMM d, yyyy")</span>
@@ -321,106 +321,8 @@ else
                                      aria-hidden="@(groupExpanded[group] ? "false" : "true")">
                                     <div class="collapsible-reveal-inner">
                                         <div class="history-files-list" id="@GroupDomId(group)">
-                                            <table class="modern-table">
-                                            <thead>
-                                                <tr>
-                                                    <th scope="col">File</th>
-                                                    <th scope="col" class="text-end">Size</th>
-                                                    <th scope="col" class="text-end" style="width: 140px;">Actions</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach (var file in group.Files)
-                                                {
-                                                    var groupFileNames = group.Files.Select(f => f.Name).ToArray();
-                                                    var fileBadges = HistoryPresentation.FileBadges(file.Name, groupFileNames);
-                                                    var fileLabel = HistoryPresentation.FileLabel(file.Name, groupFileNames);
-                                                    <tr>
-                                                        <td class="text-secondary small history-file-col">
-                                                            <div class="d-flex align-items-center gap-2">
-                                                                @if (MediaFileTypes.IsAudio(file.Name))
-                                                                {
-                                                                    <span class="history-file-icon" style="background-color: var(--status-purple-bg); color: var(--status-purple-text);" aria-hidden="true">
-                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                                            <path d="M9 18V5l12-2v13"></path>
-                                                                            <circle cx="6" cy="18" r="3"></circle>
-                                                                            <circle cx="18" cy="16" r="3"></circle>
-                                                                        </svg>
-                                                                    </span>
-                                                                }
-                                                                else if (MediaFileTypes.IsImage(file.Name))
-                                                                {
-                                                                    <span class="history-file-icon" style="background-color: var(--status-success-bg); color: var(--status-success-text);" aria-hidden="true">
-                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                                                                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                                                                            <polyline points="21 15 16 10 5 21"></polyline>
-                                                                        </svg>
-                                                                    </span>
-                                                                }
-                                                                else if (MediaFileTypes.IsSubtitle(file.Name))
-                                                                {
-                                                                    <span class="history-file-icon" style="background-color: var(--status-warning-bg); color: var(--status-warning-text);" aria-hidden="true">
-                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                                            <rect x="2" y="4" width="20" height="16" rx="3"></rect>
-                                                                            <path d="M7 15h3"></path>
-                                                                            <path d="M14 15h3"></path>
-                                                                            <path d="M7 11h10"></path>
-                                                                        </svg>
-                                                                    </span>
-                                                                }
-                                                                else
-                                                                {
-                                                                    <span class="history-file-icon" style="background-color: var(--accent-red-light); color: var(--accent-red);" aria-hidden="true">
-                                                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
-                                                                            <polygon points="6 4 20 12 6 20 6 4"></polygon>
-                                                                        </svg>
-                                                                    </span>
-                                                                }
-                                                                <div class="overflow-hidden" style="min-width: 0;">
-                                                                    <div class="history-file-badges" title="@fileLabel">
-                                                                        @foreach (var badge in fileBadges)
-                                                                        {
-                                                                            <span class="type-badge">@badge</span>
-                                                                        }
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </td>
-                                                        <td class="history-col-size text-end text-secondary small tabular-nums">
-                                                            @FormatFileSize(file.Size)
-                                                        </td>
-                                                        <td class="text-end">
-                                                            <div class="d-inline-flex align-items-center gap-1">
-                                                                @if (MediaFileTypes.IsPlayable(file.Name))
-                                                                {
-                                                                    <button type="button" class="btn btn-sm btn-secondary px-2" @onclick="() => PlayMedia(file)" @onclick:stopPropagation aria-label="@($"Play {fileLabel}")" title="Preview Media">
-                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                                                            <polygon points="6 4 20 12 6 20 6 4"></polygon>
-                                                                        </svg>
-                                                                    </button>
-                                                                }
-
-                                                                <a href="@file.DownloadUrl" class="btn btn-sm btn-ghost px-2" @onclick:stopPropagation aria-label="@($"Download {fileLabel}")" title="Save File" download>
-                                                                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                                                        <polyline points="7 10 12 15 17 10"></polyline>
-                                                                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                                                                    </svg>
-                                                                </a>
-
-                                                                <button type="button" class="btn btn-sm btn-ghost btn-danger-ghost px-2" @onclick="() => RequestDeleteFile(group, file)" @onclick:stopPropagation aria-label="@($"Delete {fileLabel}")" title="Delete File">
-                                                                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                                                        <polyline points="3 6 5 6 21 6"></polyline>
-                                                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                                                    </svg>
-                                                                </button>
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-                                                }
-                                            </tbody>
-                                            </table>
+                                            <HistoryFileTable Group="group" OnPlay="PlayMedia"
+                                                              OnDelete="file => RequestDeleteFile(group, file)" />
                                         </div>
                                     </div>
                                 </div>
@@ -452,9 +354,9 @@ else
 
 @code {
     private List<DownloadGroup> groups = new();
-    private Dictionary<DownloadGroup, string> groupDetails = new(ReferenceEqualityComparer.Instance);
-    private HashSet<DownloadGroup> completedProbeGroups = new(ReferenceEqualityComparer.Instance);
-    private Dictionary<DownloadGroup, bool> groupExpanded = new(ReferenceEqualityComparer.Instance);
+    private Dictionary<DownloadGroup, string> groupDetails = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+    private HashSet<DownloadGroup> completedProbeGroups = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+    private Dictionary<DownloadGroup, bool> groupExpanded = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
     private bool isLoading = true;
     private string? actionError;
     private string? actionStatus;
@@ -471,7 +373,9 @@ else
     private bool _rendered;
     private bool _focusSearchPending;
     private bool _focusStatusPending;
+    private bool _focusErrorPending;
     private ElementReference statusRef;
+    private ElementReference errorRef;
 
     // Toolbar state
     private string searchTerm = string.Empty;
@@ -483,19 +387,41 @@ else
     private ElementReference? SelectAllRef;
     private ElementReference SearchRef;
 
-    private int selectedCount => filteredGroups.Count(g => selectedGroupKeys.Contains(GroupKey(g)));
-
-    private IReadOnlyList<string> selectedZipTokens =>
-        HistoryPresentation.ZipTokensFor(filteredGroups.Where(g => selectedGroupKeys.Contains(GroupKey(g))).ToList());
+    // Materialized on refresh/filter/selection changes (see Recompute*), so
+    // rendering never re-filters or re-sorts the whole library per access.
+    private IReadOnlyList<DownloadGroup> filteredGroups = Array.Empty<DownloadGroup>();
+    private IReadOnlyList<DownloadGroup> selectedVisibleGroups = Array.Empty<DownloadGroup>();
+    private IReadOnlyList<string> selectedZipTokens = Array.Empty<string>();
+    private int selectedCount;
 
     // Over the POST /download-zip cap the button is disabled (with a hint),
     // so an over-cap selection can never trigger a page-replacing 400.
-    private bool IsZipOverLimit => selectedZipTokens.Count > DownloadZipHelper.MaxTokenCount;
+    private bool isZipOverLimit;
+
+    private void RecomputeVisibleGroups()
+    {
+        filteredGroups = HistoryPresentation.Filter(groups, searchTerm, typeFilter, sortBy);
+        RecomputeSelection();
+    }
+
+    // Selected visible groups/count/ZIP tokens are derived once per selection
+    // (or visible-set) change; hidden selections stay in selectedGroupKeys.
+    private void RecomputeSelection()
+    {
+        selectedVisibleGroups = HistoryPresentation.SelectedVisibleGroups(filteredGroups, selectedGroupKeys);
+        selectedCount = selectedVisibleGroups.Count;
+        selectedZipTokens = HistoryPresentation.ZipTokensFor(selectedVisibleGroups);
+        isZipOverLimit = selectedZipTokens.Count > DownloadZipHelper.MaxTokenCount;
+    }
 
     // A filter change supersedes the last delete announcement: clearing lets
     // the live region announce the new filter result (and a later identical
-    // delete message re-announce).
-    private void ClearActionStatus() => actionStatus = null;
+    // delete message re-announce); the visible groups are rebuilt once here.
+    private void OnFilterChanged()
+    {
+        actionStatus = null;
+        RecomputeVisibleGroups();
+    }
 
     // Header checkbox is checked only when every visible group is selected; indeterminate when some are.
     private bool AllSelected => filteredGroups.Count > 0 && selectedCount == filteredGroups.Count;
@@ -514,6 +440,25 @@ else
         // After a confirmed delete the dialog's opener is gone (row removed
         // or list emptied), so dialog focus-restore has nowhere to land:
         // move focus to the status callout (or the search box on failure).
+        // When a successful removal is reported with a refresh error, the
+        // error callout wins focus instead of the success notice.
+        if (_focusErrorPending)
+        {
+            _focusErrorPending = false;
+            try
+            {
+                await errorRef.FocusAsync();
+            }
+            catch (JSDisconnectedException ex)
+            {
+                Logger.LogWarning(ex, "Browser disconnected while focusing history delete error.");
+            }
+            catch (JSException ex)
+            {
+                Logger.LogWarning(ex, "JS interop failed while focusing history delete error.");
+            }
+        }
+
         if (_focusStatusPending)
         {
             _focusStatusPending = false;
@@ -565,7 +510,7 @@ else
         }
     }
 
-    private string GroupKey(DownloadGroup group) => group.Token ?? group.MainFile.Name;
+    private string GroupKey(DownloadGroup group) => HistoryPresentation.GroupKey(group);
 
     private string GroupDetailsTooltip(DownloadGroup group) =>
         HistoryPresentation.DetailLine(group,
@@ -586,6 +531,7 @@ else
             selectedGroupKeys.Remove(key);
         else
             selectedGroupKeys.Add(key);
+        RecomputeSelection();
     }
 
     private void HandleSelectAllChanged()
@@ -600,6 +546,7 @@ else
             foreach (var key in keys)
                 selectedGroupKeys.Add(key);
         }
+        RecomputeSelection();
     }
 
     // Player state
@@ -610,10 +557,7 @@ else
     private IReadOnlyList<string>? activeSubtitleUrls;
 
     private int groupCount => groups.Count;
-    private string totalSize => FormatFileSize(groups.Sum(g => g.TotalSize));
-
-    private IReadOnlyList<DownloadGroup> filteredGroups =>
-        HistoryPresentation.Filter(groups, searchTerm, typeFilter, sortBy);
+    private string totalSize = HistoryPresentation.FormatFileSize(0);
 
     private IEnumerable<string> GroupTypeBadges(DownloadGroup group)
     {
@@ -650,16 +594,21 @@ else
         activeSubtitleUrls = null;
     }
 
-    private void RefreshList()
+    // Returns whether the reload succeeded; on failure actionError holds the
+    // refresh error, so delete callers can report it alongside their outcome
+    // instead of silently overwriting it (or being overwritten by success).
+    private bool RefreshList()
     {
         isLoading = true;
+        var refreshed = true;
         try
         {
             groups = DownloadGroups.Group(Store.List()).ToList();
-            groupExpanded = groups.ToDictionary(g => g, _ => false, ReferenceEqualityComparer.Instance);
+            groupExpanded = groups.ToDictionary<DownloadGroup, DownloadGroup, bool>(g => g, _ => false, System.Collections.Generic.ReferenceEqualityComparer.Instance);
         }
         catch (Exception ex)
         {
+            refreshed = false;
             actionError = $"Error loading downloads: {ex.Message}";
         }
         finally
@@ -670,6 +619,8 @@ else
         // Drop selections for groups no longer visible after search/filter/refresh.
         var visibleKeys = new HashSet<string>(groups.Select(GroupKey), StringComparer.Ordinal);
         selectedGroupKeys.IntersectWith(visibleKeys);
+        totalSize = HistoryPresentation.FormatFileSize(groups.Sum(g => g.TotalSize));
+        RecomputeVisibleGroups();
 
         // New group instances on refresh: drop stale details and probe the main files off the render path.
         // Only probe once the component is interactive (OnAfterRenderAsync); never during SSR prerender.
@@ -677,6 +628,7 @@ else
         completedProbeGroups.Clear();
         if (_rendered)
             _ = ProbeGroupsAsync(groups);
+        return refreshed;
     }
 
     private void ToggleGroup(DownloadGroup group)
@@ -690,7 +642,7 @@ else
     private void ClearSearch()
     {
         searchTerm = string.Empty;
-        actionStatus = null;
+        OnFilterChanged();
         _focusSearchPending = true;
     }
 
@@ -698,7 +650,7 @@ else
     {
         searchTerm = string.Empty;
         typeFilter = "All";
-        actionStatus = null;
+        OnFilterChanged();
         _focusSearchPending = true;
     }
 
@@ -726,10 +678,20 @@ else
 
         // The dialog opener is gone after RefreshList, so land focus on the
         // status callout; on failure (no status) fall back to the search box.
-        if (!string.IsNullOrEmpty(actionStatus))
-            _focusStatusPending = true;
-        else
-            _focusSearchPending = true;
+        // A successful removal reported with a refresh error focuses the
+        // error callout instead, so the success notice does not win focus.
+        switch (HistoryPresentation.DeleteFocusTarget(actionError, actionStatus))
+        {
+            case HistoryFocusTarget.Error:
+                _focusErrorPending = true;
+                break;
+            case HistoryFocusTarget.Status:
+                _focusStatusPending = true;
+                break;
+            default:
+                _focusSearchPending = true;
+                break;
+        }
     }
 
     private void RequestDeleteGroup(DownloadGroup group)
@@ -740,23 +702,41 @@ else
         OpenConfirm(title, message, () => DeleteGroupConfirmedAsync(groupTitle, names));
     }
 
+    // Shared named-file delete loop for group/selected/single-file deletes:
+    // returns the names that could not be removed (partial failures keep
+    // going); a thrown Store.Delete propagates to the caller's catch.
+    private IReadOnlyList<string> DeleteNamedFiles(IReadOnlyList<string> names)
+    {
+        var failed = new List<string>();
+        foreach (var name in names)
+        {
+            if (!Store.Delete(name))
+                failed.Add(name);
+        }
+        return failed;
+    }
+
+    // Applies a delete outcome after RefreshList: on refresh failure
+    // actionError holds the refresh error, which DeleteOutcome reports
+    // alongside a successful removal (and combines with any delete failure).
+    private void ApplyDeleteOutcome(string successMessage, string? failureError, bool refreshed)
+    {
+        var refreshError = refreshed ? null : actionError;
+        (actionStatus, actionError) = HistoryPresentation.DeleteOutcome(successMessage, failureError, refreshError);
+    }
+
     private Task DeleteGroupConfirmedAsync(string groupTitle, IReadOnlyList<string> names)
     {
         actionError = null;
         actionStatus = null;
         try
         {
-            var failed = new List<string>();
-            foreach (var name in names)
-            {
-                if (!Store.Delete(name))
-                    failed.Add(name);
-            }
-            RefreshList();
-            if (failed.Count > 0)
-                actionError = $"Could not delete: {string.Join(", ", failed)}";
-            else
-                actionStatus = HistoryPresentation.DeletedGroupMessage(groupTitle);
+            var failed = DeleteNamedFiles(names);
+            var refreshed = RefreshList();
+            ApplyDeleteOutcome(
+                HistoryPresentation.DeletedGroupMessage(groupTitle),
+                failed.Count > 0 ? $"Could not delete: {string.Join(", ", failed)}" : null,
+                refreshed);
         }
         catch (Exception ex)
         {
@@ -770,7 +750,7 @@ else
         if (selectedCount == 0)
             return;
 
-        var selected = filteredGroups.Where(g => selectedGroupKeys.Contains(GroupKey(g))).ToList();
+        var selected = selectedVisibleGroups;
         var totalFiles = selected.Sum(g => g.Files.Count);
         var names = selected.SelectMany(g => g.Files).Select(f => f.Name).ToList();
         var (title, message) = HistoryPresentation.DeleteSelectedConfirm(selected.Count, totalFiles);
@@ -783,18 +763,13 @@ else
         actionStatus = null;
         try
         {
-            var failed = new List<string>();
-            foreach (var name in names)
-            {
-                if (!Store.Delete(name))
-                    failed.Add(name);
-            }
+            var failed = DeleteNamedFiles(names);
             selectedGroupKeys.Clear();
-            RefreshList();
-            if (failed.Count > 0)
-                actionError = $"Could not delete: {string.Join(", ", failed)}";
-            else
-                actionStatus = HistoryPresentation.DeletedSelectedMessage(downloadCount, fileCount);
+            var refreshed = RefreshList();
+            ApplyDeleteOutcome(
+                HistoryPresentation.DeletedSelectedMessage(downloadCount, fileCount),
+                failed.Count > 0 ? $"Could not delete: {string.Join(", ", failed)}" : null,
+                refreshed);
         }
         catch (Exception ex)
         {
@@ -818,12 +793,12 @@ else
         actionStatus = null;
         try
         {
-            var deleted = Store.Delete(fileName);
-            RefreshList();
-            if (!deleted)
-                actionError = $"Could not delete {fileName}.";
-            else
-                actionStatus = HistoryPresentation.DeletedFileMessage(groupTitle, fileName, groupFileNames);
+            var failed = DeleteNamedFiles([fileName]);
+            var refreshed = RefreshList();
+            ApplyDeleteOutcome(
+                HistoryPresentation.DeletedFileMessage(groupTitle, fileName, groupFileNames),
+                failed.Count > 0 ? $"Could not delete {fileName}." : null,
+                refreshed);
         }
         catch (Exception ex)
         {
@@ -847,27 +822,14 @@ else
         try
         {
             var deletedFiles = Store.DeleteAll();
-            RefreshList();
-            actionStatus = HistoryPresentation.DeletedAllMessage(downloadCount, deletedFiles);
+            var refreshed = RefreshList();
+            ApplyDeleteOutcome(HistoryPresentation.DeletedAllMessage(downloadCount, deletedFiles), null, refreshed);
         }
         catch (Exception ex)
         {
             actionError = $"Error deleting all files: {ex.Message}";
         }
         return Task.CompletedTask;
-    }
-
-    private string FormatFileSize(long bytes)
-    {
-        string[] sizes = { "B", "KB", "MB", "GB" };
-        double len = bytes;
-        int order = 0;
-        while (len >= 1024 && order < sizes.Length - 1)
-        {
-            order++;
-            len = len / 1024;
-        }
-        return $"{len:0.##} {sizes[order]}";
     }
 
     private async Task ProbeGroupsAsync(IReadOnlyList<DownloadGroup> groups)
@@ -961,13 +923,5 @@ else
             try { cts.Dispose(); } catch { }
         }
         GC.SuppressFinalize(this);
-    }
-
-    private sealed class ReferenceEqualityComparer : IEqualityComparer<DownloadGroup>
-    {
-        public static readonly ReferenceEqualityComparer Instance = new();
-        private ReferenceEqualityComparer() { }
-        public bool Equals(DownloadGroup? x, DownloadGroup? y) => ReferenceEquals(x, y);
-        public int GetHashCode(DownloadGroup obj) => RuntimeHelpers.GetHashCode(obj);
     }
 }

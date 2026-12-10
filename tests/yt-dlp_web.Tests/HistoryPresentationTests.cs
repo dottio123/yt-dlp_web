@@ -275,4 +275,141 @@ public class HistoryPresentationTests
         Assert.Equal($"Select at most {DownloadZipHelper.MaxTokenCount} downloads to zip",
             HistoryPresentation.ZipLimitHint(DownloadZipHelper.MaxTokenCount + 1));
     }
+
+    [Fact]
+    public void GroupKey_TokenOtherwiseMainFileName()
+    {
+        var tokened = new DownloadGroup("Show", "20261205_201616_5a3ebf16", Date1, 100,
+            File("Show_20261205_201616_5a3ebf16.mp4"), new[] { File("Show_20261205_201616_5a3ebf16.mp4") });
+        var loose = new DownloadGroup("loose.mp4", null, Date1, 100,
+            File("loose.mp4"), new[] { File("loose.mp4") });
+
+        Assert.Equal("20261205_201616_5a3ebf16", HistoryPresentation.GroupKey(tokened));
+        Assert.Equal("loose.mp4", HistoryPresentation.GroupKey(loose));
+    }
+
+    [Fact]
+    public void SelectedVisibleGroups_OnlyVisibleInVisibleOrderHiddenExcluded()
+    {
+        var show = new DownloadGroup("Show", "20261205_201616_5a3ebf16", Date1, 100,
+            File("Show_20261205_201616_5a3ebf16.mp4"), new[] { File("Show_20261205_201616_5a3ebf16.mp4") });
+        var song = new DownloadGroup("Song", "20261206_201616_5a3ebf16", Date2, 100,
+            File("Song_20261206_201616_5a3ebf16.mp3"), new[] { File("Song_20261206_201616_5a3ebf16.mp3") });
+        var loose = new DownloadGroup("loose.mp4", null, Date1, 100,
+            File("loose.mp4"), new[] { File("loose.mp4") });
+        var visible = new[] { loose, show };
+        // Song is selected but hidden by the filter; it must not be counted.
+        var keys = new HashSet<string>(StringComparer.Ordinal)
+        {
+            HistoryPresentation.GroupKey(song),
+            HistoryPresentation.GroupKey(loose),
+            HistoryPresentation.GroupKey(show),
+        };
+
+        var selected = HistoryPresentation.SelectedVisibleGroups(visible, keys);
+
+        Assert.Equal(new[] { loose, show }, selected);
+        Assert.Equal(new[] { "20261205_201616_5a3ebf16" }, HistoryPresentation.ZipTokensFor(selected));
+        Assert.Empty(HistoryPresentation.SelectedVisibleGroups(visible, new HashSet<string>()));
+    }
+
+    [Fact]
+    public void FileRows_GroupCollisionOneComputationPerFile()
+    {
+        var g = Group("Show", "Show_20261205_201616_5a3ebf16.mp4",
+            otherFiles: new[] { "Show_20261205_201616_5a3ebf16.f137.mp4", "Show_20261205_201616_5a3ebf16.en.vtt" });
+
+        var rows = HistoryPresentation.FileRows(g);
+
+        Assert.Equal(3, rows.Count);
+        Assert.Equal(new[] { "Video", "MP4" }, rows[0].Badges);
+        Assert.Equal(new[] { "Video", "MP4", "f137" }, rows[1].Badges);
+        Assert.Equal(new[] { "Subtitles", "VTT", "en" }, rows[2].Badges);
+        // Label (badge tooltip / accessible name) is joined from the same badges.
+        Assert.All(rows, row => Assert.Equal(string.Join(" \u00b7 ", row.Badges), row.Label));
+        Assert.Equal(g.Files, rows.Select(r => r.File));
+        Assert.DoesNotContain("20261205_201616_5a3ebf16", string.Join(" ", rows.Select(r => r.Label)));
+    }
+
+    [Fact]
+    public void FileRows_NoCollisionUnchanged()
+    {
+        var g = Group("Show", "Show_20261205_201616_5a3ebf16.mp4",
+            otherFiles: new[] { "Show_20261205_201616_5a3ebf16.en.vtt" });
+
+        var rows = HistoryPresentation.FileRows(g);
+
+        Assert.Equal("Video \u00b7 MP4", rows[0].Label);
+        Assert.Equal("Subtitles \u00b7 VTT \u00b7 en", rows[1].Label);
+    }
+
+    [Fact]
+    public void DeleteOutcome_SuccessOnly()
+    {
+        var (status, error) = HistoryPresentation.DeleteOutcome("Deleted \"Show\".", null, null);
+
+        Assert.Equal("Deleted \"Show\".", status);
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void DeleteOutcome_DeleteFailureOnly()
+    {
+        var (status, error) = HistoryPresentation.DeleteOutcome("Deleted \"Show\".", "Could not delete: a.mp4", null);
+
+        Assert.Null(status);
+        Assert.Equal("Could not delete: a.mp4", error);
+    }
+
+    [Fact]
+    public void DeleteOutcome_SuccessWithRefreshFailureReportsBoth()
+    {
+        var (status, error) = HistoryPresentation.DeleteOutcome(
+            "Deleted \"Show\".", null, "Error loading downloads: boom");
+
+        Assert.Equal("Deleted \"Show\".", status);
+        Assert.Equal("Error loading downloads: boom", error);
+    }
+
+    [Fact]
+    public void DeleteOutcome_DeleteAndRefreshFailuresCombine()
+    {
+        var (status, error) = HistoryPresentation.DeleteOutcome(
+            "Deleted \"Show\".", "Could not delete: a.mp4", "Error loading downloads: boom");
+
+        Assert.Null(status);
+        Assert.Equal("Could not delete: a.mp4 Error loading downloads: boom", error);
+    }
+
+    [Fact]
+    public void DeleteFocusTarget_SuccessWithRefreshErrorFocusesError()
+    {
+        Assert.Equal(HistoryFocusTarget.Error,
+            HistoryPresentation.DeleteFocusTarget("Error loading downloads: boom", "Deleted \"Show\"."));
+    }
+
+    [Fact]
+    public void DeleteFocusTarget_SuccessOnlyFocusesStatusErrorOnlyFallsBackToSearch()
+    {
+        Assert.Equal(HistoryFocusTarget.Status,
+            HistoryPresentation.DeleteFocusTarget(null, "Deleted \"Show\"."));
+        Assert.Equal(HistoryFocusTarget.Search,
+            HistoryPresentation.DeleteFocusTarget("Could not delete: a.mp4", null));
+        Assert.Equal(HistoryFocusTarget.Search,
+            HistoryPresentation.DeleteFocusTarget(null, null));
+        Assert.Equal(HistoryFocusTarget.Search,
+            HistoryPresentation.DeleteFocusTarget(string.Empty, string.Empty));
+    }
+
+    [Theory]
+    [InlineData(0, "0 B")]
+    [InlineData(512, "512 B")]
+    [InlineData(1024, "1 KB")]
+    [InlineData(1536, "1.5 KB")]
+    [InlineData(1048576, "1 MB")]
+    [InlineData(1073741824, "1 GB")]
+    public void FormatFileSize_FormatsUnits(long bytes, string expected)
+    {
+        Assert.Equal(expected, HistoryPresentation.FormatFileSize(bytes));
+    }
 }
