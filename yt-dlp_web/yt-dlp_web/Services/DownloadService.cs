@@ -444,14 +444,32 @@ public class DownloadService : IDownloadService
                 var subtitleFiles = located.SubtitlePaths;
 
                 // Subtitles are downloaded for the whole video even when the media is clipped;
-                // cut them to the clip so their timeline matches the shortened file.
+                // cut them to the clip so their timeline matches the shortened file. A subtitle
+                // that cannot be cut must never fail a finished download.
                 if (subtitleFiles.Count > 0 &&
                     ClipRange.TryParse(req.ClipStart, req.ClipEnd, out var clipRange, out _) &&
                     clipRange is not null)
                 {
                     foreach (var subtitleFile in subtitleFiles)
                     {
-                        SubtitleClipper.ClipFile(subtitleFile, clipRange.Start, clipRange.End);
+                        var subtitleName = Path.GetFileName(subtitleFile);
+                        if (!SubtitleClipper.CanClip(subtitleFile))
+                        {
+                            _logger.LogWarning($"Subtitle {subtitleName} was not cut to the clip; only WebVTT and SRT files can be shifted.", clientIp, "Download");
+                            continue;
+                        }
+
+                        try
+                        {
+                            if (SubtitleClipper.ClipFile(subtitleFile, clipRange.Start, clipRange.End) == SubtitleClipOutcome.Failed)
+                            {
+                                _logger.LogWarning($"Could not cut subtitle {subtitleName} to the clip; the file is unchanged.", clientIp, "Download");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning($"Could not cut subtitle {subtitleName} to the clip: {ex.Message}", clientIp, "Download");
+                        }
                     }
                 }
 

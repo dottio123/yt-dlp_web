@@ -184,7 +184,8 @@ public class ClipAndSponsorTests
         Assert.DoesNotContain("--embed-subs", args);
     }
 
-    // Chapter times describe the whole video, so clipped files never embed them.
+    // Chapter times describe the whole video, so clipped files never embed them, even when the
+    // chapters would come from --embed-metadata or --sponsorblock-mark instead of --embed-chapters.
     [Fact]
     public void Build_ClipSuppressesChapters()
     {
@@ -202,10 +203,34 @@ public class ClipAndSponsorTests
         Assert.DoesNotContain("--embed-chapters", args);
         Assert.Contains("--no-embed-chapters", args);
         Assert.True(args.IndexOf("--no-embed-chapters") > args.IndexOf("--embed-metadata"));
+    }
 
-        req.EmbedMetadata = false;
-        args = YtDlpArguments.Build(req, uri!, "out", null);
-        Assert.DoesNotContain("--no-embed-chapters", args);
+    [Fact]
+    public void Build_ClipWithSponsorBlockMark_SuppressesImpliedChapters()
+    {
+        var req = new DownloadRequest
+        {
+            Url = "https://example.com/v",
+            ClipStart = "1:19",
+            ClipEnd = "4:00",
+            SponsorBlockMode = "mark",
+            SponsorBlockCategories = ["sponsor"]
+        };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+        Assert.Contains("--sponsorblock-mark", args);
+        Assert.Contains("--no-embed-chapters", args);
+        Assert.DoesNotContain("--embed-chapters", args);
+    }
+
+    [Fact]
+    public void Build_ClipWithoutEmbedOptions_StillSuppressesChapters()
+    {
+        var req = new DownloadRequest { Url = "https://example.com/v", ClipStart = "1:19", ClipEnd = "4:00" };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+        Assert.Contains("--no-embed-chapters", args);
+        Assert.DoesNotContain("--embed-chapters", args);
     }
 
     [Fact]

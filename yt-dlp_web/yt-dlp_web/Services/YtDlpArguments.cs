@@ -168,10 +168,11 @@ public static partial class YtDlpArguments
 
         if (req.EmbedMetadata) args.Add("--embed-metadata");
         if (req.EmbedChapters && clip is null) args.Add("--embed-chapters");
-        if (clip is not null && req.EmbedMetadata)
+        if (clip is not null)
         {
-            // --embed-metadata implies chapters, and chapter times describe the whole video,
-            // so a clipped file must not carry them (players then show the original length).
+            // Chapter times describe the whole video and yt-dlp adds chapters for
+            // --embed-metadata and --sponsorblock-mark too, so a clipped file must never carry
+            // them (players then report the original length).
             args.Add("--no-embed-chapters");
         }
         if (req.EmbedThumbnail)

@@ -1,46 +1,95 @@
 namespace yt_dlp_web.Services;
 
 using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+public enum SubtitleClipOutcome
+{
+    /// <summary>Nothing to change: the range was empty or every cue already fit.</summary>
+    Unchanged,
+
+    /// <summary>The file was rewritten with clip-relative cue times.</summary>
+    Clipped,
+
+    /// <summary>The file could not be read or written; the original is untouched.</summary>
+    Failed
+}
 
 // yt-dlp cuts the media with --download-sections but always downloads the subtitle track for
 // the whole video. Embedded or sidecar subtitles therefore keep the full-video timeline: players
 // report the original length (the clip "runs to the end of the video") and every cue after the
 // cut is late. Clip() shifts the cues so the clip start becomes 0 and drops everything outside
 // the requested range.
-public static class SubtitleClipper
+public static partial class SubtitleClipper
 {
-    /// <summary>
-    /// Rewrites the cue timings of a WebVTT/SRT file in place. Returns false when the file
-    /// could not be read or written, or when nothing needed changing.
-    /// </summary>
-    public static bool ClipFile(string path, int start, int? end)
+    // Valid WebVTT/SRT cue and inline word timestamps stay far below this; anything above it
+    // would overflow TimeSpan and is dropped as garbage instead of failing the download.
+    private const double MaxTimestampSeconds = 1_000_000_000;
+
+    private static readonly byte[] Utf8Bom = [0xEF, 0xBB, 0xBF];
+
+    // WebVTT inline word timestamps: "<00:01:20.640>" (YouTube auto-subs write these).
+    [GeneratedRegex(@"<(?<time>\d{1,6}:\d{2}(?::\d{2})?[.,]\d{1,9})>", RegexOptions.CultureInvariant)]
+    private static partial Regex InlineTimestampRegex();
+
+    public static bool CanClip(string path)
     {
-        string content;
+        var extension = Path.GetExtension(path);
+        return string.Equals(extension, ".vtt", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(extension, ".srt", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Rewrites the cue timings of a WebVTT/SRT file in place. Never throws for bad content:
+    /// an unreadable file or an absurd timestamp leaves the download alone.
+    /// </summary>
+    public static SubtitleClipOutcome ClipFile(string path, int start, int? end)
+    {
+        byte[] bytes;
         try
         {
-            content = File.ReadAllText(path);
+            bytes = File.ReadAllBytes(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return SubtitleClipOutcome.Failed;
         }
+
+        var hasBom = bytes.Length >= Utf8Bom.Length &&
+            bytes[0] == Utf8Bom[0] && bytes[1] == Utf8Bom[1] && bytes[2] == Utf8Bom[2];
+        var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        var content = encoding.GetString(bytes, hasBom ? Utf8Bom.Length : 0, bytes.Length - (hasBom ? Utf8Bom.Length : 0));
 
         var clipped = Clip(content, start, end);
         if (string.Equals(clipped, content, StringComparison.Ordinal))
         {
-            return false;
+            return SubtitleClipOutcome.Unchanged;
+        }
+
+        var encoded = encoding.GetBytes(clipped);
+        byte[] output;
+        if (hasBom)
+        {
+            output = new byte[Utf8Bom.Length + encoded.Length];
+            Utf8Bom.CopyTo(output, 0);
+            encoded.CopyTo(output, Utf8Bom.Length);
+        }
+        else
+        {
+            output = encoded;
         }
 
         try
         {
-            File.WriteAllText(path, clipped);
+            File.WriteAllBytes(path, output);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return SubtitleClipOutcome.Failed;
         }
 
-        return true;
+        return SubtitleClipOutcome.Clipped;
     }
 
     /// <summary>
@@ -99,12 +148,17 @@ public static class SubtitleClipper
                 continue;
             }
 
-            if (RewriteTiming(block[timingIndex], clipStart, clipEnd, style) is not { } timing)
+            if (RewriteTiming(block[timingIndex], clipStart, clipEnd, style) is not { } rewrite)
             {
                 continue;
             }
 
-            var lines = new List<string>(block) { [timingIndex] = timing };
+            var lines = new List<string>(block) { [timingIndex] = rewrite.Timing };
+            for (var i = timingIndex + 1; i < lines.Count; i++)
+            {
+                lines[i] = ShiftInlineTimestamps(lines[i], clipStart, rewrite.Start, rewrite.End);
+            }
+
             kept.Add(string.Join(newline, lines));
         }
 
@@ -112,7 +166,32 @@ public static class SubtitleClipper
         return content.EndsWith('\n') ? result + newline : result;
     }
 
-    private static string? RewriteTiming(string line, double clipStart, double? clipEnd, char separator)
+    // Inline word timestamps belong to the cue's old timeline too; move them inside the shifted cue.
+    private static string ShiftInlineTimestamps(string text, double clipStart, double newStart, double newEnd)
+    {
+        if (!text.Contains('<', StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        return InlineTimestampRegex().Replace(text, match =>
+        {
+            if (!TryParseTimestamp(match.Groups["time"].Value, out var seconds) || seconds > MaxTimestampSeconds)
+            {
+                return match.Value;
+            }
+
+            var shifted = Math.Clamp(seconds - clipStart, newStart, newEnd);
+            if (newEnd - newStart > 0.002)
+            {
+                shifted = Math.Clamp(shifted, newStart + 0.001, newEnd - 0.001);
+            }
+
+            return $"<{FormatTimestamp(shifted, '.')}>";
+        });
+    }
+
+    private static TimingRewrite? RewriteTiming(string line, double clipStart, double? clipEnd, char separator)
     {
         var arrowIndex = line.IndexOf("-->", StringComparison.Ordinal);
         if (arrowIndex < 0)
@@ -123,11 +202,12 @@ public static class SubtitleClipper
         var leading = line[..(line.Length - line.TrimStart().Length)];
         var startText = line[leading.Length..arrowIndex].Trim();
         var rest = line[(arrowIndex + 3)..].TrimStart();
-        var settingsIndex = rest.IndexOf(' ');
+        var settingsIndex = rest.IndexOfAny([' ', '\t']);
         var endText = settingsIndex < 0 ? rest : rest[..settingsIndex];
         var settings = settingsIndex < 0 ? string.Empty : rest[settingsIndex..];
 
-        if (!TryParseTimestamp(startText, out var cueStart) || !TryParseTimestamp(endText, out var cueEnd))
+        if (!TryParseTimestamp(startText, out var cueStart) || !TryParseTimestamp(endText, out var cueEnd) ||
+            cueStart > MaxTimestampSeconds || cueEnd > MaxTimestampSeconds)
         {
             return null;
         }
@@ -145,7 +225,10 @@ public static class SubtitleClipper
             return null;
         }
 
-        return $"{leading}{FormatTimestamp(newStart, separator)} --> {FormatTimestamp(newEnd, separator)}{settings}";
+        return new TimingRewrite(
+            $"{leading}{FormatTimestamp(newStart, separator)} --> {FormatTimestamp(newEnd, separator)}{settings}",
+            newStart,
+            newEnd);
     }
 
     // SRT separates milliseconds with a comma, WebVTT with a dot; keep whichever the file uses.
@@ -219,12 +302,16 @@ public static class SubtitleClipper
 
     private static string FormatTimestamp(double seconds, char separator)
     {
-        var span = TimeSpan.FromSeconds(Math.Max(0, seconds));
-        var milliseconds = (int)Math.Round(span.TotalMilliseconds) % 1000;
-        var whole = TimeSpan.FromSeconds(Math.Floor(Math.Max(0, seconds)));
-        return ((int)whole.TotalHours).ToString("00", CultureInfo.InvariantCulture) + ":" +
-            whole.Minutes.ToString("00", CultureInfo.InvariantCulture) + ":" +
-            whole.Seconds.ToString("00", CultureInfo.InvariantCulture) + separator +
-            milliseconds.ToString("000", CultureInfo.InvariantCulture);
+        var totalMilliseconds = (long)Math.Round(Math.Max(0, seconds) * 1000, MidpointRounding.AwayFromZero);
+        var hours = totalMilliseconds / 3_600_000;
+        var minutes = totalMilliseconds / 60_000 % 60;
+        var secs = totalMilliseconds / 1000 % 60;
+        var millis = totalMilliseconds % 1000;
+        return hours.ToString("00", CultureInfo.InvariantCulture) + ":" +
+            minutes.ToString("00", CultureInfo.InvariantCulture) + ":" +
+            secs.ToString("00", CultureInfo.InvariantCulture) + separator +
+            millis.ToString("000", CultureInfo.InvariantCulture);
     }
+
+    private readonly record struct TimingRewrite(string Timing, double Start, double End);
 }

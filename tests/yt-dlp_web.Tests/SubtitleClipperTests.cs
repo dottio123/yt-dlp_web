@@ -115,16 +115,106 @@ public class SubtitleClipperTests
         {
             File.WriteAllText(path, Vtt);
 
-            Assert.True(SubtitleClipper.ClipFile(path, 79, 240));
+            Assert.Equal(SubtitleClipOutcome.Clipped, SubtitleClipper.ClipFile(path, 79, 240));
             var text = File.ReadAllText(path);
             Assert.Contains("00:00:11.000 --> 00:00:16.500", text);
             Assert.DoesNotContain("after the clip", text);
 
-            Assert.False(SubtitleClipper.ClipFile(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".vtt"), 79, 240));
+            Assert.Equal(SubtitleClipOutcome.Unchanged, SubtitleClipper.ClipFile(path, 0, null));
+            Assert.Equal(SubtitleClipOutcome.Failed,
+                SubtitleClipper.ClipFile(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".vtt"), 79, 240));
         }
         finally
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void ClipFile_KeepsUtf8Bom()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "subtitle-clip-bom-" + Guid.NewGuid().ToString("N") + ".vtt");
+        try
+        {
+            var bom = new byte[] { 0xEF, 0xBB, 0xBF };
+            File.WriteAllBytes(path, [.. bom, .. System.Text.Encoding.UTF8.GetBytes(Vtt)]);
+
+            Assert.Equal(SubtitleClipOutcome.Clipped, SubtitleClipper.ClipFile(path, 79, 240));
+
+            var bytes = File.ReadAllBytes(path);
+            Assert.Equal(bom, bytes[..3]);
+            Assert.Contains("00:00:11.000 --> 00:00:16.500", System.Text.Encoding.UTF8.GetString(bytes[3..]));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // A cue with an absurd timestamp must be dropped, never overflow and fail a finished download.
+    [Fact]
+    public void Clip_AbsurdCueTime_IsDroppedWithoutThrowing()
+    {
+        var vtt = "WEBVTT\n\n999999999:00:00.000 --> 999999999:10:00.000\nbroken\n\n00:01:30.000 --> 00:01:35.000\nok\n\n";
+
+        var clipped = SubtitleClipper.Clip(vtt, 60, null);
+
+        Assert.DoesNotContain("broken", clipped);
+        Assert.Contains("00:00:30.000 --> 00:00:35.000\nok", clipped);
+    }
+
+    [Fact]
+    public void Clip_AcceptsTabAfterEndTime()
+    {
+        var vtt = "WEBVTT\n\n00:01:20.000 --> 00:01:25.000\talign:start\nTabbed\n\n";
+
+        var clipped = SubtitleClipper.Clip(vtt, 60, 300);
+
+        Assert.Contains("00:00:20.000 --> 00:00:25.000\talign:start\nTabbed", clipped);
+    }
+
+    // YouTube auto-subs carry inline <00:01:20.640> word timestamps in whole-video time.
+    [Fact]
+    public void Clip_ShiftsInlineWordTimestamps()
+    {
+        var vtt = "WEBVTT\n\n00:01:20.000 --> 00:01:24.000\n<00:01:20.640><c>one</c><00:01:22.000><c>two</c>\n\n";
+
+        var clipped = SubtitleClipper.Clip(vtt, 60, 300);
+
+        Assert.Contains("00:00:20.000 --> 00:00:24.000\n<00:00:20.640><c>one</c><00:00:22.000><c>two</c>", clipped);
+    }
+
+    [Fact]
+    public void Clip_ClampsInlineWordTimestampsInsideTheCue()
+    {
+        var vtt = "WEBVTT\n\n00:00:50.000 --> 00:01:20.000\n<00:00:55.000><c>early</c><00:01:30.000><c>late</c>\n\n";
+
+        var clipped = SubtitleClipper.Clip(vtt, 60, 300);
+
+        var timing = clipped.Split('\n').First(line => line.Contains("-->"));
+        Assert.Equal("00:00:00.000 --> 00:00:20.000", timing);
+        Assert.Contains("<00:00:00.001>", clipped);
+        Assert.Contains("<00:00:19.999>", clipped);
+    }
+
+    [Fact]
+    public void Clip_RoundsMillisecondsFromTotalMilliseconds()
+    {
+        var srt = "1\n00:00:01.9996 --> 00:00:05.000\nRounding\n\n";
+
+        var clipped = SubtitleClipper.Clip(srt, 1, 300);
+
+        Assert.Contains("00:00:01.000 --> 00:00:04.000", clipped);
+    }
+
+    [Theory]
+    [InlineData("a.en.vtt", true)]
+    [InlineData("a.srt", true)]
+    [InlineData("a.ass", false)]
+    [InlineData("a.lrc", false)]
+    [InlineData("a.mp4", false)]
+    public void CanClip_OnlyWebVttAndSrt(string path, bool expected)
+    {
+        Assert.Equal(expected, SubtitleClipper.CanClip(path));
     }
 }
