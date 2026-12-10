@@ -95,6 +95,9 @@ public sealed class MediaPreviewService : IMediaPreviewService
         await _slots.WaitAsync(cancellationToken);
         try
         {
+            // A request ahead of this one may have populated the same key while this
+            // request waited for a slot; do not launch another process for it.
+            if (_cache.TryGet(key.Item1, key.cookieBrowser, out cached)) return cached;
             CookieCheckout? checkout = null;
             if (cookieBrowser is not null)
             {
@@ -107,6 +110,8 @@ public sealed class MediaPreviewService : IMediaPreviewService
             using (var linked = checkout is null ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, checkout.Revoked))
             {
                 linked.CancelAfter(TimeSpan.FromSeconds(30));
+                // The cache may also have been populated while waiting for checkout.
+                if (_cache.TryGet(key.Item1, key.cookieBrowser, out cached)) return cached;
                 if (checkout is not null && uri.Scheme == "http") uri = new UriBuilder(uri) { Scheme = "https", Port = -1 }.Uri;
                 var deno = _options.Value.DenoPath;
                 var psi = new ProcessStartInfo { FileName = _options.Value.ResolveExecutablePath(), UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };

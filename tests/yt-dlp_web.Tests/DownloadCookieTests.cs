@@ -184,6 +184,129 @@ public sealed class DownloadCookieTests : IDisposable
         Assert.False(limiter.IsSaturated);
     }
 
+    [UnixProcessFact]
+    public async Task CancellingCheckoutWaitReleasesPermit()
+    {
+        var limiter = TwoPermits();
+        var (downloads, cookies, _) = Setup("", "checkout-block", limiter: limiter);
+        Assert.Null((await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed)).Error);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+        var first = downloads.DownloadAsync(new() { Url = Video + "&hold=1" },
+            cancellationToken: timeout.Token, browserId: "browser");
+        while (!File.Exists(Root("ready")) && !first.IsCompleted)
+            await Task.Delay(10, timeout.Token);
+        Assert.True(File.Exists(Root("ready")));
+
+        using var waitingCts = new CancellationTokenSource();
+        var waitingProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+        var waiting = downloads.DownloadAsync(new() { Url = Video }, waitingProgress.Enqueue,
+            waitingCts.Token, browserId: "browser");
+        Assert.False(waiting.IsCompleted);
+        waitingCts.Cancel();
+        Assert.Equal("Download cancelled", (await waiting.WaitAsync(timeout.Token)).ErrorMessage);
+        Assert.Single(Invocations());
+
+        File.WriteAllText(Root("release"), "");
+        Assert.True((await first.WaitAsync(timeout.Token)).Success);
+        var next = downloads.DownloadAsync(new() { Url = Video }, cancellationToken: timeout.Token, browserId: "browser");
+        Assert.True((await next.WaitAsync(timeout.Token)).Success);
+        Assert.Empty(limiter.ActiveTokens);
+
+        // Both permits are reusable, so the cancelled wait neither leaked nor
+        // over-released a permit.
+        await limiter.WaitAsync(timeout.Token);
+        await limiter.WaitAsync(timeout.Token);
+        Assert.True(limiter.IsSaturated);
+        limiter.Release();
+        limiter.Release();
+        Assert.False(limiter.IsSaturated);
+    }
+
+    [UnixProcessFact]
+    public async Task ThrowingCookieCheckInStillReleasesPermit()
+    {
+        var limiter = SinglePermit();
+        var store = new ThrowingCheckInCookieStore(Root("throwing-jar.txt"));
+        var (downloads, _, _) = Setup("", "success", limiter: limiter, cookieStoreOverride: store);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var download = downloads.DownloadAsync(new() { Url = Video },
+            cancellationToken: timeout.Token, browserId: "browser");
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => download.WaitAsync(timeout.Token));
+        Assert.Contains("check-in", failure.Message);
+        Assert.StartsWith("cookies|", Assert.Single(Invocations()));
+        Assert.Empty(limiter.ActiveTokens);
+        Assert.False(limiter.IsSaturated);
+
+        await limiter.WaitAsync(timeout.Token);
+        Assert.True(limiter.IsSaturated);
+        limiter.Release();
+        Assert.False(limiter.IsSaturated);
+    }
+
+    private sealed class ThrowingCheckInCookieStore(string jarPath) : ICookieStore
+    {
+        public Task<CookieUploadResult> SaveAsync(string browserId, Stream upload, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new CookieUploadResult(0, 0, null));
+        public IDisposable? BeginDownload(string browserId) => null;
+        public Task<CookieCheckout?> CheckoutAsync(string browserId, CancellationToken cancellationToken = default)
+        {
+            File.WriteAllText(jarPath, CookieStoreTests.Header + CookieStoreTests.Allowed);
+            return Task.FromResult<CookieCheckout?>(new CookieCheckout(jarPath,
+                () => throw new InvalidOperationException("Synthetic check-in failure.")));
+        }
+        public CookieStatus? GetStatus(string browserId) => null;
+        public Task<bool> DeleteAsync(string browserId) => Task.FromResult(false);
+        public void Touch(string browserId) { }
+    }
+
+    [UnixProcessTheory]
+    [InlineData(false, "Download cancelled")]
+    [InlineData(true, "Download timed out after 180 minutes")]
+    public async Task CancellingPermitWaitPreservesAttribution(bool timingOut, string message)
+    {
+        var limiter = SinglePermit();
+        var timeoutClock = timingOut ? new ManualTimeoutClock() : null;
+        var (downloads, cookies, _) = Setup("", "checkout-block", limiter: limiter, clock: timeoutClock);
+        Assert.Null((await CookieStoreTests.Upload(cookies, "browser", CookieStoreTests.Header + CookieStoreTests.Allowed)).Error);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var caller = new CancellationTokenSource();
+        await limiter.WaitAsync(timeout.Token);
+        try
+        {
+            var waitingProgress = new ConcurrentQueue<DownloadProgressUpdate>();
+            var waiting = downloads.DownloadAsync(new() { Url = Video }, waitingProgress.Enqueue,
+                caller.Token, browserId: "browser");
+            Assert.False(waiting.IsCompleted);
+            Assert.DoesNotContain(waitingProgress, update => update.IsAcquired);
+            Assert.False(File.Exists(Root("trace")));
+
+            if (timingOut)
+                timeoutClock!.ExpireFirst();
+            else
+                caller.Cancel();
+            var result = await waiting.WaitAsync(timeout.Token);
+            Assert.Equal(message, result.ErrorMessage);
+            Assert.Equal(timingOut, result.TimedOut);
+            Assert.DoesNotContain(waitingProgress, update => update.IsAcquired);
+            Assert.False(File.Exists(Root("trace")));
+        }
+        finally
+        {
+            limiter.Release();
+        }
+
+        var next = downloads.DownloadAsync(new() { Url = Video }, cancellationToken: timeout.Token, browserId: "browser");
+        Assert.True((await next.WaitAsync(timeout.Token)).Success);
+        Assert.StartsWith("cookies|", Assert.Single(Invocations()));
+        Assert.Empty(limiter.ActiveTokens);
+        await limiter.WaitAsync(timeout.Token);
+        Assert.True(limiter.IsSaturated);
+        limiter.Release();
+        Assert.False(limiter.IsSaturated);
+    }
+
     [UnixProcessTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -267,6 +390,8 @@ public sealed class DownloadCookieTests : IDisposable
     }
 
     private static DownloadLimiter SinglePermit() => new(Options.Create(new YtDlpOptions { MaxConcurrentDownloads = 1 }));
+
+    private static DownloadLimiter TwoPermits() => new(Options.Create(new YtDlpOptions { MaxConcurrentDownloads = 2 }));
 
     [UnixProcessFact]
     public async Task UnlimitedLimiterAcquiresEveryRequestWithoutWaiting()
@@ -467,8 +592,8 @@ public sealed class DownloadCookieTests : IDisposable
         }
     }
 
-    private (DownloadService Downloads, CookieStore Cookies, LoggingService Log) Setup(string error, string mode,
-        Action<Process>? terminate = null, int maxConcurrentDownloads = 4, DownloadLimiter? limiter = null, TimeProvider? clock = null)
+    private (DownloadService Downloads, ICookieStore Cookies, LoggingService Log) Setup(string error, string mode,
+        Action<Process>? terminate = null, int maxConcurrentDownloads = 4, DownloadLimiter? limiter = null, TimeProvider? clock = null, ICookieStore? cookieStoreOverride = null)
     {
         File.WriteAllText(Root("error"), error);
         File.WriteAllText(Root("mode"), mode);
@@ -517,6 +642,21 @@ public sealed class DownloadCookieTests : IDisposable
               touch "$out"
               exit 0
             fi
+            if [ "$(cat "$root/mode")" = "checkout-block" ]; then
+              if [ -z "$cookies" ]; then
+                printf 'anonymous|%s\n' "$out" >> "$root/trace"
+              else
+                printf 'cookies|%s|%s\n' "$out" "$cookies" >> "$root/trace"
+                sed 's/synthetic-secret/new-cookie-value/' "$cookies" > "$cookies.new"
+                cat "$cookies.new" > "$cookies"
+                rm "$cookies.new"
+              fi
+              case "$2" in
+                *hold=1*) touch "$out.part" "$root/ready"; while [ ! -f "$root/release" ]; do sleep 0.01; done; touch "$out" ;;
+                *) touch "$out" ;;
+              esac
+              exit 0
+            fi
             if [ -z "$cookies" ]; then
               printf 'anonymous|%s\n' "$out" >> "$root/trace"
               case "$(cat "$root/mode")" in
@@ -548,7 +688,8 @@ public sealed class DownloadCookieTests : IDisposable
             File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
         var options = Options.Create(new YtDlpOptions { ExecutablePath = executable, MaxConcurrentDownloads = maxConcurrentDownloads });
-        var cookieStore = new CookieStore(Root("cookies"), new EphemeralDataProtectionProvider(), options, TimeProvider.System);
+        ICookieStore cookieStore = cookieStoreOverride
+            ?? new CookieStore(Root("cookies"), new EphemeralDataProtectionProvider(), options, TimeProvider.System);
         var log = new LoggingService(Root("logs"));
         return (new DownloadService(log, new DownloadStore(Root("downloads")), options, limiter ?? new DownloadLimiter(options), cookieStore, clock)
             { TerminateProcessOverride = terminate },
