@@ -142,27 +142,6 @@
     {
         if (firstRender)
         {
-            // Created before the first await so DisposeAsync can always dispose it.
-            _mobileNavRef ??= DotNetObjectReference.Create(this);
-            try
-            {
-                await JS.InvokeVoidAsync("ytNav.watchMobileDrawer", _mobileNavRef);
-                if (disposed)
-                {
-                    // Disposed while registering: tear the JS listener down here instead of leaking it.
-                    try
-                    {
-                        await JS.InvokeVoidAsync("ytNav.unwatchMobileDrawer");
-                    }
-                    catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
-                    return;
-                }
-            }
-            catch (JSException ex)
-            {
-                Logger.LogWarning(ex, "Failed to watch for Escape to close the mobile navigation.");
-            }
-
             try
             {
                 currentTheme = await JS.InvokeAsync<string>("ytTheme.getTheme");
@@ -181,6 +160,28 @@
             catch (JSException ex)
             {
                 Logger.LogWarning(ex, "Failed to read the sidebar collapse state.");
+            }
+
+            // Registered after the state reads above so the theme/collapse icons
+            // update first. Created before this await so DisposeAsync can dispose it.
+            _mobileNavRef ??= DotNetObjectReference.Create(this);
+            try
+            {
+                await JS.InvokeVoidAsync("ytNav.watchMobileDrawer", _mobileNavRef);
+                if (disposed)
+                {
+                    // Disposed while registering: tear the JS listener down here instead of leaking it.
+                    try
+                    {
+                        await JS.InvokeVoidAsync("ytNav.unwatchMobileDrawer", _mobileNavRef);
+                    }
+                    catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+                    return;
+                }
+            }
+            catch (JSException ex)
+            {
+                Logger.LogWarning(ex, "Failed to watch for Escape to close the mobile navigation.");
             }
         }
     }
@@ -216,11 +217,14 @@
     {
         if (disposed) return;
         disposed = true;
-        try
+        if (_mobileNavRef is not null)
         {
-            await JS.InvokeVoidAsync("ytNav.unwatchMobileDrawer");
+            try
+            {
+                await JS.InvokeVoidAsync("ytNav.unwatchMobileDrawer", _mobileNavRef);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
         }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
         _mobileNavRef?.Dispose();
         _mobileNavRef = null;
     }

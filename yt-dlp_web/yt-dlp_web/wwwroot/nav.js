@@ -59,7 +59,10 @@
         document.addEventListener('keydown', mobileDrawerKeydown);
     }
 
-    function unwatchMobileDrawer() {
+    function unwatchMobileDrawer(dotNetRef) {
+        // Only the registered instance may remove the listener: an old NavMenu
+        // disposed after a new one registered must not unwatch the new one.
+        if (dotNetRef && dotNetRef !== mobileDrawerRef) return;
         if (mobileDrawerKeydown) {
             document.removeEventListener('keydown', mobileDrawerKeydown);
             mobileDrawerKeydown = null;
