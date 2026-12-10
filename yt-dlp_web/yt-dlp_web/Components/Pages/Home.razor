@@ -1073,7 +1073,7 @@
         EmbedMetadata = options.EmbedMetadata,
         EmbedChapters = options.EmbedChapters,
         EmbedThumbnail = options.EmbedThumbnail,
-        EmbedSubs = options.RequestsEmbedSubs(allowClip),
+        EmbedSubs = options.EmbedSubs,
         ClipStart = !allowClip || string.IsNullOrWhiteSpace(options.ClipStart) ? null : options.ClipStart.Trim(),
         ClipEnd = !allowClip || string.IsNullOrWhiteSpace(options.ClipEnd) ? null : options.ClipEnd.Trim(),
         SponsorBlockMode = options.SponsorBlockMode,

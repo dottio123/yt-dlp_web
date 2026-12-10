@@ -1,6 +1,7 @@
 # clip-disables-embed-subs
 
-- Clip on: Embed subtitles checkbox disabled + unchecked, Subtitle Languages disabled, clip hint now "Subtitles can't be embedded in clips."
-- Rule in `DownloadOptionsState`: `IsClipping`, `EmbedSubsChecked`, `RequestsEmbedSubs(allowClip)`; Home `BuildRequest` sends `EmbedSubs=false` when a clip applies. User's saved choice untouched.
-- Files: `Components/Home/DownloadOptionsState.cs`, `Components/Home/DownloadOptionsPanel.razor`, `Components/Pages/Home.razor`, new `tests/yt-dlp_web.Tests/DownloadOptionsStateTests.cs`.
-- Tests: `dotnet test` via Docker fallback: 489 passed, 1 pre-existing CRLF failure `SubtitleClipperTests.Clip_ShiftsCuesToClipStartAndDropsOutsideCues` (Windows checkout literals); `--filter DownloadOptionsStateTests`: 6/6 pass.
+- Clip on: Embed subtitles stays enabled with the user's choice; label "Subtitles (separate .vtt file)" and hint "Clips can't embed subtitles. They're saved as a separate .vtt file trimmed to the clip." Clip off: "Subtitles", no hint. Duplicate clip-card sidecar line removed.
+- `DownloadOptionsState`: `IsClipping`, `EmbedSubsLabel`, `EmbedSubsHint` (`[JsonIgnore]`); `Home.BuildRequest` sends `EmbedSubs` unchanged; greyed-out rule and restore logic removed.
+- CRLF: `SubtitleClipperTests` raw literal normalized to LF; `SubtitleClipper` keeps CRLF input (covered by `Clip_KeepsCueSettingsAndCrLfLineEndings`).
+- Files: `Components/Home/DownloadOptionsState.cs`, `Components/Home/DownloadOptionsPanel.razor`, `Components/Pages/Home.razor`, `tests/yt-dlp_web.Tests/DownloadOptionsStateTests.cs`, `tests/yt-dlp_web.Tests/SubtitleClipperTests.cs`.
+- Tests (Docker fallback): 490 passed, 0 failed.

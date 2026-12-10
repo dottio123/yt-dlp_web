@@ -4,7 +4,9 @@ using yt_dlp_web.Services;
 
 public class SubtitleClipperTests
 {
-    private const string Vtt = """
+    // A raw string literal keeps the checkout's line endings (CRLF on Windows), so normalize
+    // to LF for the assertions below; CRLF input has its own test.
+    private static readonly string Vtt = """
         WEBVTT
         Kind: captions
         Language: en
@@ -21,7 +23,7 @@ public class SubtitleClipperTests
         00:04:00.000 --> 00:04:05.000
         after the clip
 
-        """;
+        """.Replace("\r\n", "\n");
 
     [Fact]
     public void Clip_ShiftsCuesToClipStartAndDropsOutsideCues()

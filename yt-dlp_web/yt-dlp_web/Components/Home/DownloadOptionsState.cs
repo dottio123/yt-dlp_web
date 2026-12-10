@@ -27,12 +27,15 @@ public sealed class DownloadOptionsState
     [JsonIgnore]
     public bool IsClipping => !string.IsNullOrWhiteSpace(ClipStart) || !string.IsNullOrWhiteSpace(ClipEnd);
 
-    /// <summary>The panel shows Embed subtitles unchecked while clipping; the choice itself is kept.</summary>
+    /// <summary>Clips keep subtitles as a separate trimmed file, so the option says so.</summary>
     [JsonIgnore]
-    public bool EmbedSubsChecked => EmbedSubs && !IsClipping;
+    public string EmbedSubsLabel => IsClipping ? "Subtitles (separate .vtt file)" : "Subtitles";
 
-    /// <summary>Clips can't embed subtitles, so the request asks for none whenever a clip is applied.</summary>
-    public bool RequestsEmbedSubs(bool clipAllowed) => EmbedSubs && !(clipAllowed && IsClipping);
+    /// <summary>Shown under the Embed subtitles option only while clipping.</summary>
+    [JsonIgnore]
+    public string? EmbedSubsHint => IsClipping
+        ? "Clips can't embed subtitles. They're saved as a separate .vtt file trimmed to the clip."
+        : null;
 }
 
 public sealed record DownloadResultSubtitle(string Url, string File);

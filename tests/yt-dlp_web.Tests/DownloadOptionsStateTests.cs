@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 using yt_dlp_web.Components.Home;
 
@@ -5,21 +6,17 @@ namespace yt_dlp_web.Tests;
 
 public class DownloadOptionsStateTests
 {
+    private const string ClipHint =
+        "Clips can't embed subtitles. They're saved as a separate .vtt file trimmed to the clip.";
+
     [Fact]
-    public void Clipping_HidesAndDropsEmbedSubsButKeepsTheChoice()
+    public void Clipping_RenamesEmbedSubsAndAddsHintWithoutChangingTheChoice()
     {
         var options = new DownloadOptionsState { EmbedSubs = true, ClipStart = "1:00", ClipEnd = "2:00" };
 
         Assert.True(options.IsClipping);
-        Assert.False(options.EmbedSubsChecked);
-        Assert.False(options.RequestsEmbedSubs(clipAllowed: true));
-
-        options.ClipStart = string.Empty;
-        options.ClipEnd = string.Empty;
-
-        Assert.False(options.IsClipping);
-        Assert.True(options.EmbedSubsChecked);
-        Assert.True(options.RequestsEmbedSubs(clipAllowed: true));
+        Assert.Equal("Subtitles (separate .vtt file)", options.EmbedSubsLabel);
+        Assert.Equal(ClipHint, options.EmbedSubsHint);
         Assert.True(options.EmbedSubs);
     }
 
@@ -28,37 +25,44 @@ public class DownloadOptionsStateTests
     [InlineData("", "2:00")]
     public void OpenEndedClip_AlsoCountsAsClipping(string start, string end)
     {
-        var options = new DownloadOptionsState { EmbedSubs = true, ClipStart = start, ClipEnd = end };
+        var options = new DownloadOptionsState { ClipStart = start, ClipEnd = end };
 
         Assert.True(options.IsClipping);
-        Assert.False(options.RequestsEmbedSubs(clipAllowed: true));
+        Assert.Equal("Subtitles (separate .vtt file)", options.EmbedSubsLabel);
     }
 
     [Fact]
-    public void NoClip_LeavesEmbedSubsAlone()
+    public void ClipOff_RestoresNormalLabelAndDropsHintButKeepsTheChoice()
     {
-        var options = new DownloadOptionsState { EmbedSubs = true, ClipStart = " ", ClipEnd = "" };
+        var options = new DownloadOptionsState { EmbedSubs = true, ClipStart = "1:00", ClipEnd = "2:00" };
+        options.ClipStart = string.Empty;
+        options.ClipEnd = string.Empty;
 
         Assert.False(options.IsClipping);
-        Assert.True(options.EmbedSubsChecked);
-        Assert.True(options.RequestsEmbedSubs(clipAllowed: true));
-    }
-
-    [Fact]
-    public void ClipNotAllowed_MultiUrlKeepsEmbedSubsChoice()
-    {
-        var options = new DownloadOptionsState { EmbedSubs = true, ClipStart = "1:00", ClipEnd = "" };
-
-        Assert.True(options.RequestsEmbedSubs(clipAllowed: false));
+        Assert.Equal("Subtitles", options.EmbedSubsLabel);
+        Assert.Null(options.EmbedSubsHint);
         Assert.True(options.EmbedSubs);
     }
 
     [Fact]
-    public void EmbedSubsOff_StaysOffWhileClipping()
+    public void BlankClip_IsNotClipping()
     {
-        var options = new DownloadOptionsState { EmbedSubs = false, ClipStart = "1:00", ClipEnd = "2:00" };
+        var options = new DownloadOptionsState { ClipStart = " ", ClipEnd = "" };
 
-        Assert.False(options.EmbedSubsChecked);
-        Assert.False(options.RequestsEmbedSubs(clipAllowed: true));
+        Assert.False(options.IsClipping);
+        Assert.Equal("Subtitles", options.EmbedSubsLabel);
+        Assert.Null(options.EmbedSubsHint);
+    }
+
+    [Fact]
+    public void SavedOptions_DoNotStoreClipDerivedText()
+    {
+        var json = JsonSerializer.Serialize(
+            new DownloadOptionsState { ClipStart = "1:00" },
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+        Assert.DoesNotContain("isClipping", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("embedSubsLabel", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("embedSubsHint", json, StringComparison.OrdinalIgnoreCase);
     }
 }
