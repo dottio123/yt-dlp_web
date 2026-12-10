@@ -1,0 +1,12 @@
+# Queue title + result card width
+
+- **Cause (width):** `.arrive-reveal` was `display: grid` with no column template, so its implicit `auto` column sized to the min-content of the `.text-truncate` file name (nowrap). A long/unbroken yt-dlp file name made the track wider than `.content-container`; every later result with a shorter name looked fine, and switching back showed the wide one again.
+- **Fix (width):** `.arrive-reveal { grid-template-columns: 100%; }` and `.arrive-reveal-inner { min-width: 0; max-width: 100%; }` (`wwwroot/app.css`) pin the track to the container; the h5 ellipsizes via its existing `text-truncate`.
+- **Fix (title):** added `--progress-template "download-title:title-progress:%(info.title)s"` (`YtDlpArguments.Build`); `ProgressParser` parses/sanitizes it (dedup, 300 chars, ANSI/control stripped) as `DownloadProgressUpdate.Title` + `TitleOnly`; `DownloadJobRegistry` stores `DownloadJobSnapshot.Title` without touching progress (`TitleOnly`), carries it across retries; `DownloadJobDisplay.Title/Tooltip` picks file name → title → URL and keeps the URL as the tooltip; `DownloadJobList`/`DownloadProgressCard` render it.
+- **Verification (Playwright harness, app.css + real card DOM):** result card width = 972 px at 1280 px and 360 px at 390 px, equal to the other cards, dark + light, with a 150-char unbroken file name; document scrollWidth stays at the viewport; title h5 reports `text-overflow: ellipsis` with `scrollWidth > clientWidth`.
+- **yt-dlp check:** container yt-dlp 2026.12.06 prints `title-progress:<title>` with the new template (generic extractor on a local mp4).
+- **Tests:** `dotnet test tests/yt-dlp_web.Tests/yt-dlp_web.Tests.csproj` on `mcr.microsoft.com/dotnet/sdk:8.0-alpine` → 427 passed, 0 failed (new: `DownloadJobDisplayTests`, parser title cases, registry title/retry case, args template case).
+- **Build:** `dotnet build yt-dlp_web.slnx` on `mcr.microsoft.com/dotnet/sdk:10.0-alpine` → succeeded, 0 warnings (SDK 8 cannot read `.slnx`).
+- **Diff stat:** 13 files changed, 186 insertions(+), 11 deletions(-) (includes this report and 2 new files: `Services/DownloadJobDisplay.cs`, `tests/.../DownloadJobDisplayTests.cs`).
+- **Open:** queued rows still show the URL until that job starts (no process running yet); `DownloadProgressCard` remains unused by `Home.razor`; whole-app download was not exercised (no in-app download run), only parser/arg units + the raw yt-dlp template output.
+- Not touched: clip/`YtDlpArguments` clip logic, cookies, config, auth.

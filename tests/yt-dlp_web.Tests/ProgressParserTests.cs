@@ -108,6 +108,41 @@ public class ProgressParserTests
     }
 
     [Fact]
+    public void Parse_TitleLineArrivesOnceAndSticksToProgress()
+    {
+        var parser = new ProgressParser();
+
+        var title = Assert.IsType<DownloadProgressUpdate>(parser.Parse("title-progress:My Great Video", _t0));
+        Assert.Equal("My Great Video", title.Title);
+        Assert.True(title.TitleOnly);
+        Assert.Null(parser.Parse("title-progress:My Great Video", _t0));
+
+        var progress = Assert.IsType<DownloadProgressUpdate>(parser.Parse(
+            "download-progress: 25.0%|  20.00MiB|  19.00MiB|  1.00MiB/s|00:05", _t0));
+        Assert.Equal("My Great Video", progress.Title);
+        Assert.False(progress.TitleOnly);
+        Assert.Equal(25.0, progress.Percent);
+    }
+
+    [Fact]
+    public void Parse_TitleLineIsSanitizedAndBounded()
+    {
+        var parser = new ProgressParser();
+        var update = Assert.IsType<DownloadProgressUpdate>(parser.Parse(
+            "\x1B[31mtitle-progress:  Tabbed\tTitle with \u0007bell  \x1B[0m", _t0));
+
+        Assert.Equal("Tabbed Title with  bell", update.Title);
+        Assert.True(Assert.IsType<DownloadProgressUpdate>(new ProgressParser().Parse(
+            "title-progress:" + new string('a', 400), _t0)).Title!.Length <= 300);
+    }
+
+    [Theory]
+    [InlineData("title-progress:")]
+    [InlineData("title-progress:   ")]
+    public void Parse_IgnoresEmptyTitle(string line) =>
+        Assert.Null(new ProgressParser().Parse(line, _t0));
+
+    [Fact]
     public void Parse_UsesInvariantCulture()
     {
         var originalCulture = CultureInfo.CurrentCulture;

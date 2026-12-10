@@ -8,7 +8,13 @@ public sealed class ProgressParser
     public const string Template =
         "download-progress:%(progress._percent_str)s|%(progress._total_bytes_str)s|%(progress._total_bytes_estimate_str)s|%(progress._speed_str)s|%(progress._eta_str)s";
 
+    // Printed once by yt-dlp as soon as the media title is known, before the download starts.
+    public const string TitleTemplate = "title-progress:%(info.title)s";
+    private const string TitlePrefix = "title-progress:";
+    private const int MaxTitleLength = 300;
+
     private static readonly Regex AnsiRegex = new(@"\x1B\[[^@-~]*[@-~]", RegexOptions.Compiled);
+    private static readonly Regex ControlRegex = new(@"\p{Cc}", RegexOptions.Compiled);
     private const string Number = @"[0-9]{1,16}(?:\.[0-9]{1,8})?";
     private const string Size = "(" + Number + @") *(B|[KMGTPEZY]iB)";
     private static readonly Regex PercentRegex = new(@"\A(" + Number + @")%\z");
@@ -19,15 +25,36 @@ public sealed class ProgressParser
     private DateTime _lastStatsTime = DateTime.MinValue;
     private string? _stableSpeed;
     private string? _stableEta;
+    private string? _title;
     private double _lastReportedPercent = -1;
     private DateTime _lastEmitTime = DateTime.MinValue;
 
     public DownloadProgressUpdate? Parse(string line, DateTime utcNow)
     {
+        var update = ParseLine(line, utcNow);
+        if (update is not null && _title is not null && update.Title is null) update.Title = _title;
+        return update;
+    }
+
+    private DownloadProgressUpdate? ParseLine(string line, DateTime utcNow)
+    {
         if (string.IsNullOrWhiteSpace(line)) return null;
 
         var clean = AnsiRegex.Replace(line, "").Trim();
         if (string.IsNullOrWhiteSpace(clean)) return null;
+
+        if (clean.StartsWith(TitlePrefix, StringComparison.Ordinal))
+        {
+            var title = NormalizeTitle(clean[TitlePrefix.Length..]);
+            if (title is null || string.Equals(title, _title, StringComparison.Ordinal)) return null;
+            _title = title;
+            return new DownloadProgressUpdate
+            {
+                Title = title,
+                TitleOnly = true,
+                IsIndeterminate = true
+            };
+        }
 
         if (clean.StartsWith("download-progress:", StringComparison.OrdinalIgnoreCase))
         {
@@ -180,6 +207,13 @@ public sealed class ProgressParser
         }
 
         return null;
+    }
+
+    private static string? NormalizeTitle(string raw)
+    {
+        var title = ControlRegex.Replace(AnsiRegex.Replace(raw, ""), " ").Trim();
+        if (title.Length == 0) return null;
+        return title.Length > MaxTitleLength ? title[..MaxTitleLength].TrimEnd() : title;
     }
 
     private static string? CleanValue(string raw, Regex pattern)
