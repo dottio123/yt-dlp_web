@@ -720,6 +720,10 @@ a:focus {
     margin-bottom: 9px;
 }
 
+.options-sub-label-spaced {
+    margin-top: var(--space-3);
+}
+
 .options-clip-row {
     display: flex;
     align-items: center;
@@ -1121,6 +1125,10 @@ a:focus {
     border-radius: var(--radius-md);
     background-color: var(--bg-card-secondary);
     overflow: hidden;
+}
+
+.media-preview.is-compact {
+    min-height: 0;
 }
 
 .preview-image {

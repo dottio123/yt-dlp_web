@@ -61,7 +61,7 @@
         {
             <div class="arrive-reveal">
                 <div class="arrive-reveal-inner">
-                    <div class="media-preview mt-3" aria-live="polite">
+                    <div class="media-preview mt-3 @(preview is { Thumbnail: null } ? "is-compact" : "")" aria-live="polite">
                         @if (previewLoading)
                         {
                             <div class="preview-image skeleton-shimmer" aria-hidden="true"></div>
@@ -81,7 +81,7 @@
                             @if (preview.Thumbnail is not null) { <img class="preview-image preview-fade-in" src="@preview.Thumbnail" loading="lazy" referrerpolicy="no-referrer" alt="@preview.Title" /> }
                             <div class="preview-copy preview-fade-in">
                                 <div class="preview-title">@preview.Title</div>
-                                <div class="small text-secondary mt-1 tabular-nums">@preview.Channel@if (preview.Duration is { } seconds) { <text> · @TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? "h\\:mm\\:ss" : "m\\:ss")</text>}</div>
+                                <div class="small text-secondary mt-1 tabular-nums">@if (DirectPreviewMeta is { } directMeta) { <text>@directMeta@if (!string.IsNullOrWhiteSpace(preview.Channel)) { <text> · @preview.Channel</text>}</text> } else { <text>@preview.Channel</text> }@if (preview.Duration is { } seconds) { <text> · @TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? "h\\:mm\\:ss" : "m\\:ss")</text>}</div>
                                 @if (preview.IsLive) { <div class="small text-muted mt-1">Live streams can't be downloaded yet.</div> }
                             </div>
                         }
@@ -816,6 +816,10 @@
         }
     }
 
+    private string? DirectPreviewMeta => preview is { Thumbnail: null }
+        ? LinkPreviewText.HostAndFileType(NormalizedUrls.FirstOrDefault(), preview.Title)
+        : null;
+
     private void ApplyPreviewQuality()
     {
         var ceiling = preview?.MaxHeight;
@@ -1071,9 +1075,9 @@
         Quality = options.Quality,
         PreferMp4 = options.PreferMp4,
         EmbedMetadata = options.EmbedMetadata,
-        EmbedChapters = options.EmbedChapters,
+        EmbedChapters = options.EffectiveEmbedChapters,
         EmbedThumbnail = options.EmbedThumbnail,
-        EmbedSubs = options.EmbedSubs,
+        EmbedSubs = options.EffectiveEmbedSubs,
         ClipStart = !allowClip || string.IsNullOrWhiteSpace(options.ClipStart) ? null : options.ClipStart.Trim(),
         ClipEnd = !allowClip || string.IsNullOrWhiteSpace(options.ClipEnd) ? null : options.ClipEnd.Trim(),
         SponsorBlockMode = options.SponsorBlockMode,
