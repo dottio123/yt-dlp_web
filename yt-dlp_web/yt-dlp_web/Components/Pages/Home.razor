@@ -693,7 +693,7 @@
             {
                 "best" => options.PreferMp4 ? "Best · MP4" : "Best",
                 "smallest" => options.PreferMp4 ? "Smallest · MP4" : "Smallest",
-                var quality => options.PreferMp4 ? $"{quality}p · MP4" : $"{quality}p"
+                var quality => options.PreferMp4 ? $"≤{quality}p · MP4" : $"≤{quality}p"
             };
 
     private string? ClipPill
