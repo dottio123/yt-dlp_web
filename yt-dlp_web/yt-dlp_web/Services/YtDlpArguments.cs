@@ -156,6 +156,7 @@ public static partial class YtDlpArguments
             args.Add(req.AudioFormat ?? "mp3");
         }
 
+        var clip = ClipRange.Parse(req.ClipStart, req.ClipEnd);
         var subLangs = req.SubLangs == "all" ? "all" : "en.*";
         if (req.DownloadSubs || req.EmbedSubs)
         {
@@ -166,7 +167,13 @@ public static partial class YtDlpArguments
         }
 
         if (req.EmbedMetadata) args.Add("--embed-metadata");
-        if (req.EmbedChapters) args.Add("--embed-chapters");
+        if (req.EmbedChapters && clip is null) args.Add("--embed-chapters");
+        if (clip is not null && req.EmbedMetadata)
+        {
+            // --embed-metadata implies chapters, and chapter times describe the whole video,
+            // so a clipped file must not carry them (players then show the original length).
+            args.Add("--no-embed-chapters");
+        }
         if (req.EmbedThumbnail)
         {
             args.Add("--embed-thumbnail");
@@ -179,7 +186,13 @@ public static partial class YtDlpArguments
         }
         if (req.EmbedSubs)
         {
-            args.Add("--embed-subs");
+            // yt-dlp never cuts the subtitle track to --download-sections, so an embedded
+            // full-length track makes the clipped file report the whole video length. Clipped
+            // downloads keep subtitles as sidecar files, which are cut by SubtitleClipper.
+            if (clip is null)
+            {
+                args.Add("--embed-subs");
+            }
         }
 
         if (req.IncludeThumbnail)
@@ -230,7 +243,7 @@ public static partial class YtDlpArguments
         args.Insert(0, "--js-runtimes");
         args.Insert(1, string.IsNullOrWhiteSpace(denoPath) ? "node" : $"deno:{denoPath}");
 
-        if (ClipRange.Parse(req.ClipStart, req.ClipEnd) is { } clip)
+        if (clip is not null)
         {
             args.Add("--download-sections");
             args.Add(clip.DownloadSection);

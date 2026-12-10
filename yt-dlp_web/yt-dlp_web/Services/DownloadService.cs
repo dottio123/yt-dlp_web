@@ -440,6 +440,18 @@ public class DownloadService : IDownloadService
                 var thumbnailFilePath = located.ThumbnailPath;
                 var subtitleFiles = located.SubtitlePaths;
 
+                // Subtitles are downloaded for the whole video even when the media is clipped;
+                // cut them to the clip so their timeline matches the shortened file.
+                if (subtitleFiles.Count > 0 &&
+                    ClipRange.TryParse(req.ClipStart, req.ClipEnd, out var clipRange, out _) &&
+                    clipRange is not null)
+                {
+                    foreach (var subtitleFile in subtitleFiles)
+                    {
+                        SubtitleClipper.ClipFile(subtitleFile, clipRange.Start, clipRange.End);
+                    }
+                }
+
                 if (thumbnailWarning && !req.IncludeThumbnail && thumbnailFilePath is not null)
                 {
                     try

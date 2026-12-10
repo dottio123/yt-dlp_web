@@ -144,6 +144,80 @@ public class ClipAndSponsorTests
         Assert.DoesNotContain("--force-keyframes-at-cuts", args);
     }
 
+    [Fact]
+    public void Build_NoClip_EmbedsSubtitles()
+    {
+        var req = new DownloadRequest { Url = "https://example.com/v", EmbedSubs = true };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+        Assert.Contains("--write-subs", args);
+        Assert.Contains("--embed-subs", args);
+    }
+
+    // yt-dlp embeds the whole-video subtitle track, which makes a clipped file report the
+    // original length, so clipped downloads keep subtitles as cut sidecar files instead.
+    [Fact]
+    public void Build_ClipWithEmbedSubs_KeepsSubtitlesAsFiles()
+    {
+        var req = new DownloadRequest
+        {
+            Url = "https://example.com/v",
+            ClipStart = "1:19",
+            ClipEnd = "4:00",
+            EmbedSubs = true
+        };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+        Assert.Contains("--write-subs", args);
+        Assert.Contains("--write-auto-subs", args);
+        Assert.DoesNotContain("--embed-subs", args);
+        Assert.Equal("*79-240", args[args.IndexOf("--download-sections") + 1]);
+    }
+
+    [Fact]
+    public void Build_ClipWithDownloadSubs_StillWritesSubtitles()
+    {
+        var req = new DownloadRequest { Url = "https://example.com/v", ClipStart = "90", DownloadSubs = true };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+        Assert.Contains("--write-subs", args);
+        Assert.DoesNotContain("--embed-subs", args);
+    }
+
+    // Chapter times describe the whole video, so clipped files never embed them.
+    [Fact]
+    public void Build_ClipSuppressesChapters()
+    {
+        var req = new DownloadRequest
+        {
+            Url = "https://example.com/v",
+            ClipStart = "1:19",
+            ClipEnd = "4:00",
+            EmbedMetadata = true,
+            EmbedChapters = true
+        };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+        Assert.Contains("--embed-metadata", args);
+        Assert.DoesNotContain("--embed-chapters", args);
+        Assert.Contains("--no-embed-chapters", args);
+        Assert.True(args.IndexOf("--no-embed-chapters") > args.IndexOf("--embed-metadata"));
+
+        req.EmbedMetadata = false;
+        args = YtDlpArguments.Build(req, uri!, "out", null);
+        Assert.DoesNotContain("--no-embed-chapters", args);
+    }
+
+    [Fact]
+    public void Build_NoClip_EmbedsChapters()
+    {
+        var req = new DownloadRequest { Url = "https://example.com/v", EmbedChapters = true };
+        Assert.Null(YtDlpArguments.Validate(req, out var uri));
+        var args = YtDlpArguments.Build(req, uri!, "out", null);
+        Assert.Contains("--embed-chapters", args);
+        Assert.DoesNotContain("--no-embed-chapters", args);
+    }
+
     [Theory]
     [InlineData("remove", "--sponsorblock-remove")]
     [InlineData("mark", "--sponsorblock-mark")]
