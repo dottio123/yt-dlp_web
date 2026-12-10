@@ -1388,6 +1388,20 @@ a:focus {
     border: 1px solid var(--status-error-border);
 }
 
+.cookie-use-cookies {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.cookie-delete-confirm {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
 /* Cookie Key-Value Summary */
 .kv-list {
     display: grid;
