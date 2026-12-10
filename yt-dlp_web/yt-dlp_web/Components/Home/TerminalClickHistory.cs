@@ -70,10 +70,18 @@ public sealed class TerminalClickHistory(TimeProvider? timeProvider = null)
     {
         if (entries.Count == 0) return;
         var cutoff = now - Lifetime;
-        foreach (var id in entries
+        var expired = entries
             .Where(entry => entry.Value.RecordedAt <= cutoff)
             .Select(entry => entry.Key)
-            .ToArray())
+            .ToArray();
+        if (expired.Length == 0) return;
+        foreach (var id in expired)
             entries.Remove(id);
+        // Expire the eviction queue together with the dictionary: ids left
+        // behind here would later evict a newer entry re-recorded under the
+        // same id. Rebuild the queue from the surviving entries, oldest first.
+        order.Clear();
+        foreach (var entry in entries.OrderBy(entry => entry.Value.RecordedAt))
+            order.Enqueue(entry.Key);
     }
 }

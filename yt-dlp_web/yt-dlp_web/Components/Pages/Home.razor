@@ -176,7 +176,7 @@
                           IsUpdating="isUpdating"
                           UploadingCookies="uploadingCookies"
                           CookieStatus="cookieStatus"
-                          HasCookieRetry="@(cookieRetryJobId is not null)"
+                          HasCookieRetry="@ShowCookieRetryPrompt"
                           SavedCookiesRejected="savedCookiesRejected"
                           CookieUploadSummary="@cookieUploadSummary"
                           ClipError="@ClipError"
@@ -767,6 +767,13 @@
     // to retry, so its restored error card shows with Retry disabled.
     private bool CanRetryErrorJob => errorJobId is not null &&
         jobs.Any(job => job.Id == errorJobId && job.State == DownloadJobState.Failed);
+
+    // The cookie retry prompt belongs to the failure currently displayed: if a
+    // restored pruned error replaced another job's armed sign-in failure, the
+    // prompt (and its "Try again") must not show beside it and retry that
+    // other download.
+    private bool ShowCookieRetryPrompt => cookieRetryJobId is not null &&
+        cookieRetryJobId == errorJobId;
 
     private void ShowResult(DownloadJobSnapshot job)
     {

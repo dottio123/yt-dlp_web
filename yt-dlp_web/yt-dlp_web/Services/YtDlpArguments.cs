@@ -40,29 +40,6 @@ public static partial class YtDlpArguments
         "all"
     };
 
-    // "English only" --sub-langs value: select every en* track, then remove
-    // YouTube auto-translations. yt-dlp's orderedSet_from_options processes
-    // entries in order, full-matching each as a case-insensitive regex; a
-    // leading "-" removes already-selected matches. en.* alone also asked
-    // for every auto-translated track (en-ar, en-de, ...), which YouTube
-    // answered with HTTP 429s. The exclusion removes en-<language> (plus any
-    // subtag suffix, e.g. en-de-DE, en-zh-Hans) for ISO 639-1 language codes
-    // and YouTube-only translation codes (ceb, fil, hmn, iw, jw, yue), while
-    // the lookahead protects en-orig, extractor tags such as Vimeo's
-    // en-x-autogen, and major English regions whose code is also a language
-    // code (ca, ie, sg, za, ng, my, mt, fj, tt, ug). Genuine regional tracks
-    // whose code collides but is not listed there (e.g. en-NO) drop as
-    // translations — the translation reading is far more common on YouTube.
-    public const string EnglishSubLangs =
-        "en.*,-en-(?!orig$|x-|ca$|ie$|sg$|za$|ng$|my$|mt$|fj$|tt$|ug$)" +
-        "(aa|af|ak|am|an|ar|as|av|ay|az|ba|be|bg|bh|bi|bm|bn|bo|br|bs|ca|ce|ch|co|cr|cs|cu|cv|cy|" +
-        "da|de|dv|dz|ee|el|en|eo|es|et|eu|fa|ff|fi|fj|fo|fr|fy|ga|gd|gl|gn|gu|gv|ha|he|hi|ho|hr|ht|hu|hy|hz|" +
-        "ia|id|ie|ig|ii|ik|io|is|it|iu|ja|jv|ka|kg|ki|kj|kk|kl|km|kn|ko|kr|ks|ku|kv|kw|ky|" +
-        "la|lb|lg|li|ln|lo|lt|lu|lv|mg|mh|mi|mk|ml|mn|mr|ms|mt|my|na|nb|nd|ne|ng|nl|nn|no|nr|nv|ny|" +
-        "oc|oj|om|or|os|pa|pi|pl|ps|pt|qu|rm|rn|ro|ru|rw|sa|sc|sd|se|sg|sh|si|sk|sl|sm|sn|so|sq|sr|ss|st|su|sv|sw|" +
-        "ta|te|tg|th|ti|tk|tl|tn|to|tr|ts|tt|ty|ug|uk|ur|uz|ve|vi|vo|wa|wo|xh|yi|yo|za|zh|zu|" +
-        "ceb|fil|hmn|iw|jw|yue)(-.+)?";
-
     private static readonly IReadOnlyDictionary<string, string> QualityFormats = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["2160"] = "bv*[height<=2160]+ba/b[height<=2160]",
@@ -182,12 +159,27 @@ public static partial class YtDlpArguments
         }
 
         var clip = ClipRange.Parse(req.ClipStart, req.ClipEnd);
-        var subLangs = req.SubLangs == "all" ? "all" : EnglishSubLangs;
+        // "English only" keeps every genuine en* track (en, en-orig, regional
+        // tags like en-KE/en-NO, extractor tags like Vimeo's en-x-autogen).
+        // A --sub-langs regex cannot separate those from YouTube
+        // auto-translations (en-ar, en-ca, ... — the same code can be a region
+        // or a language), so translations are stopped at the source instead:
+        // the YouTube extractor skip below prevents translated tracks from
+        // being produced at all. "all" opts back in to every track.
+        var subLangs = req.SubLangs == "all" ? "all" : "en.*";
         if (req.DownloadSubs || req.EmbedSubs)
         {
             args.Add("--write-subs");
             args.Add("--sub-langs");
             args.Add(subLangs);
+            if (subLangs != "all")
+            {
+                // One merged value: yt-dlp replaces (not merges) a repeated
+                // --extractor-args for the same extractor, and this app passes
+                // no other youtube: extractor args.
+                args.Add("--extractor-args");
+                args.Add("youtube:skip=translated_subs");
+            }
         }
 
         if (req.EmbedMetadata) args.Add("--embed-metadata");
@@ -205,7 +197,7 @@ public static partial class YtDlpArguments
             args.Add("--convert-thumbnails");
             args.Add("jpg");
         }
-        if (req.EmbedSubs && subLangs == EnglishSubLangs)
+        if (req.EmbedSubs && subLangs == "en.*")
         {
             args.Add("--write-auto-subs");
         }

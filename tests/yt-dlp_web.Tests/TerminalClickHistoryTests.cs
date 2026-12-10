@@ -81,6 +81,54 @@ public sealed class TerminalClickHistoryTests
         Assert.True(history.TryGet($"job-{TerminalClickHistory.MaxEntries}", out _, out _));
     }
 
+    [Fact]
+    public void StaleQueueNodeDoesNotEvictReRecordedEntry()
+    {
+        var clock = new TestClock(DateTimeOffset.Parse("2026-01-01T00:00:00Z"));
+        var history = new TerminalClickHistory(clock);
+
+        history.Remember(Job("a", DownloadJobState.Done), canProduceClick: true);
+        clock.Advance(TerminalClickHistory.Lifetime - TimeSpan.FromMinutes(2));
+        for (var i = 0; i < TerminalClickHistory.MaxEntries - 1; i++)
+            history.Remember(Job($"b{i}", DownloadJobState.Done), canProduceClick: true);
+        Assert.Equal(TerminalClickHistory.MaxEntries, history.Count);
+
+        // "a" expires; the b entries (2 minutes old) do not. Re-recording "a"
+        // must enqueue it afresh behind them — its expired queue node must not
+        // survive to evict the new entry when capacity is exceeded.
+        clock.Advance(TimeSpan.FromMinutes(3));
+        history.Remember(Job("a", DownloadJobState.Done), canProduceClick: true);
+        history.Remember(Job("z", DownloadJobState.Done), canProduceClick: true);
+
+        Assert.Equal(TerminalClickHistory.MaxEntries, history.Count);
+        Assert.True(history.TryGet("a", out _, out _));
+        Assert.False(history.TryGet("b0", out _, out _)); // oldest live entry evicted instead
+        Assert.True(history.TryGet("b98", out _, out _));
+        Assert.True(history.TryGet("z", out _, out _));
+    }
+
+    [Fact]
+    public void ReRecordedAfterExpiryGetsFreshLifetime()
+    {
+        var clock = new TestClock(DateTimeOffset.Parse("2026-01-01T00:00:00Z"));
+        var history = new TerminalClickHistory(clock);
+        history.Remember(Job("a", DownloadJobState.Failed), canProduceClick: true);
+
+        clock.Advance(TerminalClickHistory.Lifetime + TimeSpan.FromMinutes(1));
+        history.Remember(Job("a", DownloadJobState.Done), canProduceClick: true);
+
+        Assert.True(history.TryGet("a", out var state, out var failure));
+        Assert.Equal(DownloadJobState.Done, state);
+        Assert.Null(failure);
+
+        clock.Advance(TerminalClickHistory.Lifetime - TimeSpan.FromMinutes(1));
+        Assert.True(history.TryGet("a", out _, out _));
+
+        clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.False(history.TryGet("a", out _, out _));
+        Assert.Equal(0, history.Count);
+    }
+
     private sealed class TestClock(DateTimeOffset now) : TimeProvider
     {
         private DateTimeOffset _now = now;
