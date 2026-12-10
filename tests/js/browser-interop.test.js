@@ -29,6 +29,7 @@ function makeEnv(makeDocumentElement) {
     const mutationObservers = [];
     const intersectionObservers = [];
     const timers = [];
+    let nextTimerId = 0;
 
     class MutationObserver {
         constructor(callback) {
@@ -104,8 +105,15 @@ function makeEnv(makeDocumentElement) {
         location: { reloads: 0, reload() { this.reloads++; } },
         fetchCalls: 0,
         fetch: () => { sandbox.fetchCalls++; return Promise.resolve({ ok: true }); },
-        setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
-        clearTimeout: () => {},
+        setTimeout: (fn, ms) => {
+            const id = ++nextTimerId;
+            timers.push({ fn, ms, id, cleared: false, ran: false });
+            return id;
+        },
+        clearTimeout: (id) => {
+            const t = timers.find((x) => x.id === id);
+            if (t) t.cleared = true;
+        },
         addEventListener: (type, fn) => {
             if (!winListeners.has(type)) winListeners.set(type, []);
             winListeners.get(type).push(fn);
@@ -154,6 +162,14 @@ function makeEnv(makeDocumentElement) {
     return {
         sandbox, modal, target, elements, timers,
         mutationObservers, intersectionObservers, winListeners, docListeners, load,
+        pendingTimers: () => timers.filter((t) => !t.cleared && !t.ran).length,
+        fireNextTimer: () => {
+            const t = timers.find((x) => !x.cleared && !x.ran);
+            if (!t) return false;
+            t.ran = true;
+            t.fn();
+            return true;
+        },
     };
 }
 
@@ -436,6 +452,91 @@ test('reconnect (default modal): failed() after exhausted retries stays silent a
     assert.equal(ref.calls.length, baseCalls); // no recovered replay
     assert.equal(modalObserver.disconnected, true);
     assert.equal(env.sandbox.fetchCalls, 1);
+    await flushMicrotasks();
+    assert.equal(env.sandbox.location.reloads, 1);
+});
+
+test('reconnect: 503, then 503, then 200 reloads exactly once (sequential chain)', async () => {
+    const env = makeEnv();
+    env.modal.style.display = 'block';
+    const responses = [
+        { ok: false, status: 503 },
+        { ok: false, status: 503 },
+        { ok: true, status: 200 },
+    ];
+    let fetches = 0;
+    env.sandbox.fetch = () => { fetches++; return Promise.resolve(responses.shift()); };
+    env.load('js/reconnect.js');
+    const modalObserver = env.mutationObservers.find((o) => o.target === env.modal);
+
+    // Terminal failure discovered by mutation: first attempt runs immediately.
+    env.modal.textContent = 'Could not reconnect to the server. Reload the page to restore functionality.';
+    modalObserver.trigger();
+    assert.equal(fetches, 1);
+    assert.equal(env.pendingTimers(), 0); // no timer while the request is in flight
+
+    await flushMicrotasks();
+    // 503 settles -> exactly one retry timer; no second request yet.
+    assert.equal(fetches, 1);
+    assert.equal(env.pendingTimers(), 1);
+    assert.equal(env.sandbox.location.reloads, 0);
+
+    assert.equal(env.fireNextTimer(), true);
+    assert.equal(fetches, 2);
+    assert.equal(env.pendingTimers(), 0);
+    await flushMicrotasks();
+    assert.equal(fetches, 2);
+    assert.equal(env.pendingTimers(), 1);
+    assert.equal(env.sandbox.location.reloads, 0);
+
+    assert.equal(env.fireNextTimer(), true);
+    assert.equal(fetches, 3);
+    await flushMicrotasks();
+    assert.equal(env.sandbox.location.reloads, 1);
+    // Chain stopped on reload: no timers left, further firing does nothing.
+    assert.equal(env.pendingTimers(), 0);
+    assert.equal(env.fireNextTimer(), false);
+    await flushMicrotasks();
+    assert.equal(fetches, 3);
+    assert.equal(env.sandbox.location.reloads, 1);
+});
+
+test('reconnect: network error retries sequentially, then reloads once on success', async () => {
+    const env = makeEnv();
+    env.modal.style.display = 'block';
+    let fetches = 0;
+    env.sandbox.fetch = () => {
+        fetches++;
+        return fetches === 1 ? Promise.reject(new Error('offline')) : Promise.resolve({ ok: true });
+    };
+    env.load('js/reconnect.js');
+    const modalObserver = env.mutationObservers.find((o) => o.target === env.modal);
+
+    env.modal.classes.add('components-reconnect-failed');
+    modalObserver.trigger();
+    assert.equal(fetches, 1);
+    await flushMicrotasks();
+    assert.equal(fetches, 1);
+    assert.equal(env.pendingTimers(), 1);
+
+    assert.equal(env.fireNextTimer(), true);
+    assert.equal(fetches, 2);
+    await flushMicrotasks();
+    assert.equal(env.sandbox.location.reloads, 1);
+    assert.equal(env.pendingTimers(), 0);
+});
+
+test('reconnect: modal already terminal at discovery polls and attaches no observer', async () => {
+    const env = makeEnv();
+    env.modal.style.display = 'block';
+    env.modal.textContent = 'Could not reconnect to the server. Reload the page to restore functionality.';
+    env.load('js/reconnect.js');
+
+    // Polling started synchronously during discovery...
+    assert.equal(env.sandbox.fetchCalls, 1);
+    // ...and no observer was attached to the modal.
+    assert.equal(env.mutationObservers.filter((o) => o.target === env.modal).length, 0);
+    assert.equal(env.mutationObservers.length, 0);
     await flushMicrotasks();
     assert.equal(env.sandbox.location.reloads, 1);
 });

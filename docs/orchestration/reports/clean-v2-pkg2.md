@@ -126,3 +126,22 @@ Re-verified after the fix: Node tests **11/11 passed**, Docker SDK 8
 `dotnet test` **714 passed / 0 failed**. Still no live-browser test
 (per brief); the default-modal path is covered by the fake-DOM harness
 simulating the framework's exact display/text transitions.
+
+## Round 2 fix (review of `21dedb1`)
+
+- **BLOCKER — retry chain never retried**: `pollHealthAndReload` set
+  `polling = true` and scheduled itself via timer, so the timer re-entry
+  returned immediately (one request, zero reloads after a 503/network
+  error). The chain is now sequential: `attemptHealthReload` runs one
+  fetch; only its settle handler schedules the single retry timer
+  (`scheduleHealthRetry`), so a timer never coexists with an in-flight
+  request; success clears any pending timer, releases the guard, and
+  reloads. Node tests: 503 → 503 → 200 reloads exactly once (no request
+  before each timer fires, none after reload), and network-error → 200.
+- **SHOULD — already-terminal at discovery**: `startWatching` now returns
+  immediately after starting polling when the modal is already terminal,
+  without attaching the (inert) observer. Covered by a Node test asserting
+  polling starts and zero modal observers are created.
+
+Re-verified: Node tests **14/14 passed**, Docker SDK 8 `dotnet test`
+**714 passed / 0 failed**.

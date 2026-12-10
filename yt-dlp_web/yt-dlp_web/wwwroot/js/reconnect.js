@@ -1,7 +1,9 @@
 // YT-DLP Web: auto-reload page when the Blazor circuit can no longer be rejoined.
 // Keeps the default reconnect modal; watches it and, once reconnection has
 // failed, polls /healthz and reloads the page as soon as the server answers.
-// Guards ensure only one /healthz polling chain ever runs and stop after reload.
+// Guards ensure only one sequential /healthz polling chain ever runs (the
+// next request is scheduled only after the previous one settles) and the
+// chain stops when the page reloads.
 // This is the only observer of the reconnect modal: when the modal hides
 // without a terminal failure (a successful reconnect), it publishes the
 // 'yt-circuit-recovered' window event that stickybar.js subscribes its replay
@@ -17,6 +19,7 @@
     const RECOVERED_EVENT = 'yt-circuit-recovered';
 
     var polling = false;
+    var pollTimer = null;
     var reconnectShowing = false;
 
     function publishRecovered() {
@@ -52,20 +55,39 @@
         }
     }
 
-    function pollHealthAndReload() {
-        if (polling) return;
-        polling = true;
+    // One sequential chain: a retry timer exists only between attempts (never
+    // alongside an in-flight request), and success stops the chain — clearing
+    // any pending timer and releasing the guard — before reloading.
+    function scheduleHealthRetry() {
+        pollTimer = setTimeout(function () {
+            pollTimer = null;
+            attemptHealthReload();
+        }, POLL_INTERVAL_MS);
+    }
+
+    function attemptHealthReload() {
         fetch(HEALTH_URL, { cache: 'no-store', credentials: 'same-origin' })
             .then(function (response) {
                 if (response.ok) {
+                    polling = false;
+                    if (pollTimer !== null) {
+                        clearTimeout(pollTimer);
+                        pollTimer = null;
+                    }
                     location.reload();
                 } else {
-                    setTimeout(pollHealthAndReload, POLL_INTERVAL_MS);
+                    scheduleHealthRetry();
                 }
             })
             .catch(function () {
-                setTimeout(pollHealthAndReload, POLL_INTERVAL_MS);
+                scheduleHealthRetry();
             });
+    }
+
+    function pollHealthAndReload() {
+        if (polling) return;
+        polling = true;
+        attemptHealthReload();
     }
 
     function startWatching() {
@@ -77,7 +99,10 @@
         }
         reconnectShowing = isShowing(modal);
         if (isReconnectFailed(modal)) {
+            // Already terminal at discovery: poll/reload owns the page, so
+            // return without attaching an observer that would sit inert.
             pollHealthAndReload();
+            return;
         }
         var observer = new MutationObserver(function () {
             // Terminal failure wins over a simultaneous hide: no recovered
