@@ -30,3 +30,9 @@ Long downloads shouldn't need you to watch the tab: the tab title shows progress
 - Notifications need HTTPS or localhost; on plain-HTTP LAN installs the toggle is disabled with a hint.
 - Background tabs throttle timers; title updates come from Blazor render, which still runs over the SignalR circuit.
 - Muse Ember 1.1 free (user's choice) ends 2026-12-15; review by Claude Opus until 17:00 2026-12-10, then Gemini Hydrogen.
+
+## Addendum 2026-12-10: download-started feedback (Q15)
+User picked (Q15): button feedback, sticky mini progress bar, and a "started" notification through the notifications system (instead of a toast), controlled by the Notify me toggle.
+- Button: Download shows a spinner while submitting, then "Added ✓" / "Added N ✓" for about 2 s, then returns to normal (still usable for more links).
+- Sticky bar: while the Downloads card is out of view and downloads are active, a slim bar pinned to the bottom of the window shows the active download title (or "N downloading") and overall %; click scrolls to the Downloads card; hidden when the card is in view or nothing is active. Both themes, 390 px.
+- Started notification (Lead decision, easy to change): when Notify me is on, a "Download started" notification (title or "N downloads started") shows on submit even while the tab is visible (exception to Q2 for start events only), auto-closes after about 4 s; clicking focuses the tab and scrolls to Downloads. Finish/fail notifications keep the Q2 background-only rule.
