@@ -1,6 +1,8 @@
 @inject NavigationManager navManager
 @inject BrowserCookieSession BrowserSession
 @inject IFileVersionService FileVersion
+@inject IOptions<YtDlpOptions> Options
+@using Microsoft.Extensions.Options
 <!DOCTYPE html>
 <html lang="en">
 
@@ -51,13 +53,33 @@
     <script src="options.js?v=@FileVersion.Version("options.js")"></script>
     <script src="textarea.js?v=@FileVersion.Version("textarea.js")"></script>
     <script src="dialog.js?v=@FileVersion.Version("dialog.js")"></script>
+    <script src="js/reconnect.js?v=@FileVersion.Version("js/reconnect.js")"></script>
     <HeadOutlet />
 </head>
 
 <body>
     <BrowserCookieBridge @rendermode="new InteractiveServerRenderMode(prerender: false)" BrowserId="@BrowserSession.BrowserId" />
     <Routes />
-    <script src="_framework/blazor.web.js"></script>
+    <script>
+        window.ytDlp = window.ytDlp || {};
+        window.ytDlp.circuitRetentionMinutes = @Options.Value.EffectiveCircuitRetentionMinutes;
+    </script>
+    <script src="_framework/blazor.web.js" autostart="false"></script>
+    <script>
+        (function () {
+            var minutes = window.ytDlp?.circuitRetentionMinutes ?? 30;
+            var retryIntervalMs = 3000;
+            var maxRetries = Math.max(1, Math.floor(minutes * 60000 / retryIntervalMs));
+            Blazor.start({
+                circuit: {
+                    reconnectionOptions: {
+                        maxRetries: maxRetries,
+                        retryIntervalMilliseconds: retryIntervalMs
+                    }
+                }
+            });
+        })();
+    </script>
 </body>
 
 </html>

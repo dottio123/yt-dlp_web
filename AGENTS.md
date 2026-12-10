@@ -94,6 +94,7 @@ docker compose up -d               # http://localhost:7022
 - `MaxConcurrentDownloads` (`YtDlp__MaxConcurrentDownloads`): default `4`. Extra requests wait in queue. Set to `0` for unlimited.
 - `TimeoutMinutes` (`YtDlp__TimeoutMinutes`): default `180`. Kills active process tree if exceeded. Set to `0` for unlimited.
 - `DisconnectGraceSeconds` (`YtDlp__DisconnectGraceSeconds`): default `30`. Cancels active download if browser tab disconnects for longer than this duration.
+- `CircuitRetentionMinutes` (`YtDlp__CircuitRetentionMinutes`): default `30`, minimum `3`. Blazor disconnected circuit retention period.
 - `CookieIdleHours` (`YtDlp__CookieIdleHours`): default `24`. Cookies are deleted after this many hours idle (minimum `1`).
 - `MaxCookieBrowsers` (`YtDlp__MaxCookieBrowsers`): default `50`. Maximum browsers with stored cookies (minimum `1`); oldest idle entries are evicted.
 - `DownloadRetentionDays` (`YtDlp__DownloadRetentionDays`): default `0` (keep forever). Values above `0` delete downloads older than this many days.

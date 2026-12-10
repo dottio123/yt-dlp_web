@@ -11,6 +11,24 @@ public class YtDlpOptionsTests
         Assert.Equal("/opt/yt-dlp", options.ResolveExecutablePath());
     }
 
+    [Fact]
+    public void CircuitRetentionMinutes_DefaultsTo30()
+    {
+        var options = new YtDlpOptions();
+        Assert.Equal(30, options.CircuitRetentionMinutes);
+    }
+
+    [Fact]
+    public void EffectiveCircuitRetentionMinutes_ClampsToMinimum3()
+    {
+        var options = new YtDlpOptions { CircuitRetentionMinutes = 1 };
+        Assert.Equal(3, options.EffectiveCircuitRetentionMinutes);
+        options.CircuitRetentionMinutes = 30;
+        Assert.Equal(30, options.EffectiveCircuitRetentionMinutes);
+        options.CircuitRetentionMinutes = 0;
+        Assert.Equal(3, options.EffectiveCircuitRetentionMinutes);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
