@@ -48,4 +48,11 @@ public static class DownloadTabTitle
             null => $"{Brand} | Download"
         };
     }
+
+    /// <summary>
+    /// True when <paramref name="current"/> differs from the title last sent to the
+    /// browser, so Home only interops on an actual change (progress rerenders ~1/s).
+    /// </summary>
+    public static bool HasChanged(string? lastSent, string current) =>
+        !string.Equals(lastSent, current, StringComparison.Ordinal);
 }

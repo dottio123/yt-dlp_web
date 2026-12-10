@@ -350,6 +350,7 @@
     private string? focusedJobId;
     private readonly DownloadNotificationTracker notificationTracker = new();
     private bool? tabEndFailed;
+    private string? sentTabTitle;
     private DownloadQueueRefresh? refresh;
     private bool disposed;
     private bool clipboardPasteAvailable;
@@ -488,6 +489,7 @@
             StateHasChanged();
             await AutoGrowUrlBox();
             await SyncUnloadWarningAsync();
+            await SyncTabTitleAsync();
             return;
         }
 
@@ -587,6 +589,7 @@
         }
 
         await SyncUnloadWarningAsync();
+        await SyncTabTitleAsync();
     }
 
     // OnAfterRender runs after <DownloadNotifier> has fed this render's jobs to the
@@ -1085,6 +1088,26 @@
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
         {
             Logger.LogWarning(ex, "Failed to resize the URL box.");
+        }
+    }
+
+    // <PageTitle> only reaches the static <HeadOutlet> (App.razor has no render mode)
+    // during prerender/enhanced navigation, never on interactive rerenders, so the
+    // live progress/end title is pushed to document.title after each render instead.
+    // sentTabTitle keeps it to one JS call per actual title change.
+    private async Task SyncTabTitleAsync()
+    {
+        if (disposed) return;
+        var title = DownloadTabTitle.Title(jobs, tabEndFailed);
+        if (!DownloadTabTitle.HasChanged(sentTabTitle, title)) return;
+        try
+        {
+            await JS.InvokeVoidAsync("ytNotify.setTabTitle", title);
+            sentTabTitle = title;
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning(ex, "Failed to sync the browser tab title.");
         }
     }
 

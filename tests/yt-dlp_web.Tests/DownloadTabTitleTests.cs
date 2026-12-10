@@ -61,6 +61,17 @@ public class DownloadTabTitleTests
     }
 
     [Fact]
+    public void HasChangedDetectsOnlyRealTitleChanges()
+    {
+        // Home pushes the title to document.title only when this reports a change:
+        // first send, a different percent, and clearing the end mark all count.
+        Assert.True(DownloadTabTitle.HasChanged(null, "YT-DLP Web | Download"));
+        Assert.False(DownloadTabTitle.HasChanged("42% · YT-DLP Web", "42% · YT-DLP Web"));
+        Assert.True(DownloadTabTitle.HasChanged("42% · YT-DLP Web", "43% · YT-DLP Web"));
+        Assert.True(DownloadTabTitle.HasChanged("✓ Done · YT-DLP Web", "YT-DLP Web | Download"));
+    }
+
+    [Fact]
     public void PercentIsClampedAndAveraged() =>
         // 150 clamps to 100 before averaging: (100 + 50) / 2 = 75.
         Assert.Equal("2 downloading · 75% · YT-DLP Web",

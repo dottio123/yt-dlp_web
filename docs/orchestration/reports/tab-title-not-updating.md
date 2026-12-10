@@ -1,0 +1,6 @@
+# Tab title progress fix
+
+Root cause: `<HeadOutlet>` is in static `App.razor` (no render mode) while Home is an InteractiveServer island, so `<PageTitle>` updates only land on prerender/enhanced navigation, never on interactive rerenders. Browser probe: the single `<title>` in `<head>` stayed `YT-DLP Web | Download` while the queue UI showed 0–33% for 60 s.
+Fix: Home pushes `DownloadTabTitle.Title(jobs, tabEndFailed)` to `document.title` via `ytNotify.setTabTitle` after each render, only when changed (`DownloadTabTitle.HasChanged`, new); `<PageTitle>` still sets the SSR/initial title. Progress, end mark, and refocus clearing flow through the existing `tabEndFailed` path.
+Browser proof (Playwright/Chromium vs Docker app, throttled local MP4): pre-fix title never changed; post-fix `Downloading · YT-DLP Web` → `NN% · YT-DLP Web` while downloading, normal title after cancel, `✓ Done · YT-DLP Web` when finished while backgrounded (simulated hidden/blur) and normal again on refocus; History navigation title unaffected.
+Tests: added `HasChanged` cases to `DownloadTabTitleTests`; Docker fallback `dotnet test` passes (678), app-project build 0 warnings (no local SDK; SDK 8.0-alpine can't read `.slnx`, so built the csproj).

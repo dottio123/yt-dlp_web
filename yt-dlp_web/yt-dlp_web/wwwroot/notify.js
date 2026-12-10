@@ -1,7 +1,9 @@
 // YT-DLP Web: browser notifications (DRH-226 part 1).
-// Client-side only: <DownloadNotifier> drives this module via interop. The tab title is
-// owned by Blazor's <PageTitle>; this module only reports focus/visibility/permission
-// state and shows notifications (background tabs only).
+// Client-side only: <DownloadNotifier> drives this module via interop. The initial
+// tab title comes from Blazor's <PageTitle> (prerender); this module reports
+// focus/visibility/permission state, shows notifications (background tabs only),
+// and mirrors the live title Home pushes via setTabTitle (the static <HeadOutlet>
+// in App.razor never sees interactive rerenders).
 (function () {
     var STORAGE_KEY = 'yt_dlp_notify';
     var dotNetRef = null;
@@ -100,6 +102,11 @@
             } catch (e) {
                 return Promise.resolve(availability());
             }
+        },
+        setTabTitle: function (title) {
+            try {
+                if (typeof title === 'string' && document.title !== title) document.title = title;
+            } catch (e) { }
         },
         setEnabled: function (enabled) {
             try {
