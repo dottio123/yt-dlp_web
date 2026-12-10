@@ -15,15 +15,20 @@ public sealed class MediaDetailsService : IMediaDetailsService
     private readonly string _ffprobePath;
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _semaphore = new(2, 2);
+    private readonly int _cacheCap;
     private bool _ffprobeMissingLogged;
 
     private sealed record CacheEntry(MediaDetails? Details, DateTime InsertedAt);
 
     public MediaDetailsService(IMediaDetailsRunner runner, IOptions<YtDlpOptions> options, ILogger<MediaDetailsService> logger)
+        : this(runner, options, logger, CacheCap) { }
+
+    internal MediaDetailsService(IMediaDetailsRunner runner, IOptions<YtDlpOptions> options, ILogger<MediaDetailsService> logger, int cacheCap)
     {
         _runner = runner;
         _logger = logger;
         _ffprobePath = ResolveFfprobePath(options.Value);
+        _cacheCap = cacheCap;
     }
 
     public async Task<MediaDetails?> GetAsync(string fullPath, CancellationToken ct)
@@ -73,7 +78,10 @@ public sealed class MediaDetailsService : IMediaDetailsService
         {
             "-v", "error",
             "-print_format", "json",
-            "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,bit_rate",
+            // Use unrestricted stream entries (all stream fields) so `disposition.attached_pic` is
+            // emitted and embedded cover art (e.g. on .mp3/.m4a) can be skipped. Restricting
+            // stream to specific fields drops the disposition object entirely.
+            "-show_entries", "format=duration:stream",
             "-i", fullPath
         };
 
@@ -119,7 +127,7 @@ public sealed class MediaDetailsService : IMediaDetailsService
 
     private void EvictIfOverCap()
     {
-        if (_cache.Count <= CacheCap)
+        if (_cache.Count <= _cacheCap)
             return;
 
         var oldest = _cache.OrderBy(kvp => kvp.Value.InsertedAt).First().Key;

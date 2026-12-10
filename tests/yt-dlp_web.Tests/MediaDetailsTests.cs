@@ -196,21 +196,30 @@ public class MediaDetailsServiceTests : IDisposable
     [Fact]
     public async Task GetAsync_CacheCapEvictsOldest()
     {
-        // Force a tiny cap by creating a service over the internal cache via reflection is not
-        // possible; instead verify re-probe happens after cache churn using distinct files.
+        // Inject a tiny cache cap (2) via the internal constructor so eviction is exercised.
+        var evictingService = new MediaDetailsService(
+            _runner,
+            Microsoft.Extensions.Options.Options.Create(new YtDlpOptions { FfprobePath = "ffprobe" }),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaDetailsService>.Instance,
+            cacheCap: 2);
+
         var files = Enumerable.Range(0, 3).Select(i => Path.Combine(_tempDir, $"video{i}.mp4")).ToList();
         foreach (var f in files) File.WriteAllText(f, "data");
         _runner.Handler = (_, _, _) => Task.FromResult<string?>("""
             { "format": { "duration": "10.0" }, "streams": [] }
             """);
 
-        // Probe all files to fill past a small working set, then re-probe the first.
-        foreach (var f in files) await _service.GetAsync(f, CancellationToken.None);
-        var firstCallCount = _runner.Calls.Count;
+        // A and B fill the cap of 2.
+        await evictingService.GetAsync(files[0], CancellationToken.None); // call 1
+        await evictingService.GetAsync(files[1], CancellationToken.None); // call 2
 
-        // Re-probing the first file should hit the cache (still present with only 3 files).
-        await _service.GetAsync(files[0], CancellationToken.None);
-        Assert.Equal(firstCallCount, _runner.Calls.Count);
+        // C evicts the oldest entry (A).
+        await evictingService.GetAsync(files[2], CancellationToken.None); // call 3
+
+        // Re-probing A (evicted) must re-probe.
+        await evictingService.GetAsync(files[0], CancellationToken.None); // call 4 (A re-probed)
+
+        Assert.Equal(4, _runner.Calls.Count);
     }
 
     [Fact]
@@ -240,7 +249,8 @@ public class MediaDetailsServiceTests : IDisposable
 
         Assert.Equal(files.Count, started);
         Assert.True(maxConcurrent <= 2, $"Expected max concurrency <= 2, was {maxConcurrent}");
-        Assert.All(tasks, t => Assert.NotNull(t.Result));
+        foreach (var t in tasks)
+            Assert.NotNull(await t);
     }
 
     private sealed class FakeRunner : IMediaDetailsRunner

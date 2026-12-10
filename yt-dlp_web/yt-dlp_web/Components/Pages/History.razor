@@ -361,7 +361,7 @@ else
     private string? actionError;
 
     private CancellationTokenSource? probeCts;
-    private bool refreshScheduled;
+    private bool _disposed;
 
     // Toolbar state
     private string searchTerm = string.Empty;
@@ -402,7 +402,7 @@ else
     private string GroupDetailsTooltip(DownloadGroup group)
     {
         if (groupDetails.TryGetValue(group, out var detailsLine))
-            return $"{detailsLine} — {group.Token}";
+            return group.Token is not null ? $"{detailsLine} — {group.Token}" : detailsLine;
         return group.Token ?? string.Empty;
     }
 
@@ -704,50 +704,53 @@ else
         finally
         {
             if (ReferenceEquals(probeCts, cts))
+            {
                 probeCts = null;
+                // Dispose the CTS when this pass completes normally, not only on refresh/dispose.
+                try { cts.Dispose(); } catch { }
+            }
         }
     }
 
     private async Task ProbeGroupAsync(DownloadGroup group, CancellationToken ct)
     {
+        if (_disposed || ct.IsCancellationRequested)
+            return;
+
         if (!Store.TryResolve(group.MainFile.Name, out var fullPath))
             return;
 
         var details = await DetailsService.GetAsync(fullPath, ct);
-        if (details is null)
+        if (details is null || _disposed || ct.IsCancellationRequested)
             return;
 
         var line = MediaDetailsFormatter.Format(details, group.MainFile.Name);
         groupDetails[group] = line;
-        await ScheduleRefreshAsync();
+        // Flush immediately so each row updates within about a second of its probe finishing.
+        await ScheduleRefreshAsync(ct);
     }
 
-    private async Task ScheduleRefreshAsync()
+    private async Task ScheduleRefreshAsync(CancellationToken ct)
     {
-        if (refreshScheduled)
+        if (_disposed || ct.IsCancellationRequested)
             return;
-        refreshScheduled = true;
         try
         {
-            await Task.Delay(50);
-            refreshScheduled = false;
             await InvokeAsync(StateHasChanged);
         }
-        catch (OperationCanceledException)
-        {
-            refreshScheduled = false;
-        }
-        catch (ObjectDisposedException)
-        {
-            refreshScheduled = false;
-        }
+        catch (ObjectDisposedException) { }
+        catch (OperationCanceledException) { }
     }
 
     public void Dispose()
     {
-        probeCts?.Cancel();
-        try { probeCts?.Dispose(); } catch { }
-        probeCts = null;
+        _disposed = true;
+        var cts = Interlocked.Exchange(ref probeCts, null);
+        if (cts is not null)
+        {
+            cts.Cancel();
+            try { cts.Dispose(); } catch { }
+        }
         GC.SuppressFinalize(this);
     }
 

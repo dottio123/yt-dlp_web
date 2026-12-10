@@ -31,6 +31,11 @@ public sealed class ProcessMediaDetailsRunner : IMediaDetailsRunner
             var errorTask = proc.StandardError.ReadToEndAsync(ct);
             await Task.WhenAll(outputTask, errorTask);
             await proc.WaitForExitAsync(ct);
+
+            // A non-zero exit means ffprobe failed to probe the file; surface no details.
+            if (proc.ExitCode != 0)
+                return null;
+
             return await outputTask;
         }
         catch (OperationCanceledException)
