@@ -207,16 +207,18 @@
         cursor: pointer;
     }
 
-    .sidebar-header,
+    .sidebar-header {
+        position: relative;
+        z-index: 1;
+        background-color: var(--bg-sidebar);
+        padding: 0 1rem;
+        justify-content: space-between;
+    }
+
     .sidebar-collapse {
         position: relative;
         z-index: 1;
         background-color: var(--bg-sidebar);
-    }
-
-    .sidebar-header {
-        padding: 0 1rem;
-        justify-content: space-between;
     }
 
     .sidebar-footer {

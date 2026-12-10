@@ -33,9 +33,30 @@ public static class LogListFilter
             .OrderByDescending(l => l.Timestamp)
             .ToList();
 
-    /// <summary>Count for a tab, based on the category alone (search does not change tab counts).</summary>
-    public static int CountFor(IEnumerable<LogEntry> logs, string? filter) =>
-        logs.Count(l => MatchesCategory(l, filter));
+    /// <summary>Tab counts for a log set, based on the categories alone (search does not change tab counts).</summary>
+    public sealed record LogTabCounts(int All, int Download, int Update, int Error);
+
+    /// <summary>
+    /// Counts every tab in a single pass over <paramref name="logs"/>. Categories
+    /// overlap (e.g. a Download-related error counts under both Downloads and
+    /// Errors), so each tab is matched independently, as <see cref="MatchesCategory"/> defines it.
+    /// </summary>
+    public static LogTabCounts TabCountsFor(IEnumerable<LogEntry> logs)
+    {
+        var all = 0;
+        var download = 0;
+        var update = 0;
+        var error = 0;
+        foreach (var entry in logs)
+        {
+            all++;
+            if (MatchesCategory(entry, "download")) download++;
+            if (MatchesCategory(entry, "update")) update++;
+            if (MatchesCategory(entry, "error")) error++;
+        }
+
+        return new LogTabCounts(all, download, update, error);
+    }
 
     /// <summary>
     /// Takes the latest <paramref name="maxEntries"/> entries. Callers fetch one extra

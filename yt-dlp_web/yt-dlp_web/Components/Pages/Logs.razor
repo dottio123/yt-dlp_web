@@ -29,13 +29,13 @@
             All Logs (@allLogs.Count)
         </button>
         <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "download" ? "active" : "")" aria-pressed="@(currentFilter == "download" ? "true" : "false")" @onclick="@(() => FilterLogsBy("download"))">
-            Downloads (@LogListFilter.CountFor(allLogs, "download"))
+            Downloads (@downloadCount)
         </button>
         <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "update" ? "active" : "")" aria-pressed="@(currentFilter == "update" ? "true" : "false")" @onclick="@(() => FilterLogsBy("update"))">
-            Updates (@LogListFilter.CountFor(allLogs, "update"))
+            Updates (@updateCount)
         </button>
         <button type="button" class="btn btn-sm log-filter-tab @(currentFilter == "error" ? "active" : "")" aria-pressed="@(currentFilter == "error" ? "true" : "false")" @onclick="@(() => FilterLogsBy("error"))">
-            Errors (@LogListFilter.CountFor(allLogs, "error"))
+            Errors (@errorCount)
         </button>
     </div>
     <div class="log-search">
@@ -161,6 +161,12 @@ else
     private string currentFilter = "all";
     private string searchText = string.Empty;
     private bool isAtCap;
+
+    // Tab counts are computed once when the log set refreshes (single pass in
+    // TabCountsFor); search and clipboard renders reuse them, never recount.
+    private int downloadCount;
+    private int updateCount;
+    private int errorCount;
     private LogEntry? copiedLog;
     private LogEntry? copyFailedLog;
     private string copyStatusMessage = string.Empty;
@@ -176,6 +182,10 @@ else
         var (entries, atCap) = LogListFilter.TakeLatest(Logger.GetLogs(LogListFilter.MaxEntries + 1));
         allLogs = entries;
         isAtCap = atCap;
+        var counts = LogListFilter.TabCountsFor(allLogs);
+        downloadCount = counts.Download;
+        updateCount = counts.Update;
+        errorCount = counts.Error;
         ApplyFilter();
     }
 

@@ -474,15 +474,16 @@ a:focus {
     transition: border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard), background-color var(--dur-base) var(--ease-standard), color var(--dur-base) var(--ease-standard);
 }
 
-.form-control-sm,
-.form-select-sm {
+.form-control-sm {
     padding: 0.4rem 0.75rem;
     font-size: 0.8125rem;
     border-radius: var(--radius-sm);
 }
 
 .form-select-sm {
-    padding-right: 2rem;
+    padding: 0.4rem 2rem 0.4rem 0.75rem;
+    font-size: 0.8125rem;
+    border-radius: var(--radius-sm);
 }
 
 [data-theme="dark"] .form-select {
@@ -674,12 +675,6 @@ a:focus {
     border-radius: var(--radius-md);
     padding: var(--space-4);
     margin-top: var(--space-4);
-}
-
-.options-section + .options-section {
-    border-top: 1px solid var(--border-color);
-    padding-top: var(--space-3);
-    margin-top: var(--space-3);
 }
 
 .options-section-label {
@@ -2259,15 +2254,6 @@ dialog.modal-dialog-custom::backdrop {
 }
 
 /* Blazor Error UI */
-.blazor-error-boundary {
-    background-color: var(--status-error-bg);
-    border: 1px solid var(--status-error-border);
-    padding: 1rem 1.25rem;
-    color: var(--status-error-text);
-    border-radius: var(--radius-md);
-    margin: 1rem 0;
-}
-
 #blazor-error-ui {
     background-color: var(--bg-card-secondary);
     color: var(--text-main);
@@ -2311,7 +2297,7 @@ dialog.modal-dialog-custom::backdrop {
     html[data-nav-collapsed="1"] .nav-theme-btn[data-tooltip]::after {
         content: attr(data-tooltip);
         position: absolute;
-        left: calc(100% + 12px);
+        left: var(--rail-tooltip-left, calc(100% + 12px));
         top: 50%;
         transform: translate(4px, -50%);
         z-index: 200;
@@ -2333,7 +2319,7 @@ dialog.modal-dialog-custom::backdrop {
 
     /* Brand link box includes the hidden title width, so anchor its tooltip to the rail edge (72px) instead of 100%. */
     html[data-nav-collapsed="1"] .brand-link[data-tooltip]::after {
-        left: 65px;
+        --rail-tooltip-left: 65px;
     }
 
     html[data-nav-collapsed="1"] .brand-link[data-tooltip]:hover::after,
@@ -2486,8 +2472,7 @@ summary:focus-visible,
 @media (max-width: 575.98px) {
     button,
     .btn,
-    .nav-utility-btn,
-    .history-expand {
+    .nav-utility-btn {
         min-height: 40px;
     }
 
@@ -2595,6 +2580,7 @@ summary:focus-visible,
     .history-expand {
         width: 40px;
         height: 40px;
+        min-height: 40px;
     }
 
     .history-table .history-group-row .history-col-main {

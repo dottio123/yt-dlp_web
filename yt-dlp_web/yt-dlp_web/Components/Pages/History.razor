@@ -321,8 +321,11 @@ else
                                      aria-hidden="@(groupExpanded[group] ? "false" : "true")">
                                     <div class="collapsible-reveal-inner">
                                         <div class="history-files-list" id="@GroupDomId(group)">
-                                            <HistoryFileTable Group="group" OnPlay="PlayMedia"
-                                                              OnDelete="file => RequestDeleteFile(group, file)" />
+                                            @if (groupExpanded[group])
+                                            {
+                                                <HistoryFileTable Group="group" OnPlay="PlayMedia"
+                                                                  OnDelete="file => RequestDeleteFile(group, file)" />
+                                            }
                                         </div>
                                     </div>
                                 </div>
