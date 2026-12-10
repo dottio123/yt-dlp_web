@@ -23,18 +23,7 @@
             </p>
         </div>
         <div class="job-list-controls">
-            <span class="notify-control">
-                <span class="form-check form-switch notify-toggle mb-0">
-                    <input class="form-check-input" type="checkbox" id="notifyMe" checked="@NotifyEnabled" disabled="@NotifyDisabled"
-                           @onchange="(change) => OnNotifyToggled.InvokeAsync(change.Value is true)"
-                           aria-describedby="@(NotifyHint is null ? null : "notifyHint")" />
-                    <label class="form-check-label" for="notifyMe">Notify me</label>
-                </span>
-                @if (NotifyDisabled && NotifyHint is { } hint)
-                {
-                    <span class="notify-hint" id="notifyHint" role="note">@hint</span>
-                }
-            </span>
+            @HeaderControls
             @if (finished > 0)
             {
                 <button type="button" class="btn btn-sm btn-secondary" @onclick="OnClearFinished">
@@ -167,10 +156,7 @@
     [Parameter] public EventCallback<string> OnRetry { get; set; }
     [Parameter] public EventCallback<string> OnOpenResult { get; set; }
     [Parameter] public EventCallback OnClearFinished { get; set; }
-    [Parameter] public bool NotifyEnabled { get; set; }
-    [Parameter] public bool NotifyDisabled { get; set; }
-    [Parameter] public string? NotifyHint { get; set; }
-    [Parameter] public EventCallback<bool> OnNotifyToggled { get; set; }
+    [Parameter] public RenderFragment? HeaderControls { get; set; }
 
     private static bool IsTerminal(DownloadJobState state) =>
         state is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled;

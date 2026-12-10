@@ -14,7 +14,7 @@
 @inject IJSRuntime JS
 @inject ILogger<Home> Logger
 
-<PageTitle>YT-DLP Web | Download</PageTitle>
+<PageTitle>@DownloadTabTitle.Title(jobs, tabEndFailed)</PageTitle>
 
 <div class="page-header">
     <div>
@@ -187,11 +187,14 @@
                  OnCancel="CancelJob"
                  OnRetry="RetryJob"
                  OnOpenResult="OpenJobResult"
-                 OnClearFinished="ClearFinished"
-                 NotifyEnabled="notifyEnabled"
-                 NotifyDisabled="NotifyUnavailable"
-                 NotifyHint="NotifyHint"
-                 OnNotifyToggled="NotifyToggled" />
+                 OnClearFinished="ClearFinished">
+    <HeaderControls>
+        <DownloadNotifier Jobs="jobs"
+                          Tracker="notificationTracker"
+                          OnEndStateChanged="TabEndStateChanged"
+                          OnJobClicked="NotificationJobClicked" />
+    </HeaderControls>
+</DownloadJobList>
 
 <!-- Update Notification Banner -->
 @if (!string.IsNullOrEmpty(updateMessage))
@@ -347,20 +350,9 @@
     private readonly Dictionary<string, DownloadRequest> localRequests = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedResults = new(StringComparer.Ordinal);
     private readonly HashSet<string> presentedErrors = new(StringComparer.Ordinal);
-    private readonly HashSet<string> terminalSeen = new(StringComparer.Ordinal);
-    private readonly HashSet<string> singleNotified = new(StringComparer.Ordinal);
-    private readonly HashSet<string> batchSummaryNotified = new(StringComparer.Ordinal);
-    private readonly Queue<(string Title, string Body, string? JobId)> pendingNotifications = new();
     private string? focusedJobId;
-    private bool notifyEnabled;
-    private string? notifyPermission;
-    private bool notifyReady;
-    private string? sentTabTitle;
-    private bool? lastRunFailed;
-    private bool? runFailed;
-    private bool runActive;
-    private DotNetObjectReference<Home>? notifyRef;
-    private bool scrollJobsPending;
+    private readonly DownloadNotificationTracker notificationTracker = new();
+    private bool? tabEndFailed;
     private DownloadQueueRefresh? refresh;
     private bool disposed;
     private bool _scrollResultPending;
@@ -369,14 +361,6 @@
 
     private bool HasSecureBrowserId => BrowserSession.BrowserId is not null;
 
-    private bool NotifyUnavailable => notifyPermission is "unsupported" or "denied";
-
-    private string? NotifyHint => notifyPermission switch
-    {
-        "unsupported" => "Notifications unavailable — needs HTTPS or localhost.",
-        "denied" => "Notifications blocked in browser settings.",
-        _ => null
-    };
     private DownloadJobOwner Owner => owner ??= BrowserSession.BrowserId is { } id
         ? DownloadJobOwner.ForBrowser(id)
         : DownloadJobOwner.NewTab();
@@ -456,26 +440,6 @@
             if (ShareUrl is not null || ShareText is not null || ShareTitle is not null)
                 Nav.NavigateTo("/", replace: true);
 
-            // Browser-notification/tab-title module: register the .NET callback before the
-            // first await so DisposeAsync can always dispose it, then load the stored choice.
-            notifyRef ??= DotNetObjectReference.Create(this);
-            try
-            {
-                await JS.InvokeVoidAsync("ytNotify.init", notifyRef, DownloadTabTitle.DefaultTitle);
-                notifyReady = true;
-                notifyPermission = await JS.InvokeAsync<string>("ytNotify.getAvailability");
-                var storedNotify = await JS.InvokeAsync<bool>("ytNotify.isEnabled");
-                notifyEnabled = storedNotify && notifyPermission == "granted";
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                notifyReady = false;
-                Logger.LogWarning(ex, "Failed to initialize browser notifications.");
-            }
-
-            if (disposed) return;
-            StateHasChanged();
-
             JobRunner.OpenPage(Owner);
             RefreshJobs();
             refresh?.Start();
@@ -484,22 +448,6 @@
         }
 
         if (disposed) return;
-
-        await UpdateTabTitleAndNotificationsAsync();
-        if (disposed) return;
-
-        if (scrollJobsPending)
-        {
-            scrollJobsPending = false;
-            try
-            {
-                await JS.InvokeVoidAsync("ytScroll.to", "download-jobs");
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                Logger.LogWarning(ex, "Failed to scroll to the downloads list.");
-            }
-        }
 
         if (_urlGrowPending)
         {
@@ -553,9 +501,6 @@
         batchJobIds.IntersectWith(liveIds);
         presentedResults.IntersectWith(liveIds);
         presentedErrors.IntersectWith(liveIds);
-        terminalSeen.IntersectWith(liveIds);
-        singleNotified.IntersectWith(liveIds);
-        batchSummaryNotified.IntersectWith(liveIds);
         foreach (var stale in localRequests.Keys.Where(id => !liveIds.Contains(id)).ToArray())
             localRequests.Remove(stale);
 
@@ -589,71 +534,6 @@
                 failed = job;
         if (failed is not null)
             ShowFailure(failed);
-
-        DetectEndedJobs(snapshot);
-    }
-
-    // Records terminal transitions for this tab's jobs: freezes the last-run outcome for
-    // the tab title (any failure in the run wins) and queues notifications — one per
-    // single download, one summary when a whole submitted batch has ended.
-    private void DetectEndedJobs(IReadOnlyList<DownloadJobSnapshot> snapshot)
-    {
-        var hasActiveLocal = snapshot.Any(job => localJobIds.Contains(job.Id) &&
-            job.State is DownloadJobState.Queued or DownloadJobState.Downloading);
-        if (hasActiveLocal && !runActive)
-        {
-            runFailed = null;
-            lastRunFailed = null;
-        }
-
-        foreach (var job in snapshot)
-        {
-            if (!localJobIds.Contains(job.Id) || job.State is not (DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled))
-                continue;
-            if (!terminalSeen.Add(job.Id))
-                continue;
-
-            if (job.State == DownloadJobState.Failed)
-                runFailed = true;
-            else if (job.State == DownloadJobState.Done)
-                runFailed ??= false;
-
-            if (job.State is DownloadJobState.Done or DownloadJobState.Failed &&
-                !batchJobIds.Contains(job.Id) && singleNotified.Add(job.Id))
-            {
-                var name = DownloadJobDisplay.Title(job.State, job.Title, job.Url, job.Result?.File);
-                var text = DownloadTabTitle.SingleNotification(name, job.State);
-                pendingNotifications.Enqueue((text.Title, text.Body, job.Id));
-            }
-        }
-
-        var batchJobs = snapshot.Where(job => batchJobIds.Contains(job.Id)).ToArray();
-        if (batchJobs.Length > 0 &&
-            batchJobs.All(job => job.State is DownloadJobState.Done or DownloadJobState.Failed or DownloadJobState.Cancelled) &&
-            batchJobs.Any(job => !batchSummaryNotified.Contains(job.Id)))
-        {
-            var text = DownloadTabTitle.BatchNotification(
-                batchJobs.Count(job => job.State == DownloadJobState.Done),
-                batchJobs.Count(job => job.State == DownloadJobState.Failed),
-                batchJobs.Count(job => job.State == DownloadJobState.Cancelled));
-            foreach (var job in batchJobs)
-                batchSummaryNotified.Add(job.Id);
-            pendingNotifications.Enqueue((text.Title, text.Body, null));
-        }
-
-        if (hasActiveLocal)
-        {
-            runActive = true;
-        }
-        else
-        {
-            runActive = false;
-            if (runFailed is not null)
-            {
-                lastRunFailed = runFailed;
-                runFailed = null;
-            }
-        }
     }
 
     private void ShowResult(DownloadJobSnapshot job)
@@ -995,114 +875,30 @@
         }
     }
 
-    // Runs after render: sends the computed tab title to JS only when it changed, and
-    // drains queued notifications (ytNotify.show re-checks enabled/permission/background).
-    private async Task UpdateTabTitleAndNotificationsAsync()
+    // <DownloadNotifier> reports the tracker's frozen end mark; <PageTitle> renders it.
+    private void TabEndStateChanged(bool? value)
     {
-        if (!notifyReady || disposed) return;
-
-        var title = DownloadTabTitle.Title(jobs, lastRunFailed);
-        if (!string.Equals(title, sentTabTitle, StringComparison.Ordinal))
-        {
-            try
-            {
-                await JS.InvokeVoidAsync("ytNotify.setTitle", title);
-                sentTabTitle = title;
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                Logger.LogWarning(ex, "Failed to update the tab title.");
-            }
-        }
-
-        while (pendingNotifications.Count > 0)
-        {
-            var pending = pendingNotifications.Dequeue();
-            try
-            {
-                await JS.InvokeVoidAsync("ytNotify.show", pending.Title, pending.Body, pending.JobId);
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                Logger.LogWarning(ex, "Failed to show a download notification.");
-            }
-            if (disposed) return;
-        }
-    }
-
-    private async Task NotifyToggled(bool value)
-    {
-        if (!value)
-        {
-            notifyEnabled = false;
-            await SetNotifyStoredAsync(false);
-            StateHasChanged();
-            return;
-        }
-
-        string? permission = null;
-        try
-        {
-            permission = await JS.InvokeAsync<string>("ytNotify.requestPermission");
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Logger.LogWarning(ex, "Failed to request notification permission.");
-        }
-
-        if (disposed) return;
-        notifyPermission = permission ?? notifyPermission;
-        notifyEnabled = notifyPermission == "granted";
-        await SetNotifyStoredAsync(notifyEnabled);
+        if (disposed || tabEndFailed == value) return;
+        tabEndFailed = value;
         StateHasChanged();
     }
 
-    private async Task SetNotifyStoredAsync(bool enabled)
-    {
-        try
-        {
-            await JS.InvokeVoidAsync("ytNotify.setEnabled", enabled);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Logger.LogWarning(ex, "Failed to persist the notification choice.");
-        }
-    }
-
-    // Called by notify.js when the tab becomes visible/focused again after an end title:
-    // JS has already restored the normal title, so drop the frozen last-run outcome.
-    [JSInvokable]
-    public Task OnTabActivated() => InvokeAsync(() =>
+    // Notification click (DRH-226 Q8), forwarded by <DownloadNotifier> for a single job:
+    // open its result (or failure). Batch clicks scroll from the notifier itself.
+    private void NotificationJobClicked(string? jobId)
     {
         if (disposed) return;
-        lastRunFailed = null;
-        sentTabTitle = DownloadTabTitle.DefaultTitle;
-        StateHasChanged();
-    });
-
-    // Called by notify.js when a notification is clicked (DRH-226 Q8): a single job opens
-    // its result (or failure), a batch summary (null id) focuses the Downloads list.
-    [JSInvokable]
-    public Task OnNotificationClicked(string? jobId) => InvokeAsync(() =>
-    {
-        if (disposed) return;
-        if (!string.IsNullOrWhiteSpace(jobId) && jobs.FirstOrDefault(job => job.Id == jobId) is { } job)
+        if (jobs.FirstOrDefault(job => job.Id == jobId) is { } job)
         {
             if (job.State == DownloadJobState.Done)
-            {
                 OpenJobResult(job.Id);
-                return;
-            }
-            if (job.State == DownloadJobState.Failed)
+            else if (job.State == DownloadJobState.Failed)
             {
                 ShowFailure(job);
                 StateHasChanged();
-                return;
             }
         }
-        scrollJobsPending = true;
-        StateHasChanged();
-    });
+    }
 
     private void HandleUploadingChanged(bool uploading)
     {
@@ -1138,6 +934,7 @@
         localJobIds.Add(replacementId);
         if (batchJobIds.Remove(id))
             batchJobIds.Add(replacementId);
+        notificationTracker.ReplaceJob(id, replacementId);
         if (localRequests.TryGetValue(id, out var request))
         {
             localRequests[replacementId] = request;
@@ -1184,17 +981,6 @@
             refresh = null;
             await queueRefresh.DisposeAsync();
         }
-        if (notifyReady)
-        {
-            notifyReady = false;
-            try
-            {
-                await JS.InvokeVoidAsync("ytNotify.dispose");
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
-        }
-        notifyRef?.Dispose();
-        notifyRef = null;
         previewCts?.Cancel();
         previewCts?.Dispose();
         previewCts = null;
@@ -1268,6 +1054,7 @@
             presentedResults.Remove(job.Id);
             presentedErrors.Remove(job.Id);
         }
+        notificationTracker.Register(admission.Jobs.Select(job => job.Id).ToArray());
         RefreshJobs();
         return Task.CompletedTask;
     }
@@ -1338,6 +1125,7 @@
         localJobIds.Add(replacementId);
         if (batchJobIds.Remove(id))
             batchJobIds.Add(replacementId);
+        notificationTracker.ReplaceJob(id, replacementId);
         if (localRequests.TryGetValue(id, out var request))
         {
             localRequests[replacementId] = request;

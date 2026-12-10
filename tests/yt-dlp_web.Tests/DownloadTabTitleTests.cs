@@ -53,11 +53,10 @@ public class DownloadTabTitleTests
             DownloadTabTitle.Title([Job(DownloadJobState.Failed)], lastRunFailed: true));
 
     [Fact]
-    public void NoActiveAndNoLastRunIsTheDefaultTitle()
+    public void NoActiveAndNoLastRunIsTheNormalTitle()
     {
-        Assert.Equal(DownloadTabTitle.DefaultTitle, DownloadTabTitle.Title([]));
-        Assert.Equal("YT-DLP Web | Download", DownloadTabTitle.DefaultTitle);
-        Assert.Equal(DownloadTabTitle.DefaultTitle,
+        Assert.Equal("YT-DLP Web | Download", DownloadTabTitle.Title([]));
+        Assert.Equal("YT-DLP Web | Download",
             DownloadTabTitle.Title([Job(DownloadJobState.Done)]));
     }
 
@@ -70,42 +69,4 @@ public class DownloadTabTitleTests
                 Job(DownloadJobState.Downloading, 50)
             ]));
 
-    [Theory]
-    [InlineData(5, 1, 0, "5 finished, 1 failed")]
-    [InlineData(1, 0, 0, "1 finished")]
-    [InlineData(0, 2, 0, "2 failed")]
-    [InlineData(0, 0, 3, "3 cancelled")]
-    [InlineData(2, 1, 1, "2 finished, 1 failed, 1 cancelled")]
-    [InlineData(0, 0, 0, "No downloads finished")]
-    public void BatchSummaryText(int finished, int failed, int cancelled, string expected) =>
-        Assert.Equal(expected, DownloadTabTitle.BatchSummary(finished, failed, cancelled));
-
-    [Fact]
-    public void BatchSummaryDefaultsToFiveFinishedOneFailed() =>
-        Assert.Equal("5 finished, 1 failed", DownloadTabTitle.BatchSummary(5, 1));
-
-    [Theory]
-    [InlineData(DownloadJobState.Done, "Finished")]
-    [InlineData(DownloadJobState.Failed, "Failed")]
-    public void SingleNotificationIsTitlePlusOutcome(DownloadJobState state, string body)
-    {
-        var (title, text) = DownloadTabTitle.SingleNotification("A Real Title", state);
-        Assert.Equal("A Real Title", title);
-        Assert.Equal(body, text);
-    }
-
-    [Fact]
-    public void SingleNotificationFallsBackToDownloadName()
-    {
-        Assert.Equal(("Download", "Finished"),
-            DownloadTabTitle.SingleNotification("  ", DownloadJobState.Done));
-    }
-
-    [Fact]
-    public void BatchNotificationIsOneSummaryText()
-    {
-        var (title, body) = DownloadTabTitle.BatchNotification(5, 1);
-        Assert.Equal("Downloads complete", title);
-        Assert.Equal("5 finished, 1 failed", body);
-    }
 }

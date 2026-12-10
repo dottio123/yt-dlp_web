@@ -1,11 +1,10 @@
-// YT-DLP Web: browser notifications + tab-title progress (DRH-226 part 1).
-// Client-side only: Home drives this module via interop. Notifications are shown
-// only while the tab is in the background, and the ✓/✕ end title is reset when
-// the tab becomes visible/focused again.
+// YT-DLP Web: browser notifications (DRH-226 part 1).
+// Client-side only: <DownloadNotifier> drives this module via interop. The tab title is
+// owned by Blazor's <PageTitle>; this module only reports focus/visibility/permission
+// state and shows notifications (background tabs only).
 (function () {
     var STORAGE_KEY = 'yt_dlp_notify';
     var dotNetRef = null;
-    var defaultTitle = 'YT-DLP Web | Download';
     var listening = false;
 
     function supported() {
@@ -33,51 +32,60 @@
         }
     }
 
-    function resetTitle() {
+    function storedEnabled() {
         try {
-            document.title = defaultTitle;
+            return localStorage.getItem(STORAGE_KEY) === '1';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function invoke(method, arg) {
+        if (!dotNetRef) return;
+        try {
+            var result = arg === undefined
+                ? dotNetRef.invokeMethodAsync(method)
+                : dotNetRef.invokeMethodAsync(method, arg);
+            if (result && result.catch) result.catch(function () { });
         } catch (e) { }
     }
 
     function onTabActivated() {
-        // Only the end-state title resets on activation; a progress title
-        // while downloading belongs to Blazor and re-renders on its own.
-        var title = '';
-        try { title = document.title || ''; } catch (e) { }
-        if (title.indexOf('✓') !== 0 && title.indexOf('✕') !== 0) return;
-        resetTitle();
-        if (dotNetRef) {
-            try {
-                dotNetRef.invokeMethodAsync('OnTabActivated').catch(function () { });
-            } catch (e) { }
-        }
+        invoke('OnTabActivated');
+    }
+
+    function onTabBackgrounded() {
+        invoke('OnTabBackgrounded');
     }
 
     function onVisibilityChange() {
-        if (!document.hidden) onTabActivated();
+        if (document.hidden) onTabBackgrounded();
+        else onTabActivated();
     }
 
     window.ytNotify = {
-        init: function (ref, normalTitle) {
+        init: function (ref) {
             dotNetRef = ref || null;
-            if (normalTitle) defaultTitle = normalTitle;
             if (!listening) {
                 document.addEventListener('visibilitychange', onVisibilityChange);
                 window.addEventListener('focus', onTabActivated);
+                window.addEventListener('blur', onTabBackgrounded);
                 listening = true;
             }
-            return availability();
+            return {
+                Permission: availability(),
+                Enabled: storedEnabled(),
+                Background: isBackground()
+            };
         },
         dispose: function () {
             if (listening) {
                 document.removeEventListener('visibilitychange', onVisibilityChange);
                 window.removeEventListener('focus', onTabActivated);
+                window.removeEventListener('blur', onTabBackgrounded);
                 listening = false;
             }
             dotNetRef = null;
-        },
-        getAvailability: function () {
-            return availability();
         },
         requestPermission: function () {
             if (!supported()) {
@@ -94,11 +102,7 @@
             }
         },
         isEnabled: function () {
-            try {
-                return localStorage.getItem(STORAGE_KEY) === '1';
-            } catch (e) {
-                return false;
-            }
+            return storedEnabled();
         },
         setEnabled: function (enabled) {
             try {
@@ -111,22 +115,10 @@
         isBackground: function () {
             return isBackground();
         },
-        setTitle: function (title) {
-            try {
-                document.title = title;
-                return true;
-            } catch (e) {
-                return false;
-            }
-        },
-        resetTitle: function () {
-            resetTitle();
-            return true;
-        },
         show: function (title, body, jobId) {
             try {
                 if (!supported() || window.Notification.permission !== 'granted') return false;
-                if (!window.ytNotify.isEnabled()) return false;
+                if (!storedEnabled()) return false;
                 // DRH-226 Q2: only when the tab is in the background.
                 if (!isBackground()) return false;
                 var notification = new window.Notification(title, {
@@ -135,12 +127,7 @@
                 });
                 notification.onclick = function () {
                     try { window.focus(); } catch (e) { }
-                    if (dotNetRef) {
-                        try {
-                            dotNetRef.invokeMethodAsync('OnNotificationClicked', jobId || null)
-                                .catch(function () { });
-                        } catch (e) { }
-                    }
+                    invoke('OnNotificationClicked', jobId || null);
                     try { notification.close(); } catch (e) { }
                 };
                 return true;
