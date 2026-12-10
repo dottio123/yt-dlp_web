@@ -1,8 +1,8 @@
 # Clean code Package 2 — History rendering and delete feedback
 
 Branch `chore/clean-history` (from `master`), code commits `e40bfdb`
-("chore: clean History rendering and delete feedback") and review fix
-`ddfd5ea`. Only the files the
+("chore: clean History rendering and delete feedback"), review fixes
+`ddfd5ea` and `f19bccb` (round 2). Only the files the
 package lists were touched, plus this report. No new features, no UI layout
 changes; the only behaviour change is the one the plan marks (finding 3).
 
@@ -57,8 +57,9 @@ changes; the only behaviour change is the one the plan marks (finding 3).
    (new `@ref`/`tabindex="-1"` on it) only in the marked case — error and
    success both present — while success-only still focuses the status callout
    and error-only/neither still fall back to the search box. That focus is
-   staged through `HistoryErrorFocusStage`/`AdvanceErrorFocus` so it lands
-   only after the confirm dialog has closed (see the review fix below).
+   sequenced on the dialog's awaited close (`ConfirmDialog.CloseAsync`), so
+   it lands only after the confirm dialog has closed (see the review fix
+   below).
 
 4. **Custom reference-equality comparer** (`History.razor:455,966`) — done.
    All four sites now use
@@ -68,27 +69,36 @@ changes; the only behaviour change is the one the plan marks (finding 3).
    `System.Runtime.CompilerServices` using is gone. Probe/expansion state stays
    scoped to the current group instances.
 
-## Review fix (Codex review-clean-pkg2, commit `ddfd5ea`)
+## Review fixes (Codex review-clean-pkg2; commits `ddfd5ea`, `f19bccb`)
 
 - **BLOCKER — error focus raced the dialog close.** Focusing the error in the
   `OnAfterRenderAsync` pass that closes the native confirm dialog could fail
   (focus outside an open modal) and was then overridden when the close
   restored focus to its still-present opener (the row survives a failed
-  refresh). Error focus is now staged: `ConfirmDeleteAsync` sets
-  `HistoryErrorFocusStage.Pending`; the closing render only promotes it to
-  `AfterClose` via `HistoryPresentation.AdvanceErrorFocus` and re-renders; the
-  following pass — dialog closed, opener handling finished — focuses the
-  error callout, so the error keeps final focus. Covered by
-  `AdvanceErrorFocus_*` tests, including a pass-sequence test asserting focus
-  happens exactly once, on the pass after the close. (No browser focus run was
-  made; per task rules, no screenshots/Live pages.)
+  refresh). Round 2 found the first fix's render-pass staging racy (an earlier
+  probe render could advance the stage before the dialog closed), so it was
+  replaced with an explicit sequence (`f19bccb`): `ConfirmDialog.CloseAsync()`
+  owns the close interop (`ytDialog.close` — modal closed, opener focus
+  restored) and completes only when it finishes; the render-driven close path
+  and `DisposeAsync` reuse it, leaving other callers unchanged. In the
+  success+refresh-error case `ConfirmDeleteAsync` awaits `CloseAsync()` first
+  and only then pends the error focus for the next render, so the error
+  callout is focused after the dialog closed and keeps final focus — for any
+  interleaving of renders, because the pending flag is set strictly after the
+  awaited close completes. `HistoryErrorFocusStage`/`AdvanceErrorFocus` were
+  removed. Covered by `ConfirmDialogCloseTests`: a gated fake `IJSRuntime`
+  pins that `CloseAsync` does not complete while the close interop is in
+  flight, and that a second close does not re-invoke it (so opener focus
+  cannot be restored again afterwards). (No browser focus run was made; per
+  task rules, no screenshots/Live pages.)
 - **SHOULD — double-failure wording.** `DeleteOutcome` no longer combines a
   named-delete failure with a refresh failure: that case shows only the failed
   file names, as on master. Only "removals succeeded, refresh failed" reports
   both messages (the marked behaviour change). Covered by
   `DeleteOutcome_DeleteAndRefreshFailuresShowOnlyDeleteFailure`.
 
-Fix diff stat (on top of `e40bfdb`):
+Fix diff stats are in each commit (`ddfd5ea` then `f19bccb` on top of
+`e40bfdb`); the first fix's stat was:
 
 ```
  tests/yt-dlp_web.Tests/HistoryPresentationTests.cs | 54 +++++++++++++++++++++-
@@ -109,21 +119,23 @@ Fix diff stat (on top of `e40bfdb`):
 
 ## Tests
 
-20 new test cases in `HistoryPresentationTests` (14 facts + a 6-case theory):
-`GroupKey`, `SelectedVisibleGroups` (visible order, hidden excluded, ZIP tokens
-from the visible selection), `FileRows` (collision discriminator, label joined
-from the same badges, no-collision unchanged), `DeleteOutcome` (success,
-delete failure, success+refresh failure, delete+refresh failures showing only
-the delete failure), `DeleteFocusTarget` (error+success → Error, success-only
-→ Status, error-only/neither → Search), `AdvanceErrorFocus` (closing pass does
-not focus, next pass focuses once then clears, idle stays idle), and
-`FormatFileSize` units.
+18 new test cases (12 facts across `HistoryPresentationTests` and
+`ConfirmDialogCloseTests` + a 6-case theory in `HistoryPresentationTests`):
+`GroupKey`,
+`SelectedVisibleGroups` (visible order, hidden excluded, ZIP tokens from the
+visible selection), `FileRows` (collision discriminator, label joined from the
+same badges, no-collision unchanged), `DeleteOutcome` (success, delete
+failure, success+refresh failure, delete+refresh failures showing only the
+delete failure), `DeleteFocusTarget` (error+success → Error, success-only →
+Status, error-only/neither → Search), `FormatFileSize` units, and
+`ConfirmDialogCloseTests.CloseAsync_*` (awaited close interop, idempotent,
+no-op when not open).
 
 Full suite via the Docker SDK 8 alpine fallback in `AGENTS.md`
 (`dotnet test tests/yt-dlp_web.Tests/yt-dlp_web.Tests.csproj`):
 
 ```
-Passed!  - Failed: 0, Passed: 702, Skipped: 0, Total: 702
+Passed!  - Failed: 0, Passed: 700, Skipped: 0, Total: 700
 ```
 
 No local `dotnet` is installed on this host, so the Docker run is the test
