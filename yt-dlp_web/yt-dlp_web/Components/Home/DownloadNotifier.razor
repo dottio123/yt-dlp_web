@@ -74,6 +74,17 @@
             try
             {
                 var state = await JS.InvokeAsync<NotifyInitState>("ytNotify.init", notifyRef);
+                if (disposed)
+                {
+                    // Disposed while init was pending: JS listeners are bound now and
+                    // DisposeAsync already ran, so tear them down here instead of leaking.
+                    try
+                    {
+                        await JS.InvokeVoidAsync("ytNotify.dispose");
+                    }
+                    catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+                    return;
+                }
                 notifyReady = true;
                 notifyPermission = state.Permission;
                 isBackground = state.Background;
@@ -95,7 +106,7 @@
             var notification = pending.Dequeue();
             try
             {
-                await JS.InvokeVoidAsync("ytNotify.show", notification.Title, notification.Body, notification.JobId);
+                await JS.InvokeVoidAsync("ytNotify.show", notification.Title, notification.Body, notification.JobId, notification.BatchId);
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException)
             {

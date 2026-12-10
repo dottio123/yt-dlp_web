@@ -27,6 +27,7 @@ public class DownloadNotificationTrackerTests
         Assert.Equal("A Real Title", notification.Title);
         Assert.Equal("Finished", notification.Body);
         Assert.Equal("s1", notification.JobId);
+        Assert.Null(notification.BatchId);
 
         Assert.Empty(tracker.Observe([Job("s1", DownloadJobState.Done, title: "A Real Title")], isBackground: true).Notifications);
     }
@@ -98,7 +99,9 @@ public class DownloadNotificationTrackerTests
                 Job("b1", DownloadJobState.Downloading), Job("b2", DownloadJobState.Queued)
             ],
             isBackground: true);
-        Assert.Equal("2 finished", Assert.Single(first.Notifications).Body);
+        var firstNotification = Assert.Single(first.Notifications);
+        Assert.Equal("2 finished", firstNotification.Body);
+        Assert.False(string.IsNullOrWhiteSpace(firstNotification.BatchId));
 
         var second = tracker.Observe(
             [
@@ -106,7 +109,10 @@ public class DownloadNotificationTrackerTests
                 Job("b1", DownloadJobState.Done), Job("b2", DownloadJobState.Done)
             ],
             isBackground: true);
-        Assert.Equal("2 finished", Assert.Single(second.Notifications).Body);
+        var secondNotification = Assert.Single(second.Notifications);
+        Assert.Equal("2 finished", secondNotification.Body);
+        // Each batch carries its own id so its notification tag cannot replace the other's.
+        Assert.NotEqual(firstNotification.BatchId, secondNotification.BatchId);
     }
 
     [Fact]

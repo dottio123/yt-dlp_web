@@ -1,7 +1,11 @@
 namespace yt_dlp_web.Services;
 
-/// <summary>A notification the UI should show (name/outcome only — never a URL or path).</summary>
-public sealed record DownloadNotification(string Title, string Body, string? JobId);
+/// <summary>
+/// A notification the UI should show (name/outcome only — never a URL or path).
+/// Batch summaries carry the submit's <see cref="BatchId"/> so each batch gets its own
+/// browser notification tag and cannot replace another batch's summary.
+/// </summary>
+public sealed record DownloadNotification(string Title, string Body, string? JobId, string? BatchId = null);
 
 /// <summary>Result of one <see cref="DownloadNotificationTracker.Observe"/> pass.</summary>
 public sealed record DownloadTrackerObservation(IReadOnlyList<DownloadNotification> Notifications, bool? LastRunFailed);
@@ -14,6 +18,9 @@ public sealed record DownloadTrackerObservation(IReadOnlyList<DownloadNotificati
 /// finished job mid-batch does not drop it, repeated snapshots never re-notify, and
 /// overlapping batches stay separate. The end mark is frozen only when a run ends while
 /// the tab is in the background; the caller clears it when the tab is activated again.
+/// Known small window: a job that ends and is cleared (possibly from another tab with
+/// the same owner) inside one refresh interval is never observed terminal, so it is
+/// pruned from its batch uncounted (batch summary under-counts; a single is not notified).
 /// </summary>
 public sealed class DownloadNotificationTracker
 {
@@ -178,7 +185,7 @@ public sealed class DownloadNotificationTracker
                 jobBatch.Remove(id);
             // All-cancelled batches were cancelled by the user: nothing to announce.
             if (batch.Finished + batch.Failed > 0)
-                notifications.Add(new DownloadNotification("Downloads complete", BatchSummary(batch), null));
+                notifications.Add(new DownloadNotification("Downloads complete", BatchSummary(batch), null, batch.Id));
         }
 
         if (hasActive)

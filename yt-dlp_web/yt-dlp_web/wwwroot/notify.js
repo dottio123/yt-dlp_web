@@ -101,9 +101,6 @@
                 return Promise.resolve(availability());
             }
         },
-        isEnabled: function () {
-            return storedEnabled();
-        },
         setEnabled: function (enabled) {
             try {
                 localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0');
@@ -112,10 +109,7 @@
                 return false;
             }
         },
-        isBackground: function () {
-            return isBackground();
-        },
-        show: function (title, body, jobId) {
+        show: function (title, body, jobId, batchId) {
             try {
                 if (!supported() || window.Notification.permission !== 'granted') return false;
                 if (!storedEnabled()) return false;
@@ -123,7 +117,7 @@
                 if (!isBackground()) return false;
                 var notification = new window.Notification(title, {
                     body: body || '',
-                    tag: jobId ? 'yt-dlp-job-' + jobId : 'yt-dlp-batch'
+                    tag: jobId ? 'yt-dlp-job-' + jobId : 'yt-dlp-batch-' + (batchId || 'batch')
                 });
                 notification.onclick = function () {
                     try { window.focus(); } catch (e) { }
