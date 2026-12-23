@@ -28,14 +28,16 @@ WORKDIR /app
 #   icu-libs     – required by the .NET Globalization stack on Alpine
 #   libstdc++    – required by some .NET native components on Alpine
 RUN apk add --no-cache curl ffmpeg nodejs python3 py3-mutagen icu-libs libstdc++ su-exec tzdata \
-	&& tmp=/usr/local/bin/yt-dlp.tmp \
+	&& mkdir -p /opt/yt-dlp \
+	&& tmp=/opt/yt-dlp/yt-dlp.tmp \
 	&& trap 'rm -f "$tmp"' EXIT \
 	&& curl -fsSL -o "$tmp" "${YTDLP_URL}" \
 	&& test -s "$tmp" \
 	&& ! head -c 512 "$tmp" | grep -Eiq '<!doctype html|<html' \
 	&& chmod +x "$tmp" \
 	&& "$tmp" --version >/dev/null 2>&1 \
-	&& mv "$tmp" /usr/local/bin/yt-dlp
+	&& mv "$tmp" /opt/yt-dlp/yt-dlp \
+	&& ln -s /opt/yt-dlp/yt-dlp /usr/local/bin/yt-dlp
 
 # Tell the .NET runtime to use the system ICU instead of the invariant mode
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
@@ -50,7 +52,7 @@ RUN sed -i 's/\r$//' /app/docker-entrypoint.sh \
 	&& addgroup -g 1000 -S appgroup \
 	&& adduser -u 1000 -S appuser -G appgroup \
 	&& mkdir -p /app/config/keys /app/config/logs /app/config/downloads \
-	&& chown -R appuser:appgroup /app /usr/local/bin/yt-dlp \
+	&& chown -R appuser:appgroup /app /opt/yt-dlp \
 	&& chmod +x /app/docker-entrypoint.sh
 
 # Container starts as root so the entrypoint can fix volume-mounted dir permissions,
