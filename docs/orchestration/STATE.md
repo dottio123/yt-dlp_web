@@ -1,8 +1,10 @@
-Lead: yt-dlp_web Project Lead #6 · S3w:P1gws:G9sk5 (Claude Opus 5.5)
+Lead: yt-dlp_web Project Lead #7 · S3w:P1gws:G9aez (Claude Opus 5.6)
 
 # STATE — yt-dlp_web
 
-Updated: 2026-12-10 late (Lead #6: v1.6.0 released — tag v1.6.0 @ 399ad5a (PR #66), GitHub release up, image.yml run 48655224843 success -> GHCR 1.6.0 + latest. Covers PRs #39-#66: DRH-226 part 1, usability pass DRH-243 (Done), DRH-255/256, clean code pass DRH-257 (PRs #58-#65). Test server :7023 @ be00822. Local cleanup: all merged branches, empty worktree dirs and thread docker images removed. Linear project update posted; DRH-226 back to Backlog for the webhook part.)
+Updated: 2026-12-23 (Lead #7: v1.6.1 released — PR #67 merged @ 0854415, tag v1.6.1, image.yml run 51384728490 success -> GHCR 1.6.1 + latest. Fix came from the user's work PA agent (6a36404): yt-dlp moved to app-owned /opt/yt-dlp, symlinked from /usr/local/bin, so in-app `yt-dlp -U` works. Published image checked; test server :7023 @ 0854415. Work deployment (Boxes-Stnd, Arcane auto-update at midnight) is handled by the user's PA. Routing panel applied and SR1 after-done rule active 2026-12-23. Nothing running.)
+
+Previous: 2026-12-10 late (Lead #6: v1.6.0 released — tag v1.6.0 @ 399ad5a (PR #66), GitHub release up, image.yml run 48655224843 success -> GHCR 1.6.0 + latest. Covers PRs #39-#66: DRH-226 part 1, usability pass DRH-243 (Done), DRH-255/256, clean code pass DRH-257 (PRs #58-#65). Test server :7023 @ be00822. Local cleanup: all merged branches, empty worktree dirs and thread docker images removed. Linear project update posted; DRH-226 back to Backlog for the webhook part.)
 
 ## Snapshot
 - `master` @ 386fe74 (PR #31 release 1.4.1 version bump @ 1dbbce0 + state commit @ 386fe74; tag v1.4.1 @ 386fe74; GHCR 1.4.1 + latest published via image.yml run 47685344980). Test server :7023 from worktree D:/Git/yt-dlp_web-testserver, detached @ 1dbbce0, stopped (2026-12-06).
