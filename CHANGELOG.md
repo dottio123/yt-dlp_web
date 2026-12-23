@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.6.1 — 2026-12-23
+
+Nightly and on-demand yt-dlp updates in the Docker image work again.
+
+- **Updates:** yt-dlp now lives in a folder the app can write to, so updates no longer fail with a permissions error; pull the new image, no compose changes.
+
 ## v1.6.0 — 2026-12-10
 
 Know when downloads finish, follow progress anywhere on the page, find things faster in History and Logs, and clips that end where they should.

@@ -47,7 +47,7 @@ yt-dlp_web/yt-dlp_web/                  server project (the app)
   Components/Layout/*                   sidebar layout, nav, theme toggle
   wwwroot/theme.js                      dark/light theme persistence (localStorage key yt_dlp_theme)
   wwwroot/app.css                       global styles (CSS variables, dark/light themes)
-  Dockerfile, docker-entrypoint.sh      Alpine image; downloads yt-dlp to /usr/local/bin; drops to uid 1000 via su-exec
+  Dockerfile, docker-entrypoint.sh      Alpine image; yt-dlp lives in app-owned /opt/yt-dlp (symlinked from /usr/local/bin); drops to uid 1000 via su-exec
   web.config, installNotes.txt          legacy IIS hosting
 ```
 

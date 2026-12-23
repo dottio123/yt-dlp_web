@@ -43,7 +43,7 @@
                 </button>
                 <button type="button" class="btn btn-sm log-filter-tab @(activeTab == "changelog" ? "active" : "")" @onclick="@(() => activeTab = "changelog")">
                     <span>Changelog</span>
-                    <span class="badge rounded-pill tabular-nums ms-1 about-version-badge">v1.6.0</span>
+                    <span class="badge rounded-pill tabular-nums ms-1 about-version-badge">v1.6.1</span>
                 </button>
             </div>
 
@@ -72,11 +72,22 @@
                 {
                     <!-- Changelog Timeline -->
                     <div class="d-flex flex-column gap-3">
+                        <!-- v1.6.1 -->
+                        <div class="modern-card-inner p-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="status-pill status-pill-error tabular-nums">v1.6.1</span>
+                                <small class="text-muted">Latest Release</small>
+                            </div>
+                            <h3 class="h6 fw-semibold mb-2">yt-dlp Updates Work Again</h3>
+                            <ul class="small text-secondary mb-0 ps-3">
+                                <li><strong>Updates:</strong> nightly and on-demand yt-dlp updates in the Docker image work again; they failed with a permissions error. Pull the new image, no compose changes.</li>
+                            </ul>
+                        </div>
+
                         <!-- v1.6.0 -->
                         <div class="modern-card-inner p-3">
                             <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="status-pill status-pill-error tabular-nums">v1.6.0</span>
-                                <small class="text-muted">Latest Release</small>
+                                <span class="status-pill status-pill-neutral tabular-nums">v1.6.0</span>
                             </div>
                             <h3 class="h6 fw-semibold mb-2">Download Feedback, Queue &amp; History Polish, Clip Fixes &amp; Logs Search</h3>
                             <ul class="small text-secondary mb-0 ps-3">
